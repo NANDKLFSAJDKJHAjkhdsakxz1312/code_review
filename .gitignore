@@ -1,0 +1,6 @@
+build/
+.cmake/
+.vscode/
+extra_files/
+ethercat/
+*.user*

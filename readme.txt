@@ -1,0 +1,8 @@
+main.cpp 略过
+mainwindow 负责信号传输,使用进行数据交互。拥有robot和calculate对象
+humanoidRobot 负责处理具体主站业务逻辑，包括Ethercat任务、从站的PDO注册、具体的周期行为
+calculate 负责执行计算任务并发送至共享数据区
+globalData 定义了三种结构，并且创建一个全局对象，不同线程调用其中对应区域
+jointManager 负责直接处理从站的数据和交互,包括数据的写入和yaml的读取
+execute_motion_capture_data 具体的插值计算业务代码，其中包含了环形缓冲区的结构定义
+basic_struct 全局的各种结构，以及枚举数据

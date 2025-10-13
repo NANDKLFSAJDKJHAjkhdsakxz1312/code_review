@@ -1,0 +1,386 @@
+// GlobalData.h
+#ifndef GLOBAL_DATA_H
+#define GLOBAL_DATA_H
+
+#include "basic_struct.h"
+#include <string>
+#include <atomic>
+#include <mutex>
+#include <array>
+
+// 前向声明
+class HumanoidRobot;
+class CalculateClass;
+class MainWindow;
+
+constexpr int HIGH_FREQ_BUF_SIZE = 2;
+
+// 计算任务类型枚举-暂未使用，留作扩展，计算类可根据类型分别启动不同的处理任务
+enum class CalculationType
+{
+    NONE,
+    FILE_A_PROCESSING,
+    FILE_B_PROCESSING,
+    ALGORITHM_X,
+    ALGORITHM_Y
+};
+
+// 共享数据结构
+struct GlobalData
+{
+    // 高频数据区 (1000Hz) - 不使用互斥锁以保证实时性能
+    struct HighFreqData
+    {
+        int32_t targetPositions[NUM_OF_JOINTS];    // 目标位置
+        int32_t targetVelocity[NUM_OF_JOINTS];     // 目标速度
+        int32_t targetAcceleration[NUM_OF_JOINTS]; // 目标加速度
+        double timestamp;                          // 时间戳
+
+        std::atomic<uint32_t> sequenceId{0}; // 数据序列号
+        std::atomic<bool> dataReady{false};  // 数据就绪标志
+
+        // 线程安全的更新方法
+        void updateData(const int32_t positions[NUM_OF_JOINTS],
+                        const int32_t velocities[NUM_OF_JOINTS],
+                        const int32_t accelerations[NUM_OF_JOINTS],
+                        double time)
+        {
+            for (int i = 0; i < NUM_OF_JOINTS; ++i)
+            {
+                targetPositions[i] = positions[i];
+                targetVelocity[i] = velocities[i];
+                targetAcceleration[i] = accelerations[i];
+            }
+            timestamp = time;
+            sequenceId.fetch_add(1); // 序列号递增
+            dataReady.store(true);   // 标记数据有效
+        }
+
+        // 线程安全的读取方法
+        bool getData(int32_t positions[NUM_OF_JOINTS],
+                     int32_t velocities[NUM_OF_JOINTS],
+                     int32_t accelerations[NUM_OF_JOINTS],
+                     double &time,
+                     uint32_t &lastSeqId)
+        {
+            if (!dataReady.load() || sequenceId.load() == lastSeqId)
+                return false;
+
+            for (int i = 0; i < NUM_OF_JOINTS; ++i)
+            {
+                positions[i] = targetPositions[i];
+                velocities[i] = targetVelocity[i];
+                accelerations[i] = targetAcceleration[i];
+            }
+            time = timestamp;
+            lastSeqId = sequenceId.load();
+            return true;
+        }
+    } high_freq;
+
+    // 中频数据区 (10Hz) - 使用互斥锁保证线程安全
+    struct MidFreqData
+    {
+        mutable std::mutex mid_mutex; // 可变互斥锁，允许在const方法中使用
+
+        struct JointDataDisplay
+        {
+            int slave_id = 0;
+            uint16_t error_code = 0;
+            uint16_t control_word = 0;          // 控制字
+            uint16_t status_word = 0;           // 状态字
+            int32_t target_position = 0;        // 目标位置
+            int8_t m_mode = 0;                  // 运行模式
+            int32_t position_actual_value = 0;  // 实际位置
+            int32_t velocity_actual_value = 0;  // 实际速度
+            int16_t torque_actual_value = 0;    // 实际转矩
+            float actual_velocity_rad_s = 0.0f; // 实际速度（弧度/秒）
+            float actual_position_rad = 0.0f;   // 实际位置（弧度）
+
+            // 构造函数
+            JointDataDisplay() = default;
+
+            // 从 JointModule 复制数据的构造函数
+            JointDataDisplay(const JointModule &jointModule)
+            {
+                if (jointModule.slave_id)
+                    slave_id = jointModule.slave_id;
+
+                if (jointModule.data.control_word)
+                    control_word = *jointModule.data.control_word;
+                if (jointModule.data.error_code)
+                    error_code = *jointModule.data.error_code;
+                if (jointModule.data.status_word)
+                    status_word = *jointModule.data.status_word;
+                if (jointModule.data.target_position)
+                    target_position = *jointModule.data.target_position;
+                if (jointModule.data.mode_of_operation)
+                    m_mode = *jointModule.data.mode_of_operation;
+                if (jointModule.data.position_actual_value)
+                    position_actual_value = *jointModule.data.position_actual_value;
+                if (jointModule.data.velocity_actual_value)
+                    velocity_actual_value = *jointModule.data.velocity_actual_value;
+                if (jointModule.data.torque_actual_value)
+                    torque_actual_value = *jointModule.data.torque_actual_value;
+                if (jointModule.data.actual_velocity_rad_s)
+                    actual_velocity_rad_s = *jointModule.data.actual_velocity_rad_s;
+                if (jointModule.data.actual_position_rad)
+                    actual_position_rad = *jointModule.data.actual_position_rad;
+            }
+        };
+
+        // 存储所有关节显示数据的数组
+        std::array<JointDataDisplay, NUM_OF_JOINTS> joint_data_display;
+
+        // 批量更新所有关节数据
+        void updateAllJointData(const std::array<JointDataDisplay, NUM_OF_JOINTS> &data)
+        {
+            std::lock_guard<std::mutex> lock(mid_mutex);
+            joint_data_display = data;
+        }
+
+        // 获取所有关节数据（用于界面显示）
+        std::array<JointDataDisplay, NUM_OF_JOINTS> getAllJointData() const
+        {
+            std::lock_guard<std::mutex> lock(mid_mutex);
+            return joint_data_display;
+        }
+
+        // 更新单个关节数据
+        void updateJointData(int index, const JointDataDisplay &data)
+        {
+            std::lock_guard<std::mutex> lock(mid_mutex);
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                joint_data_display[index] = data;
+            }
+        }
+
+        // 获取单个关节数据
+        JointDataDisplay getJointData(int index) const
+        {
+            std::lock_guard<std::mutex> lock(mid_mutex);
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                return joint_data_display[index];
+            }
+            return JointDataDisplay{};
+        }
+
+    } mid_freq;
+
+    // 低频数据区 (<1Hz) - 尽可能使用原子操作
+    struct LowFreqData
+    {
+        mutable std::mutex low_mutex; // 低频互斥锁
+
+        std::atomic<OP_MODE> m_mode{CSP_Mode};                                  // 运行模式
+        std::array<std::atomic<int32_t>, NUM_OF_JOINTS> slider_target_position; // 滑块目标位置
+        std::array<std::atomic<bool>, NUM_OF_JOINTS> slider_position_updated;   // 滑块位置更新状态
+
+        std::atomic<EnableState> m_enable_state{EnableState::DISABLED}; // 使能状态
+
+        std::atomic<double> m_speedFactor{1.0};
+
+        std::atomic<bool> m_startProcessing{false};
+
+        // 回零相关标志位
+        std::atomic<bool> m_returnToZeroRequested{false};  // 回零请求标志
+        std::atomic<bool> m_returnToZeroInProgress{false}; // 回零进行中标志
+
+        std::atomic<int> m_returnToZeroCycleCounter;
+        void resetReturnToZeroCounter()
+        {
+            m_returnToZeroCycleCounter.store(0);
+        }
+
+        int getReturnToZeroCycleCount() const
+        {
+            return m_returnToZeroCycleCounter.load();
+        }
+
+        void incrementReturnToZeroCounter()
+        {
+            m_returnToZeroCycleCounter.fetch_add(1);
+        }
+
+        std::array<std::atomic<int32_t>, NUM_OF_JOINTS> m_OriginalPositions;
+
+        // 添加相关函数声明
+        void setOriginnalPosition(int jointId, int32_t position)
+        {
+            if (jointId >= 0 && jointId < NUM_OF_JOINTS)
+            {
+                m_OriginalPositions[jointId].store(position);
+            }
+        }
+
+        int32_t getOriginnalPosition(int jointId) const
+        {
+            if (jointId >= 0 && jointId < NUM_OF_JOINTS)
+            {
+                return m_OriginalPositions[jointId].load();
+            }
+            return 0;
+        }
+        // 回零相关操作函数
+        void requestReturnToZero()
+        {
+            m_returnToZeroRequested.store(true);
+            m_returnToZeroInProgress.store(true);
+        }
+
+        void resetReturnToZero()
+        {
+            m_returnToZeroRequested.store(false);
+            m_returnToZeroInProgress.store(false);
+        }
+
+        bool isReturnToZeroRequested() const
+        {
+            return m_returnToZeroRequested.load();
+        }
+
+        bool isReturnToZeroInProgress() const
+        {
+            return m_returnToZeroInProgress.load();
+        }
+
+        void setReturnToZeroCompleted()
+        {
+            m_returnToZeroInProgress.store(false);
+        }
+
+        // 关节参数存储
+        struct JointParamsData
+        {
+            std::array<std::atomic<int>, NUM_OF_JOINTS> offset;
+            std::array<std::atomic<int>, NUM_OF_JOINTS> ratio;
+            std::array<std::atomic<bool>, NUM_OF_JOINTS> round_flag;
+
+            JointParamsData()
+            {
+                for (auto &o : offset)
+                    o.store(0);
+                for (auto &r : ratio)
+                    r.store(1);
+                for (auto &rf : round_flag)
+                    rf.store(true);
+            }
+        };
+
+        JointParamsData m_joint_params;
+
+        // 关节参数操作函数
+        void setJointParam(int index, int offset, int ratio, bool round_flag)
+        {
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                m_joint_params.offset[index].store(offset);
+                m_joint_params.ratio[index].store(ratio);
+                m_joint_params.round_flag[index].store(round_flag);
+            }
+        }
+
+        int getJointOffset(int index) const
+        {
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                return m_joint_params.offset[index].load();
+            }
+            return 0;
+        }
+
+        int getJointRatio(int index) const
+        {
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                return m_joint_params.ratio[index].load();
+            }
+            return 1;
+        }
+
+        bool getJointRoundFlag(int index) const
+        {
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                return m_joint_params.round_flag[index].load();
+            }
+            return true;
+        }
+
+        // 滑块数据的构造函数，用于正确初始化原子数组
+        struct SliderData
+        {
+            std::array<std::atomic<int32_t>, NUM_OF_JOINTS> slider_target_position;
+            std::array<std::atomic<bool>, NUM_OF_JOINTS> slider_position_updated;
+
+            SliderData()
+            {
+                for (auto &pos : slider_target_position)
+                {
+                    pos.store(0);
+                }
+                for (auto &updated : slider_position_updated)
+                {
+                    updated.store(false);
+                }
+            }
+        };
+
+        SliderData m_slider_data;
+
+        void setSliderTargetPosition(int motor_index, int32_t position)
+        {
+            if (motor_index >= 0 && motor_index < NUM_OF_JOINTS)
+            {
+                slider_target_position[motor_index].store(position);
+                slider_position_updated[motor_index].store(true);
+            }
+        }
+
+        bool getSliderPositionUpdatedStatus(int index) const
+        {
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                return slider_position_updated[index].load();
+            }
+            return false;
+        }
+        int32_t getSliderTargetPosition(int index) const
+        {
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                return slider_target_position[index].load();
+            }
+            return 0; // Return a default value when index is out of range
+        }
+        void setSliderPositionUpdatedStatus(int index, bool status)
+        {
+            if (index >= 0 && index < NUM_OF_JOINTS)
+            {
+                slider_position_updated[index].store(status);
+            }
+        }
+
+        // 设置使能状态表
+        void setEnableState(EnableState state)
+        {
+            m_enable_state.store(state);
+        }
+
+        EnableState getEnableState() const
+        {
+            return m_enable_state.load();
+        }
+
+    } low_freq;
+
+    // 构造函数
+    GlobalData();
+};
+
+// 全局实例声明
+extern GlobalData global_data_instance;
+
+#endif // GLOBAL_DATA_H

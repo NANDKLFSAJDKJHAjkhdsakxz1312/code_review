@@ -1,0 +1,908 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1352</width>
+    <height>789</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>ZDL_Ethercat</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <widget class="QTableWidget" name="statusTable">
+    <property name="geometry">
+     <rect>
+      <x>690</x>
+      <y>40</y>
+      <width>651</width>
+      <height>561</height>
+     </rect>
+    </property>
+    <property name="minimumSize">
+     <size>
+      <width>300</width>
+      <height>0</height>
+     </size>
+    </property>
+    <property name="columnCount">
+     <number>20</number>
+    </property>
+    <column>
+     <property name="text">
+      <string>从站ID</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>错误码</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>状态字</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>控制字</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>模式</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>目标位置</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>实际位置</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>目标速度</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>实际速度</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>目标扭矩</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>maxprofilevel</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>速度(rad/s)</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>位置(rad)</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>电流(A)</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>KP</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>KD</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>目标位置(rad)</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>目标扭矩(Nm)</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>目标速度(rad/s)</string>
+     </property>
+    </column>
+    <column>
+     <property name="text">
+      <string>目标到达</string>
+     </property>
+    </column>
+   </widget>
+   <widget class="QLineEdit" name="speedFactorLabel">
+    <property name="geometry">
+     <rect>
+      <x>430</x>
+      <y>10</y>
+      <width>111</width>
+      <height>23</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>调速系数:1.0x</string>
+    </property>
+   </widget>
+   <widget class="QSlider" name="speedFactorSlider">
+    <property name="geometry">
+     <rect>
+      <x>390</x>
+      <y>40</y>
+      <width>160</width>
+      <height>16</height>
+     </rect>
+    </property>
+    <property name="minimum">
+     <number>1</number>
+    </property>
+    <property name="maximum">
+     <number>50</number>
+    </property>
+    <property name="singleStep">
+     <number>1</number>
+    </property>
+    <property name="value">
+     <number>10</number>
+    </property>
+    <property name="orientation">
+     <enum>Qt::Horizontal</enum>
+    </property>
+   </widget>
+   <widget class="QTabWidget" name="tabWidget">
+    <property name="geometry">
+     <rect>
+      <x>0</x>
+      <y>60</y>
+      <width>691</width>
+      <height>681</height>
+     </rect>
+    </property>
+    <property name="currentIndex">
+     <number>1</number>
+    </property>
+    <widget class="QWidget" name="slider_controller">
+     <attribute name="title">
+      <string>滑条移动</string>
+     </attribute>
+     <widget class="QWidget" name="layoutWidget">
+      <property name="geometry">
+       <rect>
+        <x>120</x>
+        <y>10</y>
+        <width>551</width>
+        <height>621</height>
+       </rect>
+      </property>
+      <layout class="QVBoxLayout" name="verticalLayout">
+       <item>
+        <widget class="QSlider" name="slider_joint0">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="value">
+          <number>0</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint1">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="value">
+          <number>0</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint2">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint3">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint4">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint5">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint6">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint7">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint8">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint9">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint10">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint11">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint12">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint13">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint14">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint15">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint16">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint17">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint18">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint19">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSlider" name="slider_joint20">
+         <property name="minimum">
+          <number>-200000</number>
+         </property>
+         <property name="maximum">
+          <number>200000</number>
+         </property>
+         <property name="singleStep">
+          <number>10</number>
+         </property>
+         <property name="pageStep">
+          <number>100</number>
+         </property>
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="layoutWidget">
+      <property name="geometry">
+       <rect>
+        <x>3</x>
+        <y>10</y>
+        <width>111</width>
+        <height>601</height>
+       </rect>
+      </property>
+      <layout class="QVBoxLayout" name="verticalLayout_2">
+       <item>
+        <widget class="QLabel" name="label0">
+         <property name="text">
+          <string>右臂 0</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label1">
+         <property name="text">
+          <string>右臂 1</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label2">
+         <property name="text">
+          <string>右臂 2</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label3">
+         <property name="text">
+          <string>右臂 3</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label4">
+         <property name="text">
+          <string>右臂 4</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label5">
+         <property name="text">
+          <string>右臂 5</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label6">
+         <property name="text">
+          <string>右臂 6</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label7">
+         <property name="text">
+          <string>左臂 7</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label8">
+         <property name="text">
+          <string>左臂 8</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label9">
+         <property name="text">
+          <string>左臂 9</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label10">
+         <property name="text">
+          <string>左臂 10</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label11">
+         <property name="text">
+          <string>左臂 11</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label12">
+         <property name="text">
+          <string>左臂 12</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label13">
+         <property name="text">
+          <string>左臂 13</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label14">
+         <property name="text">
+          <string>脖子 14</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label15">
+         <property name="text">
+          <string>脖子 15</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label16">
+         <property name="text">
+          <string>joint 16</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label17">
+         <property name="text">
+          <string>joint 17</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label18">
+         <property name="text">
+          <string>joint 18</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label19">
+         <property name="text">
+          <string>joint 19</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="label20">
+         <property name="text">
+          <string>joint 20</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+    <widget class="QWidget" name="keyboardcontroller">
+     <attribute name="title">
+      <string>任务管理</string>
+     </attribute>
+     <widget class="QCheckBox" name="chk_task_status">
+      <property name="geometry">
+       <rect>
+        <x>20</x>
+        <y>90</y>
+        <width>131</width>
+        <height>24</height>
+       </rect>
+      </property>
+      <property name="text">
+       <string>【1】任务启停</string>
+      </property>
+     </widget>
+     <widget class="QComboBox" name="combo_trajectory_file">
+      <property name="geometry">
+       <rect>
+        <x>500</x>
+        <y>130</y>
+        <width>86</width>
+        <height>25</height>
+       </rect>
+      </property>
+     </widget>
+     <widget class="QCheckBox" name="chk_enable_status">
+      <property name="geometry">
+       <rect>
+        <x>160</x>
+        <y>90</y>
+        <width>161</width>
+        <height>24</height>
+       </rect>
+      </property>
+      <property name="text">
+       <string>【2】使能状态切换</string>
+      </property>
+     </widget>
+     <widget class="QCheckBox" name="chk_processing_status">
+      <property name="geometry">
+       <rect>
+        <x>480</x>
+        <y>90</y>
+        <width>131</width>
+        <height>24</height>
+       </rect>
+      </property>
+      <property name="text">
+       <string>【4】动捕启停</string>
+      </property>
+     </widget>
+     <widget class="QPushButton" name="btn_return_to_zero">
+      <property name="geometry">
+       <rect>
+        <x>330</x>
+        <y>90</y>
+        <width>121</width>
+        <height>25</height>
+       </rect>
+      </property>
+      <property name="text">
+       <string>【3】回到零点</string>
+      </property>
+     </widget>
+     <widget class="QTextBrowser" name="textBrowser">
+      <property name="geometry">
+       <rect>
+        <x>10</x>
+        <y>200</y>
+        <width>671</width>
+        <height>201</height>
+       </rect>
+      </property>
+      <property name="html">
+       <string>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;
+&lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;style type=&quot;text/css&quot;&gt;
+p, li { white-space: pre-wrap; }
+&lt;/style&gt;&lt;/head&gt;&lt;body style=&quot; font-family:'Sans'; font-size:11pt; font-weight:400; font-style:normal;&quot;&gt;
+&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;&lt;span style=&quot; font-family:'Ubuntu';&quot;&gt;1. 启动任务，等待所有关节从站状态字都读取到状态字和实际位置&lt;/span&gt;&lt;/p&gt;
+&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;&lt;span style=&quot; font-family:'Ubuntu';&quot;&gt;2. 给关节-上使能（上使能后才会解除抱闸，允许关节运动）&lt;/span&gt;&lt;/p&gt;
+&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;&lt;span style=&quot; font-family:'Ubuntu';&quot;&gt;3. 可以点击回到零点按钮，让机器人回零&lt;/span&gt;&lt;/p&gt;
+&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;&lt;span style=&quot; font-family:'Ubuntu';&quot;&gt;4.1 滑条控制:可以直接通过【滑条】调整单个关节的位置(滑慢一点)&lt;/span&gt;&lt;/p&gt;
+&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;&lt;span style=&quot; font-family:'Ubuntu';&quot;&gt;4.2 轨迹复现:选择要执行的轨迹文件，再点击启动计算线程，会开始执行动捕采集的轨迹数据&lt;/span&gt;&lt;/p&gt;
+&lt;p style=&quot; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;&quot;&gt;&lt;span style=&quot; font-family:'Ubuntu';&quot;&gt;4.2.1 上方调速滑条可用于调整机器人执行速度(速度快的话运动幅度会变小一些)&lt;/span&gt;&lt;/p&gt;
+&lt;p style=&quot;-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px; font-family:'Ubuntu';&quot;&gt;&lt;br /&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+      </property>
+     </widget>
+    </widget>
+   </widget>
+   <widget class="QLineEdit" name="serverAddressLineEdit">
+    <property name="geometry">
+     <rect>
+      <x>160</x>
+      <y>20</y>
+      <width>121</width>
+      <height>25</height>
+     </rect>
+    </property>
+    <property name="layoutDirection">
+     <enum>Qt::LeftToRight</enum>
+    </property>
+    <property name="text">
+     <string>192.168.124.2</string>
+    </property>
+    <property name="cursorPosition">
+     <number>13</number>
+    </property>
+    <property name="alignment">
+     <set>Qt::AlignCenter</set>
+    </property>
+   </widget>
+   <widget class="QLabel" name="serverLabel">
+    <property name="geometry">
+     <rect>
+      <x>10</x>
+      <y>20</y>
+      <width>131</width>
+      <height>20</height>
+     </rect>
+    </property>
+    <property name="text">
+     <string>服务器地址</string>
+    </property>
+   </widget>
+  </widget>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1352</width>
+     <height>23</height>
+    </rect>
+   </property>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
