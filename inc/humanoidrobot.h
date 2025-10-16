@@ -25,7 +25,8 @@ private:
     void updateJointParamsToGlobal();
 public:
 
-    void requestReturnToZero(); // 请求回零操作
+
+    void requestReturnToZero();                                                                                // 请求回零操作
     bool isReturnToZeroInProgress() const { return m_globalData.low_freq.m_returnToZeroInProgress.load(); }    // 获取回零状态
 
 private:
@@ -44,6 +45,10 @@ private:
     void updateAllJointDataToGlobal();
     void handleSliderControlUpdates();
     void handleTrajectoryDataUpdates();
+    void handleSinusoidalData();
+    void handlePositionCheck();
+    void handleTorque();
+    void handleVelocityDataUpdates();
     void handleReturnToZero();
     void updateReturnToZeroProgress();
 
@@ -56,6 +61,8 @@ public:
     void handleEnableSequence();
     
     void taskInit(const TaskInitParams &args); // 将以上几个set函数一次性设置并启动任务,可以由窗口调用
+
+    // static void stop(int sig, HumanoidRobot* robot = nullptr);
 
 private:
     std::atomic<uint8_t> enable_sequence_index{0};

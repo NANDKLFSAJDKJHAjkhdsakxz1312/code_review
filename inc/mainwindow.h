@@ -4,6 +4,7 @@
 #include <QMainWindow>
 #include <QSlider>
 #include <QLabel>
+#include <QCheckBox>
 #include <cstdint>
 #include <QTimer>
 #include <memory>
@@ -43,13 +44,25 @@ private slots:
     
     void on_btn_return_to_zero_clicked();
     
+    // 正弦波测试相关槽函数
+    void on_checkBoxSineTest_stateChanged(int state);
+    void on_sliderFreq_valueChanged(int value);
+    void on_sliderAmp_valueChanged(int value);
+
+    void on_comboBoxModeChoose_currentIndexChanged(int index);
+
+    void on_sliderTorque_valueChanged(int value);
+    void on_checkBoxTorque_stateChanged(int state);
+
 private:
     Ui::MainWindow *ui;
     std::unique_ptr<HumanoidRobot> myRobot;      // 智能指针
     std::unique_ptr<CalculateClass> myCalculate; // 智能指针
     GlobalData &m_globalData;
 
-    TaskInitParams *taskParams = nullptr; 
+    // TaskInitParams *taskParams = nullptr; 
+
+    // TaskConfigManager *taskConfigManager = nullptr;
 
     // 存储滑条和标签对象指针的列表
     QList<QSlider*> jointSliders;
@@ -70,7 +83,7 @@ private:
     // 列索引定义
     QString cur_PDO_file_path;
     QString cur_motion_data_file_path;
-    QString cur_joint_config_file_path;
+    QString config_path;
 
 
 
@@ -88,13 +101,15 @@ private:
         COL_MODE,
         COL_TARGET_POSITION,
         COL_ACTUAL_POSITION,
+        COL_TARGET_VELOCITY,
         COL_ACTUAL_VELOCITY,
+        COL_TARGET_TORQUE,
         COL_TORQUE_ACTUAL,
-        COL_ACTUAL_VEL_RAD,
-        COL_ACTUAL_POS_RAD,
+        COL_BRAKE_CTRL,
         // 根据需要添加更多列
         COL_COUNT  // 用于确定列数
     };
 
+    TaskInitParams loadTaskInitParamsFromYaml(const std::string & config_path);
 };
 #endif // MAINWINDOW_H

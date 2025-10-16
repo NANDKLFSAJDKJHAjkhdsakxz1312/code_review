@@ -83,19 +83,29 @@ struct GlobalData
     {
         mutable std::mutex mid_mutex; // 可变互斥锁，允许在const方法中使用
 
+        // ... existing code ...
         struct JointDataDisplay
         {
             int slave_id = 0;
             uint16_t error_code = 0;
             uint16_t control_word = 0;          // 控制字
             uint16_t status_word = 0;           // 状态字
-            int32_t target_position = 0;        // 目标位置
             int8_t m_mode = 0;                  // 运行模式
+            int8_t mode_of_operation_display = 0; // 当前模式
+
+            int32_t target_position = 0;        // 目标位置
             int32_t position_actual_value = 0;  // 实际位置
+
+            int32_t target_velocity = 0;        // 目标速度
             int32_t velocity_actual_value = 0;  // 实际速度
+
+            int16_t target_torque = 0;          // 目标转矩
             int16_t torque_actual_value = 0;    // 实际转矩
-            float actual_velocity_rad_s = 0.0f; // 实际速度（弧度/秒）
-            float actual_position_rad = 0.0f;   // 实际位置（弧度）
+
+            uint16_t brake_ctrl = 0;            // 抱闸状态
+
+            //float actual_velocity_rad_s = 0.0f; // 实际速度（弧度/秒）
+            //float actual_position_rad = 0.0f;   // 实际位置（弧度）
 
             // 构造函数
             JointDataDisplay() = default;
@@ -112,20 +122,26 @@ struct GlobalData
                     error_code = *jointModule.data.error_code;
                 if (jointModule.data.status_word)
                     status_word = *jointModule.data.status_word;
-                if (jointModule.data.target_position)
-                    target_position = *jointModule.data.target_position;
                 if (jointModule.data.mode_of_operation)
                     m_mode = *jointModule.data.mode_of_operation;
+
+                if (jointModule.data.target_position)
+                    target_position = *jointModule.data.target_position;
+                if (jointModule.data.target_velocity)
+                    target_velocity = *jointModule.data.target_velocity;
+                if (jointModule.data.target_torque)
+                    target_torque = *jointModule.data.target_torque;
+                    
                 if (jointModule.data.position_actual_value)
                     position_actual_value = *jointModule.data.position_actual_value;
                 if (jointModule.data.velocity_actual_value)
                     velocity_actual_value = *jointModule.data.velocity_actual_value;
                 if (jointModule.data.torque_actual_value)
                     torque_actual_value = *jointModule.data.torque_actual_value;
-                if (jointModule.data.actual_velocity_rad_s)
-                    actual_velocity_rad_s = *jointModule.data.actual_velocity_rad_s;
-                if (jointModule.data.actual_position_rad)
-                    actual_position_rad = *jointModule.data.actual_position_rad;
+
+                // 添加新的MotorDatagram成员处理
+                if (jointModule.data.brake_ctrl)
+                    brake_ctrl = *jointModule.data.brake_ctrl;
             }
         };
 
@@ -180,10 +196,63 @@ struct GlobalData
 
         std::atomic<EnableState> m_enable_state{EnableState::DISABLED}; // 使能状态
 
-        std::atomic<double> m_speedFactor{1.0};
+        std::atomic<double> m_speedFactor{1.0}; // 动捕调速系数
+        std::atomic<bool> m_startProcessing{false}; // 动捕执行标志
 
-        std::atomic<bool> m_startProcessing{false};
+        // 正弦波测试控制相关
+        std::atomic<bool> m_sinusoidalTestEnabled{false}; // 正弦波测试启用标志
+        std::atomic<int> m_sinusoidalTestJointId{0};      // 正弦波测试关节ID
+        std::atomic<double> m_sinusoidalAmplitude{0.5};   // 正弦波幅度
+        std::atomic<double> m_sinusoidalFrequency{0.2};   // 正弦波频率
 
+        // 正弦波测试控制相关
+        std::atomic<bool> m_torqueTestEnabled{false}; // 正弦波测试启用标志
+        std::atomic<double> m_torqueValue{0};   // 正弦波幅度
+
+
+        // 正弦波测试控制函数
+        bool isSinusoidalTestEnabled() const
+        {
+            return m_sinusoidalTestEnabled.load();
+        }
+
+        void setSinusoidalTestEnabled(bool enabled)
+        {
+            m_sinusoidalTestEnabled.store(enabled);
+        }
+
+        int getSinusoidalTestJointId() const
+        {
+            return m_sinusoidalTestJointId.load();
+        }
+
+        void setSinusoidalTestJointId(int jointId)
+        {
+            if (jointId >= 0 && jointId < NUM_OF_JOINTS)
+            {
+                m_sinusoidalTestJointId.store(jointId);
+            }
+        }
+
+        double getSinusoidalAmplitude() const
+        {
+            return m_sinusoidalAmplitude.load();
+        }
+
+        void setSinusoidalAmplitude(double amplitude)
+        {
+            m_sinusoidalAmplitude.store(amplitude);
+        }
+
+        double getSinusoidalFrequency() const
+        {
+            return m_sinusoidalFrequency.load();
+        }
+
+        void setSinusoidalFrequency(double frequency)
+        {
+            m_sinusoidalFrequency.store(frequency);
+        }
         // 回零相关标志位
         std::atomic<bool> m_returnToZeroRequested{false};  // 回零请求标志
         std::atomic<bool> m_returnToZeroInProgress{false}; // 回零进行中标志

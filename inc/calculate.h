@@ -104,11 +104,6 @@ private:
     int calMotorVel(const double &jointVel, bool &roundFlag, int &ratio);
     int calMotorAcl(const double &jointAcl, bool &roundFlag, int &ratio);
 
-private:
-    static constexpr double ANGLE_OFFSET = 180.0;
-    static constexpr double FULL_CIRCLE_DEG = 360.0;
-    static constexpr int HALF_ROTATION_OFFSET = 131072;
-    static constexpr int FULL_ROTATION_PULSES = 262144;
 
 };
 

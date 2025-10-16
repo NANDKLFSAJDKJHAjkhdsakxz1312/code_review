@@ -17,10 +17,11 @@ MainWindow::MainWindow(QWidget *parent)
 {
     ui->setupUi(this);
     cur_PDO_file_path = QCoreApplication::applicationDirPath() + "/../joint_config/pdo_using.xml";
-    cur_motion_data_file_path = QCoreApplication::applicationDirPath() + "/../trajectory_data/copy.txt";
-    cur_joint_config_file_path = QCoreApplication::applicationDirPath() + "/../joint_config/joint_config.yaml";
-        // 设置全局日志级别为 debug（输出所有级别）
-    spdlog::set_level(spdlog::level::info);
+    // cur_motion_data_file_path = QCoreApplication::applicationDirPath() + "/../trajectory_data/copy.txt";
+    config_path = QCoreApplication::applicationDirPath() + "/../joint_config/self_config.yaml";
+    // 设置全局日志级别为 debug（输出所有级别）
+    spdlog::set_level(spdlog::level::debug);
+
     // 初始化状态表
     init_status_table();
     // 初始化滑条
@@ -39,26 +40,11 @@ MainWindow::MainWindow(QWidget *parent)
     ui->serverAddressLineEdit->setVisible(false);
     ui->serverLabel->setVisible(false);
 
+    
 }
 
 MainWindow::~MainWindow()
 {
-    // 获取当前使能状态
-    EnableState currentState = m_globalData.low_freq.getEnableState();
-    if (currentState == EnableState::ENABLED || currentState == EnableState::ENABLING)
-    {
-        // 当前已使能，设置为去使能状态
-        m_globalData.low_freq.setEnableState(EnableState::DISABLING);
-
-        // 记录日志
-        spdlog::info("已发送下使能命令");
-
-        // 更新UI状态指示
-        ui->chk_enable_status->setText("已下使能");
-        ui->chk_enable_status->setStyleSheet("background-color: orange; color: black;");
-    }
-    QThread::msleep(300);
-
     // 当前已初始化，点击后销毁任务
     try
     {
@@ -68,6 +54,11 @@ MainWindow::~MainWindow()
         ui->chk_task_status->setStyleSheet(
             "QPushButton { background-color: red; color: white; font-weight: bold; }");
         ui->chk_task_status->setText("任务已销毁");
+
+        // 更新UI状态指示
+        ui->chk_enable_status->setText("已下使能");
+        ui->chk_enable_status->setStyleSheet("background-color: orange; color: black;");
+
         spdlog::info("机器人任务已销毁");
     }
     catch (const std::exception &e)
@@ -92,8 +83,8 @@ void MainWindow::init_status_table()
     // 设置表头标签
     QStringList headers;
     headers << "关节ID" << "从站ID" << "错误码" << "控制字" << "状态字" << "模式"
-            << "目标位置" << "实际位置" << "实际速度" << "实际转矩"
-            << "速度(弧度/s)" << "位置(弧度)";
+            << "目标位置" << "实际位置" << "目标速度(rad/s)" << "实际速度(rpm)" << "目标转矩" << "实际转矩" 
+            << "抱闸状态";
     statusTable->setHorizontalHeaderLabels(headers);
 
     // 设置表头行为适应内容
@@ -143,7 +134,6 @@ void MainWindow::update_status_table_row(int jointIndex, const GlobalData::MidFr
     if (!statusTable || jointIndex < 0 || jointIndex >= NUM_OF_JOINTS)
         return;
 
-    // 更新各个列的数据
     statusTable->item(jointIndex, COL_JOINT_ID)->setText(QString::number(jointIndex));
 
     statusTable->item(jointIndex, COL_SLAVE_ID)->setText(QString::number(data.slave_id));
@@ -159,14 +149,22 @@ void MainWindow::update_status_table_row(int jointIndex, const GlobalData::MidFr
     statusTable->item(jointIndex, COL_TARGET_POSITION)->setText(QString::number(data.target_position));
 
     statusTable->item(jointIndex, COL_ACTUAL_POSITION)->setText(QString::number(data.position_actual_value));
+    
+    // 将目标速度从脉冲数每秒转换为弧度每秒
+    // 一圈 = 65536 脉冲 = 2π 弧度
+    double targetVelocityRadPerSec = (data.target_velocity * 2.0 * M_PI) / 65536.0;
+    statusTable->item(jointIndex, COL_TARGET_VELOCITY)->setText(QString::number(targetVelocityRadPerSec, 'f', 3));
+
+    // statusTable->item(jointIndex, COL_TARGET_VELOCITY)->setText(QString::number(data.target_velocity));
 
     statusTable->item(jointIndex, COL_ACTUAL_VELOCITY)->setText(QString::number(data.velocity_actual_value));
+    
+    statusTable->item(jointIndex, COL_TARGET_TORQUE)->setText(QString::number(data.target_torque));
 
-    statusTable->item(jointIndex, COL_TORQUE_ACTUAL)->setText(QString::number(data.torque_actual_value));
-
-    statusTable->item(jointIndex, COL_ACTUAL_VEL_RAD)->setText(QString::number(data.actual_velocity_rad_s, 'f', 3));
-
-    statusTable->item(jointIndex, COL_ACTUAL_POS_RAD)->setText(QString::number(data.actual_position_rad, 'f', 3));
+    double torque_corrected = (data.torque_actual_value) / 10000.0;
+    statusTable->item(jointIndex, COL_TORQUE_ACTUAL)->setText(QString::number(torque_corrected, 'f', 3));
+    
+    statusTable->item(jointIndex, COL_BRAKE_CTRL)->setText(QString::number(data.brake_ctrl));
 
     // 根据需要添加更多列的更新
 }
@@ -293,7 +291,7 @@ void MainWindow::on_slider_moved(int jointId, int value)
 
 void MainWindow::on_chk_task_status_stateChanged(int arg1)
 {
-     spdlog::info("configPath is {}", cur_PDO_file_path.toStdString().c_str());
+    spdlog::info("configPath is {}", cur_PDO_file_path.toStdString().c_str());
 
     static bool isInitialized = false;
 
@@ -311,8 +309,10 @@ void MainWindow::on_chk_task_status_stateChanged(int arg1)
                 return;
             }
 
-            myRobot->init_jointmanager(cur_joint_config_file_path.toStdString().c_str());
-            TaskInitParams params(0, 8000000, 99, 0, cur_PDO_file_path.toStdString().c_str());
+            myRobot->init_jointmanager(config_path.toStdString().c_str());
+
+            // 直接使用 TaskInitParams 加载配置
+            TaskInitParams params = loadTaskInitParamsFromYaml(config_path.toStdString());
             myRobot->taskInit(params);
 
             // 设置按钮为绿色表示已初始化
@@ -618,4 +618,163 @@ void MainWindow::on_speedFactorSlider_valueChanged(int value)
     ui->speedFactorLabel->setText(QString("当前速度: %1x").arg(speedFactor, 0, 'f', 1));
     
     spdlog::info("速度因子已设置为: {}", speedFactor);
+}
+
+TaskInitParams MainWindow::loadTaskInitParamsFromYaml(const std::string &config_path)
+    {
+        TaskInitParams params(0, 8000000, 99, 0, "../joint_config/pdo_using.xml"); // 使用默认值初始化
+
+        try
+        {
+            YAML::Node yaml_config = YAML::LoadFile(config_path);
+
+            if (yaml_config["task"] && yaml_config["task"].IsSequence() && yaml_config["task"].size() > 0)
+            {
+                const YAML::Node &task_node = yaml_config["task"][0];
+
+                if (task_node["cpu_affinity"])
+                {
+                    params.affinity = task_node["cpu_affinity"].as<int>(0);
+                }
+
+                if (task_node["cycle_time"])
+                {
+                    params.cycle_time = task_node["cycle_time"].as<int64_t>(8000000);
+                }
+
+                if (task_node["priority"])
+                {
+                    params.priority = task_node["priority"].as<int>(99);
+                }
+
+                if (task_node["master_id"])
+                {
+                    params.master_id = task_node["master_id"].as<int>(0);
+                }
+
+                if (task_node["eni_file"])
+                {
+                    params.eni_file = task_node["eni_file"].as<std::string>("../joint_config/pdo_using.xml");
+                }
+            }
+
+            spdlog::info("任务配置加载成功: CPU亲和性={}, 周期={}ns, 优先级={}, 主站ID={}, ENI文件={}",
+                         params.affinity, params.cycle_time, params.priority,
+                         params.master_id, params.eni_file);
+        }
+        catch (const YAML::Exception &e)
+        {
+            spdlog::error("YAML解析错误: {}", e.what());
+        }
+        catch (const std::exception &e)
+        {
+            spdlog::error("加载任务配置时发生错误: {}", e.what());
+        }
+
+        return params;
+    }
+void MainWindow::on_checkBoxSineTest_stateChanged(int state)
+{
+    // 获取当前正弦波测试状态
+    bool currentState = m_globalData.low_freq.isSinusoidalTestEnabled();
+    
+    // 切换状态
+    bool newState = !currentState;
+    
+    // 设置新状态
+    m_globalData.low_freq.setSinusoidalTestEnabled(newState);
+    
+    // 更新UI控件状态以匹配新状态
+    if (ui->checkBoxSineTest) {
+        ui->checkBoxSineTest->setChecked(newState);
+    }
+    
+    spdlog::info("正弦波测试已{}", newState ? "启用" : "禁用");
+}
+
+void MainWindow::on_sliderFreq_valueChanged(int value)
+{
+    // 将滑条值转换为频率值 (例如: 滑条范围 1-50 对应频率 0.1-5.0 Hz)
+    double frequency = static_cast<double>(value) * 0.01;
+    
+    // 存储到共享数据区的频率值
+    m_globalData.low_freq.setSinusoidalFrequency(frequency);
+    
+    // 更新界面显示（如果存在标签）
+    // ui->labelFreq->setText(QString("频率: %1 Hz").arg(frequency, 0, 'f', 1));
+    
+    spdlog::info("正弦波频率已设置为: {} Hz", frequency);
+}
+
+void MainWindow::on_sliderAmp_valueChanged(int value)
+{
+    // 将滑条值转换为幅度值 (例如: 滑条范围 1-100 对应幅度 1-100)
+    double amplitude = static_cast<double>(value) * 0.01;
+    
+    // 存储到共享数据区的幅度值
+    m_globalData.low_freq.setSinusoidalAmplitude(amplitude);
+    
+    // 更新界面显示（如果存在标签）
+    // ui->labelAmp->setText(QString("幅度: %1").arg(amplitude, 0, 'f', 0));
+    
+    spdlog::info("正弦波幅度已设置为: {}", amplitude);
+}
+
+void MainWindow::on_comboBoxModeChoose_currentIndexChanged(int index)
+{
+    OP_MODE selectedMode;
+    
+    switch (index) {
+        case 0: // CSP_MODE
+            selectedMode = OP_MODE::CSP_Mode;
+            break;
+        case 1: // CSV_MODE
+            selectedMode = OP_MODE::CSV_Mode;
+            break;
+        case 2: // CST_MODE
+            selectedMode = OP_MODE::CST_Mode;
+            break;
+        default:
+            selectedMode = OP_MODE::Not_Init;
+            break;
+    }
+    
+    // 更新到全局数据区
+    m_globalData.low_freq.m_mode.store(selectedMode);
+    
+    // 记录日志
+    spdlog::info("模式已更改为: {}", index);
+}
+
+void MainWindow::on_sliderTorque_valueChanged(int value)
+{
+    // 将滑条值转换为力矩值 (例如: 滑条范围 1-100 对应力矩 0.1-10)
+    double torque = static_cast<double>(value) * 0.1;
+    
+    // 存储到共享数据区的力矩值
+    m_globalData.low_freq.m_torqueValue.store(torque);
+    
+    // 更新界面显示（如果存在标签）
+    // ui->labelAmp->setText(QString("幅度: %1").arg(amplitude, 0, 'f', 0));
+    
+    spdlog::info("力矩幅度已设置为: {}", torque);
+}
+
+void MainWindow::on_checkBoxTorque_stateChanged(int state)
+{
+    // 获取当前测试状态
+    bool currentState = m_globalData.low_freq.m_torqueTestEnabled.load();
+    
+    // 切换状态
+    bool newState = !currentState;
+    
+    // 设置新状态
+    m_globalData.low_freq.m_torqueTestEnabled.store(newState);
+    
+    // 更新UI控件状态以匹配新状态
+    if (ui->checkBoxTorque) {
+        ui->checkBoxTorque->setChecked(newState);
+    }
+    
+    spdlog::info("力矩测试已{}", newState ? "启用" : "禁用");
 }
