@@ -1,24 +1,24 @@
 joints:
   - joint_id: 0
-    slave_id: 1       # 填写实际的从站ID
+    slave_id: 0       # 填写实际的从站ID
     sub_id: 1         # 在从站下的子ID
-    card_slave_id: 3    # 填写控制卡的从站ID
+    card_slave_id: 1    # 填写控制卡的从站ID
     brake_addr: 0x2008
     torque_addr: 0x2000
     joint_params:
-      offset: 3920     # 填写位置偏移量
+      offset: 3524     # 填写位置偏移量
       round_flag: false  # 填写方向标志（true/false）
       upper_limit: 196608   # 填写位置上限
       lower_limit: -196608  # 填写位置下限
 
   - joint_id: 1
-    slave_id: 1
+    slave_id: 0
     sub_id: 2
-    card_slave_id: 3
+    card_slave_id: 1
     brake_addr: 0x2009
     torque_addr: 0x2001
     joint_params:
-      offset: 59167
+      offset: 59467
       round_flag: true
       upper_limit: 62000
       lower_limit: 24000
@@ -27,11 +27,11 @@ joints:
     slave_id: 2
     sub_id: 1
     card_slave_id: 3
-    brake_addr: 0x2010
-    torque_addr: 0x2002
+    brake_addr: 0x2008
+    torque_addr: 0x2000
     joint_params:
-      offset: 49150
-      round_flag: true
+      offset: 16160
+      round_flag: false
       upper_limit: 196608
       lower_limit: -196608
 
@@ -39,18 +39,54 @@ joints:
     slave_id: 2
     sub_id: 2
     card_slave_id: 3
-    brake_addr: 0x2011
-    torque_addr: 0x2003
+    brake_addr: 0x2009
+    torque_addr: 0x2001
     joint_params:
-      offset: 48418
+      offset: 48999
+      round_flag: true
+      upper_limit: 999999
+      lower_limit: -999999
+      
+  - joint_id: 4 
+    slave_id: 4
+    sub_id: 0
+    card_slave_id: 5
+    brake_addr: 0x2008
+    torque_addr: 0x2000
+    joint_params:
+      offset: 49666
       round_flag: false
-      upper_limit: 65000
-      lower_limit: 33000
+      upper_limit: 196608
+      lower_limit: -196608
+
+  - joint_id: 5
+    slave_id: 4
+    sub_id: 1
+    card_slave_id: 5
+    brake_addr: 0x2009
+    torque_addr: 0x2001
+    joint_params:
+      offset: 16741
+      round_flag: true
+      upper_limit: 999999
+      lower_limit: -999999
+
+  - joint_id: 6
+    slave_id: 4
+    sub_id: 2
+    card_slave_id: 5
+    brake_addr: 0x2010
+    torque_addr: 0x2002
+    joint_params:
+      offset: 63921
+      round_flag: false
+      upper_limit: 999999
+      lower_limit: -999999
 
 
 task:
   - cpu_affinity: 0          # CPU亲和性
     cycle_time: 8000000      # 周期（单位为ns）
     priority: 99       # 任务优先级
-    master_id: 0       # 主站id(和网口对应)
-    eni_file: ../joint_config/pdo_using.xml #所使用的xml配置文件，周期和cycle_time保持一致
+    master_id: 1       # 主站id(和网口对应)
+    eni_file: ../joint_config/right_arm_hand_self.xml #所使用的xml配置文件，周期和cycle_time保持一致

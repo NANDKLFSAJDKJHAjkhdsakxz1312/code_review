@@ -343,7 +343,7 @@ public:
         *joints_[joint_id].data.target_velocity = target_velocity;
     }
     
-    void setTargetVelocityRAD(int joint_id, double target_velocity)
+    void setTargetVelocity_RAD(int joint_id, double target_velocity)
     {
         if (joint_id < 0 || joint_id >= static_cast<int>(jointCount_))
         {
@@ -378,13 +378,13 @@ public:
 
         }
 
-        double target_velocity_CNT = target_velocity * FULL_ROTATION_PULSES / (2.0 * M_PI);
-        spdlog::debug("关节 {} 设置目标速度为 {} (CNT/S)", joint_id, target_velocity_CNT);
+        double target_velocity_CNT = 101*(target_velocity / (2.0 * M_PI)) * FULL_ROTATION_PULSES ;
+        spdlog::debug("关节 {} 设置目标速度为 {} rad/s )", joint_id, target_velocity);
         // 设置目标速度
         *joints_[joint_id].data.target_velocity = static_cast<int32_t>(target_velocity_CNT);
     }
     
-    void setTargetTorque(int joint_id, double target_torque)
+    void setTargetTorque_NM(int joint_id, double target_torque)
     {
         if (joint_id < 0 || joint_id >= static_cast<int>(jointCount_))
         {
@@ -492,6 +492,39 @@ public:
     const MotorDatagram &getMotorDataRef(size_t index) const
     {
         return joints_[index].data;
+    }
+
+    const double getJointPosRad(size_t index) const
+    {
+        const auto &data = getJointById(index)->data;
+        auto qi = static_cast<double>(*data.position_actual_value);
+        return (qi / FULL_ROTATION_PULSES) * 2.0f * M_PI;
+    }
+
+    const double getJointVelRad(size_t index) const
+    {
+        const auto &data = getJointById(index)->data;
+        auto dqi = static_cast<double>(*data.velocity_actual_value);
+        return (dqi / FULL_ROTATION_PULSES) * 2.0f * M_PI / 101.0f;
+    }
+
+    const double getJointTau(size_t index) const
+    {
+        const auto &data = getJointById(index)->data;
+        auto taui = static_cast<double>(*data.torque_actual_value);
+        // if(index == 0)
+        // {
+            // printf("joints_manager.h->getJointTau->tau0=%d\n",*data.torque_actual_value);
+        // }
+        
+        return taui / -1000.0f;
+    }
+
+    const double getJointTauMotor(size_t index) const
+    {
+        const auto &data = getJointById(index)->data;
+        auto taui = static_cast<double>(*data.torque_motor_value);
+        return taui / 1000.0f;
     }
 
     /**
@@ -629,7 +662,8 @@ public:
             limited = true;
         }
         
-        if (limited)
+        bool status_check = statusWords_.at(joint_id) == 0x250 || statusWords_.at(joint_id) == 0x000; // zhang fan
+        if (limited && !status_check)
         {
             spdlog::warn("内部检测:关节 {} 目标位置 {} 超出限位范围，限制为 {}",
                          joint_id, target_position, limited_position);

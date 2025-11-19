@@ -10,7 +10,7 @@
 // TestOnly--需要控制运动的关节
 static const size_t ACTIVE_MOTORS_COUNT = 1;
 // 实际上需要连接和读取的关节
-static const size_t NUM_OF_JOINTS = 4;
+static const size_t NUM_OF_JOINTS = 7;
 // 总共有多少个关节(取决于轨迹规划算法用了多少个关节)
 static const size_t JOINTS_NUM = 17;
 
@@ -44,6 +44,7 @@ struct MotorDatagram
     volatile const int32_t *position_actual_value = nullptr;    // 实际位置
     volatile const int32_t *velocity_actual_value = nullptr;    // 实际速度
     volatile const int32_t *torque_actual_value = nullptr;      // 实际转矩
+    volatile const int16_t *torque_motor_value = nullptr;      // 实际转矩
 
     //volatile const float *actual_velocity_rad_s = nullptr;      // 实际速度（弧度/秒）
     //volatile const float *actual_position_rad = nullptr;        // 实际位置（弧度）

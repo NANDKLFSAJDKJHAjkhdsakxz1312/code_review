@@ -1,5 +1,5 @@
 build/
 .cmake/
-.vscode/
+# .vscode/
 extra_files/
 *.user*

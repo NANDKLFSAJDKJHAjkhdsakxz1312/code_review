@@ -1,0 +1,40 @@
+joints:
+  - joint_id: 0
+    fc: 1
+    fv: 0
+    a: 1
+    phi: 1
+    b: 0
+    pf: 1
+    pg: 1
+    pout: 1.63
+
+  - joint_id: 1
+    fc: 1
+    fv: 0
+    a: 1
+    phi: 1
+    b: 0
+    pf: 1
+    pg: 1
+    pout: 1.63
+
+  - joint_id: 2
+    fc: 1
+    fv: 0
+    a: 1
+    phi: 1
+    b: 0
+    pf: 1
+    pg: 1
+    pout: 1.63
+
+  - joint_id: 3
+    fc: 1
+    fv: 0
+    a: 1
+    phi: 1
+    b: 0
+    pf: 1
+    pg: 1
+    pout: 1.63

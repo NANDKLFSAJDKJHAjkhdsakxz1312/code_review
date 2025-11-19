@@ -92,6 +92,13 @@ private:
 //         ss << std::put_time(std::localtime(&in_time_t), "%Y%m%d_%H%M%S");
 //         return baseName + "_" + ss.str() + "." + extension;
 //     }
+
+// *********** Zhang Fan *************
+private:
+    bool cstDefaultOutput();
+    void runIdentifitionTraj();
+    void runZeroForceDrag();
+    void updateControllerData();
 };
 
 

@@ -28,13 +28,18 @@ enum class CalculationType
 // 共享数据结构
 struct GlobalData
 {
-    // 高频数据区 (1000Hz) - 不使用互斥锁以保证实时性能
+    // 高频数据区 - 不使用互斥锁以保证实时性能
     struct HighFreqData
     {
         int32_t targetPositions[NUM_OF_JOINTS];    // 目标位置
         int32_t targetVelocity[NUM_OF_JOINTS];     // 目标速度
         int32_t targetAcceleration[NUM_OF_JOINTS]; // 目标加速度
-        double timestamp;                          // 时间戳
+        std::chrono::steady_clock::time_point start_time;
+        double timestamp; // 时间戳
+
+        std::array<double, NUM_OF_JOINTS> target_pos_rad;
+        std::array<double, NUM_OF_JOINTS> target_vel_rad;
+        std::array<double, NUM_OF_JOINTS> target_acc_rad;
 
         std::atomic<uint32_t> sequenceId{0}; // 数据序列号
         std::atomic<bool> dataReady{false};  // 数据就绪标志
@@ -88,24 +93,25 @@ struct GlobalData
         {
             int slave_id = 0;
             uint16_t error_code = 0;
-            uint16_t control_word = 0;          // 控制字
-            uint16_t status_word = 0;           // 状态字
-            int8_t m_mode = 0;                  // 运行模式
+            uint16_t control_word = 0;            // 控制字
+            uint16_t status_word = 0;             // 状态字
+            int8_t m_mode = 0;                    // 运行模式
             int8_t mode_of_operation_display = 0; // 当前模式
 
-            int32_t target_position = 0;        // 目标位置
-            int32_t position_actual_value = 0;  // 实际位置
+            int32_t target_position = 0;       // 目标位置
+            int32_t position_actual_value = 0; // 实际位置
 
-            int32_t target_velocity = 0;        // 目标速度
-            int32_t velocity_actual_value = 0;  // 实际速度
+            int32_t target_velocity = 0;       // 目标速度
+            int32_t velocity_actual_value = 0; // 实际速度
 
-            int16_t target_torque = 0;          // 目标转矩
-            int16_t torque_actual_value = 0;    // 实际转矩
+            int32_t target_torque = 0;       // 目标转矩
+            int32_t torque_actual_value = 0; // 实际转矩
+            int16_t torque_motor_value = 0;
 
-            uint16_t brake_ctrl = 0;            // 抱闸状态
+            uint16_t brake_ctrl = 0; // 抱闸状态
 
-            //float actual_velocity_rad_s = 0.0f; // 实际速度（弧度/秒）
-            //float actual_position_rad = 0.0f;   // 实际位置（弧度）
+            // float actual_velocity_rad_s = 0.0f; // 实际速度（弧度/秒）
+            // float actual_position_rad = 0.0f;   // 实际位置（弧度）
 
             // 构造函数
             JointDataDisplay() = default;
@@ -131,13 +137,16 @@ struct GlobalData
                     target_velocity = *jointModule.data.target_velocity;
                 if (jointModule.data.target_torque)
                     target_torque = *jointModule.data.target_torque;
-                    
+
                 if (jointModule.data.position_actual_value)
                     position_actual_value = *jointModule.data.position_actual_value;
                 if (jointModule.data.velocity_actual_value)
                     velocity_actual_value = *jointModule.data.velocity_actual_value;
                 if (jointModule.data.torque_actual_value)
                     torque_actual_value = *jointModule.data.torque_actual_value;
+
+                if (jointModule.data.torque_motor_value)
+                    torque_motor_value = *jointModule.data.torque_motor_value;
 
                 // 添加新的MotorDatagram成员处理
                 if (jointModule.data.brake_ctrl)
@@ -193,10 +202,11 @@ struct GlobalData
         std::atomic<OP_MODE> m_mode{CSP_Mode};                                  // 运行模式
         std::array<std::atomic<int32_t>, NUM_OF_JOINTS> slider_target_position; // 滑块目标位置
         std::array<std::atomic<bool>, NUM_OF_JOINTS> slider_position_updated;   // 滑块位置更新状态
+        std::array<bool, NUM_OF_JOINTS> joint_control_status;
 
         std::atomic<EnableState> m_enable_state{EnableState::DISABLED}; // 使能状态
 
-        std::atomic<double> m_speedFactor{1.0}; // 动捕调速系数
+        std::atomic<double> m_speedFactor{1.0};     // 动捕调速系数
         std::atomic<bool> m_startProcessing{false}; // 动捕执行标志
 
         // 正弦波测试控制相关
@@ -206,9 +216,8 @@ struct GlobalData
         std::atomic<double> m_sinusoidalFrequency{0.2};   // 正弦波频率
 
         // 正弦波测试控制相关
-        std::atomic<bool> m_torqueTestEnabled{false}; // 正弦波测试启用标志
-        std::atomic<double> m_torqueValue{0};   // 正弦波幅度
-
+        std::atomic<bool> m_torqueTestEnabled{false};                 // 正弦波测试启用标志
+        std::array<std::atomic<double>, NUM_OF_JOINTS> m_torqueValue; // 正弦波幅度
 
         // 正弦波测试控制函数
         bool isSinusoidalTestEnabled() const
@@ -445,11 +454,49 @@ struct GlobalData
 
     } low_freq;
 
+    struct ControllerData
+    {
+        std::atomic<bool> zero_force_drag_enable;
+        std::atomic<bool> tau_g_enable;
+        std::atomic<bool> tau_f_enable;
+
+    } controller_data;
+
     // 构造函数
     GlobalData();
 };
 
 // 全局实例声明
 extern GlobalData global_data_instance;
+
+// ******************** Zhang Fan ******************************
+
+namespace controller
+{
+
+    struct RealtimeData
+    {
+        bool has_data = false;
+        long long time_ms = 0;
+        std::array<double, NUM_OF_JOINTS> q;
+        std::array<double, NUM_OF_JOINTS> dq;
+        // std::array<double, 7> ddq;
+        std::array<double, NUM_OF_JOINTS> tau;
+        std::array<double, NUM_OF_JOINTS> tau_motor;
+        std::array<double, 16> O_T_EE;
+    };
+
+    extern std::array<RealtimeData, 2> data_buffers;
+    extern std::atomic<int> current_data_buffer;
+
+    struct ControlCmd
+    {
+        std::array<double, NUM_OF_JOINTS> tau_cmd;
+    };
+
+    extern std::array<ControlCmd, 2> control_cmd;
+    extern std::atomic<int> current_control_cmd;
+
+} // namespace controller
 
 #endif // GLOBAL_DATA_H

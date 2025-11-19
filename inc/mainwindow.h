@@ -13,8 +13,7 @@
 #include "humanoidrobot.h"
 #include "GlobalData.h"
 #include "calculate.h"
-
-
+#include "zero_force_drag.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui
@@ -41,9 +40,9 @@ private slots:
     void on_speedFactorSlider_valueChanged(int value);
 
     void on_chk_processing_status_stateChanged(int arg1);
-    
+
     void on_btn_return_to_zero_clicked();
-    
+
     // 正弦波测试相关槽函数
     void on_checkBoxSineTest_stateChanged(int state);
     void on_sliderFreq_valueChanged(int value);
@@ -51,7 +50,6 @@ private slots:
 
     void on_comboBoxModeChoose_currentIndexChanged(int index);
 
-    void on_sliderTorque_valueChanged(int value);
     void on_checkBoxTorque_stateChanged(int state);
 
 private:
@@ -60,38 +58,34 @@ private:
     std::unique_ptr<CalculateClass> myCalculate; // 智能指针
     GlobalData &m_globalData;
 
-    // TaskInitParams *taskParams = nullptr; 
+    // TaskInitParams *taskParams = nullptr;
 
     // TaskConfigManager *taskConfigManager = nullptr;
 
     // 存储滑条和标签对象指针的列表
-    QList<QSlider*> jointSliders;
-    QList<QLabel*> jointLabels;
+    QList<QSlider *> jointSliders;
+    QList<QLabel *> jointLabels;
     // 滑条更新相关函数
-    QTimer *sliderUpdateTimer;  // 滑条更新定时器
+    QTimer *sliderUpdateTimer; // 滑条更新定时器
     void init_sliders();
     void update_sliders_time();
     void on_slider_moved(int jointId, int value);
-
-
 
     // 状态表相关
     QTimer *statusUpdateTimer;
     void init_status_table();
     void update_status_table_time();
-    void update_status_table_row(int jointIndex, const GlobalData::MidFreqData::JointDataDisplay& data);
+    void update_status_table_row(int jointIndex, const GlobalData::MidFreqData::JointDataDisplay &data);
     // 列索引定义
     QString cur_PDO_file_path;
     QString cur_motion_data_file_path;
     QString config_path;
 
-
-
     // 显示可选择的轨迹文件
     void populateTrajectoryFiles();
-    void restartCalculationThread(const QString& filePath);
+    void restartCalculationThread(const QString &filePath);
 
-        enum StatusColumns
+    enum StatusColumns
     {
         COL_JOINT_ID,
         COL_SLAVE_ID,
@@ -105,11 +99,39 @@ private:
         COL_ACTUAL_VELOCITY,
         COL_TARGET_TORQUE,
         COL_TORQUE_ACTUAL,
+        COL_TORQUE_MOTOR,
         COL_BRAKE_CTRL,
         // 根据需要添加更多列
-        COL_COUNT  // 用于确定列数
+        COL_COUNT // 用于确定列数
     };
 
-    TaskInitParams loadTaskInitParamsFromYaml(const std::string & config_path);
+    TaskInitParams loadTaskInitParamsFromYaml(const std::string &config_path);
+
+    // *******************  Zhang Fan *****************************
+private:
+    void init_ident();
+    void updateIdStatus();
+    void updateSliderTorque(int32_t joint, int value);
+    void changeFcInputStatus(bool status);
+    void changeGravityParamInputStauts(bool status);
+    void updateControllerParam();
+
+    std::unique_ptr<controller::ZeroForce> zero_force_controller;
+    int identify_joint_idx_ = 0;
+
+private slots:
+    void on_id_run_clicked();
+    void on_id_update_clicked();
+    void on_id_drag_en_stateChanged(int arg1);
+    void on_id_gq_en_stateChanged(int arg1);
+    void on_id_tauf_en_stateChanged(int arg1);
+
+    void on_sliderTorque_valueChanged(int value);
+    void on_sliderTorque_2_valueChanged(int value);
+    void on_sliderTorque_3_valueChanged(int value);
+    void on_sliderTorque_4_valueChanged(int value);
+    void on_sliderTorque_5_valueChanged(int value);
+    void on_sliderTorque_6_valueChanged(int value);
+    void on_sliderTorque_7_valueChanged(int value);
 };
 #endif // MAINWINDOW_H
