@@ -1,0 +1,39 @@
+Language: Cpp
+Standard: Auto
+ColumnLimit: 120
+BasedOnStyle: Google
+ReflowComments: true                # 重排注释
+
+# 缩进设置
+IndentWidth: 2                      # 缩进 2 空格（与 Google 风格一致）
+TabWidth: 2                         # Tab 宽度 = 2 空格
+UseTab: Never                       # 禁止使用 Tab
+IndentCaseLabels: true              # 允许 Switch case/default缩进
+
+# 花括号换行
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterControlStatement: Always
+  AfterFunction: true               # 函数后换行
+  SplitEmptyFunction: false         # 空函数不换行
+  BeforeElse: true                  # else前换行
+
+# 对齐
+PointerAlignment: Right              # 指针对齐 int* p; 而不是 int *p;
+AlignConsecutiveMacros: true         # 宏对齐
+AlignAfterOpenBracket: Align         # 括号对齐
+AlignEscapedNewlines: Left           # 用于在使用反斜杠换行中对齐反斜杠的选项
+AlignTrailingComments: true          # 对齐连续的尾随的注释
+AlignConsecutiveAssignments: true    # 连续赋值时，对齐所有等号
+AlignConsecutiveDeclarations: true   # 连续声明时，对齐所有声明的变量名
+
+#空格和空行优化
+SpacesInContainerLiterals: true
+SpaceInEmptyParentheses: false
+MaxEmptyLinesToKeep: 1
+
+# 单行代码块控制
+AllowShortLoopsOnASingleLine: false        # 禁止单行 for
+AllowShortIfStatementsOnASingleLine: false # 禁止单行 if
+AllowShortBlocksOnASingleLine: Empty       # 允许短的块放在同一行
+AllowShortFunctionsOnASingleLine: Inline   # 允许短的函数放在同一行 inline

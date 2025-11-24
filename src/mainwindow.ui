@@ -604,7 +604,7 @@
        </item>
       </layout>
      </widget>
-     <widget class="QWidget" name="layoutWidget">
+     <widget class="QWidget" name="layoutWidget1">
       <property name="geometry">
        <rect>
         <x>3</x>
@@ -875,6 +875,31 @@ p, li { white-space: pre-wrap; }
       <item>
        <property name="text">
         <string>CST_MODE</string>
+       </property>
+      </item>
+     </widget>
+     <widget class="QComboBox" name="comboBoxPoseChoose">
+      <property name="geometry">
+       <rect>
+        <x>200</x>
+        <y>140</y>
+        <width>141</width>
+        <height>26</height>
+       </rect>
+      </property>
+      <item>
+       <property name="text">
+        <string>松开</string>
+       </property>
+      </item>
+      <item>
+       <property name="text">
+        <string>姿势1-水瓶</string>
+       </property>
+      </item>
+      <item>
+       <property name="text">
+        <string>姿势2</string>
        </property>
       </item>
      </widget>
@@ -3598,7 +3623,7 @@ p, li { white-space: pre-wrap; }
          <set>Qt::AlignCenter</set>
         </property>
        </widget>
-       <widget class="QPushButton" name="id_run_2">
+       <widget class="QPushButton" name="id_update">
         <property name="geometry">
          <rect>
           <x>210</x>

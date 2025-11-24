@@ -76,7 +76,7 @@ public:
             }
         }
     }
-    /**
+       /**
      * @brief 从YAML配置文件加载关节配置
      */
     bool loadFromYaml(const std::string &config_path)
@@ -90,21 +90,17 @@ public:
                 spdlog::error("YAML配置文件格式错误:未找到有效的joints节点");
                 return false;
             }
-            //spdlog::debug("开始清理旧关节数据");
+
             clearJoints();
             spdlog::debug("清理完成,jointCount_={}", jointCount_);
 
             const YAML::Node &joints_node = config["joints"];
-            //spdlog::debug("检测到{}个关节配置", joints_node.size());
 
             if (joints_node.size() > NUM_OF_JOINTS)
             {
                 spdlog::error("joint_config.xml 关节数量超过预分配大小: {}", NUM_OF_JOINTS);
                 return false;
             }
-
-            // 不再检查slaveId重复，因为现在一个slave可以对应多个joint
-            // std::array<bool, 256> slaveIdUsed = {false};
 
             for (size_t i = 0; i < joints_node.size(); ++i)
             {
@@ -117,7 +113,7 @@ public:
                 
                 if (actual_joint_id != expected_joint_id)
                 {
-                    spdlog::error("错误:关节ID必须依次排列,索引{}处期望ID为{}，实际为{}",
+                    spdlog::error("错误:关节ID必须依次排列,索引{}处期望joint_ID为{}，实际为{}",
                                   i, expected_joint_id, actual_joint_id);
                     return false;
                 }
@@ -126,22 +122,6 @@ public:
                 int sub_id = joint_node["sub_id"].as<int>(0); // 子ID，用于区分同一slave下的不同joint
                 int card_slave_id = joint_node["card_slave_id"].as<int>(-1); // 电机控制卡的slaveID
                 int16_t brake_addr = joint_node["brake_addr"].as<int16_t>(-1); // 刹车PDO在控制卡的地址
-                int32_t torque_addr = joint_node["torque_addr"].as<int16_t>(-1);
-                // spdlog::debug("关节{}: 从站ID={}", actual_joint_id, slave_id);
-                
-                // if (slave_id < 0 || slave_id >= static_cast<int>(slaveIdToIndexMap_.size()))
-                // {
-                //     spdlog::error("错误:无效的slaveID: {}", slave_id);
-                //     return false;
-                // }
-
-                // 不再检查slaveId重复，因为现在一个slave可以对应多个joint
-                // if (slaveIdUsed[slave_id])
-                // {
-                //     spdlog::error("错误:发现重复的slaveID: {}", slave_id);
-                //     return false;
-                // }
-                // slaveIdUsed[slave_id] = true;
 
                 // 直接使用实例而非指针
                 JointModule &joint_module = joints_[i];
@@ -158,13 +138,6 @@ public:
                 {
                     loadJointParams(joint_node["joint_params"], joint_module.jointParams);
                 }
-
-                // // 修改映射方式：现在一个slave_id可能对应多个joint index
-                // // 这里我们只保存第一个joint的索引，如果需要查找所有joint，需要遍历
-                // if (slaveIdToIndexMap_[slave_id] == -1) {
-                //     slaveIdToIndexMap_[slave_id] = static_cast<int>(i);
-                // }
-
                 joints_[i].isValid = true;
                 jointCount_++;
                 
@@ -207,6 +180,7 @@ public:
             return false;
         }
     }
+
     /*
      * @brief 加载关节参数到实例
      */
@@ -273,6 +247,7 @@ public:
         }
 
         if (!joints_[joint_id].isValid)
+        if (!joints_[joint_id].isValid)
         {
             spdlog::warn("关节 {} 无效", joint_id);
             return;
@@ -284,6 +259,18 @@ public:
             spdlog::warn("关节 {} 的目标位置指针为空", joint_id);
             return;
         }
+
+        // // 检查实际位置是否超出限位范围
+        // if (joints_[joint_id].data.position_actual_value)
+        // {
+        //     int32_t actual_position = *joints_[joint_id].data.position_actual_value;
+            
+        //     if (isPositionExceedingLimits(joint_id, actual_position)) {
+        //         spdlog::warn("关节 {} 实际位置 {} 超出限位范围，停止发送目标位置",
+        //                      joint_id, actual_position);
+        //         return;
+        //     }
+        // }
 
         // // 检查实际位置是否超出限位范围
         // if (joints_[joint_id].data.position_actual_value)
@@ -422,8 +409,8 @@ public:
         double target_torque_corrected = target_torque * 100 ;
         // 设置目标力矩
         *joints_[joint_id].data.target_torque = static_cast<int32_t>(target_torque_corrected);
-    }
-
+    
+}
     size_t getJointCount() const { return jointCount_; }
     bool isInitialized() const { return initialized_; }
 
@@ -454,7 +441,15 @@ public:
     // {
     //     if (slave_id < 0 || slave_id >= static_cast<int>(slaveIdToIndexMap_.size()))
     //         return nullptr;
+    // // 通过从站ID查找关节
+    // JointModule *getJointBySlaveId(int slave_id)
+    // {
+    //     if (slave_id < 0 || slave_id >= static_cast<int>(slaveIdToIndexMap_.size()))
+    //         return nullptr;
 
+    //     int index = slaveIdToIndexMap_[slave_id];
+    //     return (index >= 0) ? getJoint(index) : nullptr;
+    // }
     //     int index = slaveIdToIndexMap_[slave_id];
     //     return (index >= 0) ? getJoint(index) : nullptr;
     // }
@@ -463,7 +458,14 @@ public:
     // {
     //     if (slave_id < 0 || slave_id >= static_cast<int>(slaveIdToIndexMap_.size()))
     //         return nullptr;
+    // const JointModule *getJointBySlaveId(int slave_id) const
+    // {
+    //     if (slave_id < 0 || slave_id >= static_cast<int>(slaveIdToIndexMap_.size()))
+    //         return nullptr;
 
+    //     int index = slaveIdToIndexMap_[slave_id];
+    //     return (index >= 0) ? getJoint(index) : nullptr;
+    // }
     //     int index = slaveIdToIndexMap_[slave_id];
     //     return (index >= 0) ? getJoint(index) : nullptr;
     // }
@@ -537,13 +539,16 @@ public:
         for (size_t i = 0; i < NUM_OF_JOINTS; ++i)
         {
             if (joints_[i].isValid)
+            if (joints_[i].isValid)
             {
                 // 不需要手动释放内存，只需重置状态
+                joints_[i].isValid = false;
                 joints_[i].isValid = false;
                 clearedCount++;
                 spdlog::debug("清理关节索引{}", i);
             }
         }
+        // slaveIdToIndexMap_.fill(-1);
         // slaveIdToIndexMap_.fill(-1);
         jointCount_ = 0;
         initialized_ = false;
@@ -557,7 +562,7 @@ public:
         size_t validJointCount = 0;
         for (size_t i = 0; i < NUM_OF_JOINTS; ++i)
         {
-            if (joints_[i].isValid)
+            if (jointValid_[i])
             {
                 validJointCount++;
                 func(joints_[i], i);
@@ -567,7 +572,6 @@ public:
                 spdlog::debug("跳过无效关节: 索引 {}", i);
             }
         }
-        // spdlog::info("forEachJoint processed {} valid joints out of {} total slots", validJointCount, NUM_OF_JOINTS);
     }
 
     template <typename Func>
@@ -576,7 +580,7 @@ public:
         size_t validJointCount = 0;
         for (size_t i = 0; i < NUM_OF_JOINTS; ++i)
         {
-            if (joints_[i].isValid)
+            if (jointValid_[i])
             {
                 validJointCount++;
                 func(joints_[i], i);
@@ -586,7 +590,43 @@ public:
                 spdlog::debug("跳过无效关节: 索引 {}", i);
             }
         }
-        // spdlog::info("forEachJoint processed {} valid joints out of {} total slots", validJointCount, NUM_OF_JOINTS);
+    }
+
+    // 遍历有效手部的辅助方法
+    template <typename Func>
+    void forEachHand(Func func)
+    {
+        size_t validHandCount = 0;
+        for (size_t i = 0; i < NUM_OF_HANDS; ++i)
+        {
+            if (hands_[i].isValid)
+            {
+                validHandCount++;
+                func(hands_[i], i);
+            }
+            else
+            {
+                spdlog::debug("跳过无效手部: 索引 {}", i);
+            }
+        }
+    }
+
+    template <typename Func>
+    void forEachHand(Func func) const
+    {
+        size_t validHandCount = 0;
+        for (size_t i = 0; i < NUM_OF_HANDS; ++i)
+        {
+            if (hands_[i].isValid)
+            {
+                validHandCount++;
+                func(hands_[i], i);
+            }
+            else
+            {
+                spdlog::debug("跳过无效手部: 索引 {}", i);
+            }
+        }
     }
     void debugJointStatus() const
     {

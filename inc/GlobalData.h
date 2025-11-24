@@ -8,6 +8,8 @@
 #include <mutex>
 #include <array>
 
+#include "device.h"
+
 // 前向声明
 class HumanoidRobot;
 class CalculateClass;
@@ -34,6 +36,7 @@ struct GlobalData
         int32_t targetPositions[NUM_OF_JOINTS];    // 目标位置
         int32_t targetVelocity[NUM_OF_JOINTS];     // 目标速度
         int32_t targetAcceleration[NUM_OF_JOINTS]; // 目标加速度
+
         std::chrono::steady_clock::time_point start_time;
         double timestamp; // 时间戳
 
@@ -112,15 +115,18 @@ struct GlobalData
 
             // float actual_velocity_rad_s = 0.0f; // 实际速度（弧度/秒）
             // float actual_position_rad = 0.0f;   // 实际位置（弧度）
-
+    
             // 构造函数
             JointDataDisplay() = default;
 
             // 从 JointModule 复制数据的构造函数
-            JointDataDisplay(const JointModule &jointModule)
+            JointDataDisplay(const Joint &jointModule)
             {
-                if (jointModule.slave_id)
-                    slave_id = jointModule.slave_id;
+                if (jointModule.getSlaveId())
+                    slave_id = jointModule.getSlaveId();
+
+                if (jointModule.data.mode_of_operation)
+                    m_mode = * jointModule.data.mode_of_operation;
 
                 if (jointModule.data.control_word)
                     control_word = *jointModule.data.control_word;
@@ -138,12 +144,25 @@ struct GlobalData
                 if (jointModule.data.target_torque)
                     target_torque = *jointModule.data.target_torque;
 
+                if (jointModule.data.target_velocity)
+                    target_velocity = *jointModule.data.target_velocity;
+                if (jointModule.data.target_torque)
+                    target_torque = *jointModule.data.target_torque;
+
                 if (jointModule.data.position_actual_value)
                     position_actual_value = *jointModule.data.position_actual_value;
                 if (jointModule.data.velocity_actual_value)
                     velocity_actual_value = *jointModule.data.velocity_actual_value;
+                    
                 if (jointModule.data.torque_actual_value)
                     torque_actual_value = *jointModule.data.torque_actual_value;
+
+                if (jointModule.data.torque_motor_value)
+                    torque_motor_value = *jointModule.data.torque_motor_value;
+
+                // 添加新的MotorDatagram成员处理
+                if (jointModule.data.brake_ctrl)
+                    brake_ctrl = *jointModule.data.brake_ctrl;
 
                 if (jointModule.data.torque_motor_value)
                     torque_motor_value = *jointModule.data.torque_motor_value;
@@ -262,9 +281,12 @@ struct GlobalData
         {
             m_sinusoidalFrequency.store(frequency);
         }
+
         // 回零相关标志位
         std::atomic<bool> m_returnToZeroRequested{false};  // 回零请求标志
         std::atomic<bool> m_returnToZeroInProgress{false}; // 回零进行中标志
+
+        std::atomic<int> m_handPose{0};
 
         std::atomic<int> m_returnToZeroCycleCounter;
         void resetReturnToZeroCounter()
@@ -498,5 +520,6 @@ namespace controller
     extern std::atomic<int> current_control_cmd;
 
 } // namespace controller
+
 
 #endif // GLOBAL_DATA_H

@@ -1,13 +1,13 @@
 #include "robot_model.h"
-#include <iostream>
-#include <iomanip>
 
-namespace controller
+#include <iomanip>
+#include <iostream>
+
+namespace controller {
+// 构造函数
+RobotModel::RobotModel()
 {
-    // 构造函数
-    RobotModel::RobotModel()
-    {
-        // clang-format off
+  // clang-format off
         RPY_ << 1,-1, 0,
                 1, 2, 0,
                 1, 2, 1,
@@ -56,26 +56,26 @@ namespace controller
             T_[i].block<3, 3>(0, 0) = rotation;    // 旋转部分
             T_[i].block<3, 1>(0, 3) = XYZ_.row(i); // 平移部分
         }
-        // clang-format on
-    }
+  // clang-format on
+}
 
-    void RobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7> rx)
-    {
-        printf("setModelParam\n");
-        m_ = m;
-        for(int i = 0; i < 7; ++i)
-        {
-            r_.at(i) = Eigen::Vector3d(rx.at(i), 0, 0);
-        }
-    }
+void RobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7> rx)
+{
+  printf("setModelParam\n");
+  m_ = m;
+  for (int i = 0; i < 7; ++i)
+  {
+    r_.at(i) = Eigen::Vector3d(rx.at(i), 0, 0);
+  }
+}
 
-    // 1.更新变换矩阵
-    void RobotModel::updateJoints(const std::array<double, 7> &q)
-    {
-        q_ = q;
-        for (int i = 0; i < 7; ++i)
-        {
-            // clang-format off
+// 1.更新变换矩阵
+void RobotModel::updateJoints(const std::array<double, 7> &q)
+{
+  q_ = q;
+  for (int i = 0; i < 7; ++i)
+  {
+    // clang-format off
             Rzq_[i] << 
                 std::cos(q_[i]), -std::sin(q_[i]), 0, 0,
                 std::sin(q_[i]),  std::cos(q_[i]), 0, 0,
@@ -84,100 +84,100 @@ namespace controller
         }
         for (int i = 0; i < 7; ++i)
         {
-            // clang-format on
-            if (i == 0)
-            {
-                T_base_to_joint_origin_[i] = T_[i];
-            }
-            else
-            {
-                T_base_to_joint_origin_[i] = T_base_to_joint_origin_[i - 1] * Rzq_[i - 1] * T_[i];
-                // if (i == 1)
-                // {
-                //     std::cout << "T_base_to_joint_origin_[i]:"
-                //               << i << ":\n"
-                //               << T_base_to_joint_origin_[i] << std::endl;
-                // }
-            }
-        }
-    }
-
-    // 3.获取Z轴旋转轴的夹角
-    const double RobotModel::getJointZAxisIntersectionAngle(int32_t joint_idx)
+    // clang-format on
+    if (i == 0)
     {
-        if (joint_idx < 0 || joint_idx >= 7)
-        {
-            throw std::out_of_range("Joint index out of range");
-        }
-
-        // 获取关节i在基坐标系下的变换矩阵
-        Eigen::Matrix4d T_0_i = T_base_to_joint_origin_.at(joint_idx);
-
-        // 提取关节i的z轴方向向量（变换矩阵的第三列）
-        Eigen::Vector3d z_i = T_0_i.block<3, 1>(0, 2);
-
-        // 基坐标系的z轴方向
-        Eigen::Vector3d z_0(0, 0, 1);
-
-        // 计算两个向量之间的夹角
-        double dot_product = z_i.dot(z_0);
-        double cos_angle = dot_product; // 因为两个向量都是单位向量
-
-        // 处理浮点误差
-        cos_angle = std::clamp(cos_angle, -1.0, 1.0);
-
-        // 返回夹角（弧度）
-        return std::acos(cos_angle);
+      T_base_to_joint_origin_[i] = T_[i];
     }
-
-    double RobotModel::getJointGravityTorque(int32_t joint_idx)
+    else
     {
-        double tau_g = 0.0;
-
-        // 关节 joint_idx 在基坐标系中的位置和方向
-        const Eigen::Matrix4d T_0_joint = T_base_to_joint_origin_.at(joint_idx) * Rzq_[joint_idx];
-        const Eigen::Matrix3d R_0_to_joint = T_0_joint.block<3, 3>(0, 0);
-        const Eigen::Vector3d p_0_to_joint = T_0_joint.block<3, 1>(0, 3);
-
-        // std::cout << "T_0_joint:\n"
-        //           << T_0_joint << ":\n";
-
-        const Eigen::Vector3d z_0_to_joint = R_0_to_joint * Eigen::Vector3d(0, 0, 1);
-
-        const Eigen::Vector3d g0(0, 0, -9.81);
-
-        for (int link_i = joint_idx; link_i < 7; ++link_i) // 只考虑受影响的连杆
-        {
-            // 计算第 link_i 个质心在基坐标系中的位置
-            const Eigen::Matrix4d T_0_link = T_base_to_joint_origin_.at(link_i) * Rzq_[link_i];
-            const Eigen::Matrix3d R_0_to_link = T_0_link.block<3, 3>(0, 0);
-            const Eigen::Vector3d p_0_to_link = T_0_link.block<3, 1>(0, 3);
-
-            const Eigen::Vector3d p_0_to_ci = p_0_to_link + R_0_to_link * r_.at(link_i);
-
-            // 关节 joint_idx 运动对质心 link_i 速度的影响
-            const Eigen::Vector3d Jv_ij = z_0_to_joint.cross(p_0_to_ci - p_0_to_joint);
-
-            // 累加重力贡献
-            const double tau_add = m_[link_i] * g0.dot(Jv_ij);
-
-            // std::cout << "link: " << link_i + 1 << "\t\ttau_add: " << tau_add << "\n";
-            // if (link_i == 1)
-            // {
-            //     std::cout << std::fixed << std::setprecision(4);
-            //     std::cout << "\n";
-            //     std::cout << "z_0_to_joint:\t" << z_0_to_joint.transpose() << "\t YES\n";
-            //     std::cout << "p_0_to_joint:\t" << p_0_to_joint.transpose() << "\t YES\n";
-            //     std::cout << "p_0_to_ci:\t" << p_0_to_ci.transpose() << "\t YES\n";
-
-            //     std::cout << "tau_add:\t\t" << tau_add << "\t \n";
-            //     std::cout << "Jv_ij:\t\t" << Jv_ij.transpose() << "\t \n";
-            //     std::cout << "m_[1]:\t\t" << m_[link_i] << "\nr_[1]:\t\t" << r_.at(link_i).transpose() << "\n\n";
-            // }
-            tau_g += tau_add;
-        }
-
-        return -tau_g;
+      T_base_to_joint_origin_[i] = T_base_to_joint_origin_[i - 1] * Rzq_[i - 1] * T_[i];
+      // if (i == 1)
+      // {
+      //     std::cout << "T_base_to_joint_origin_[i]:"
+      //               << i << ":\n"
+      //               << T_base_to_joint_origin_[i] << std::endl;
+      // }
     }
+  }
+}
 
-} // namespace controller
+// 3.获取Z轴旋转轴的夹角
+const double RobotModel::getJointZAxisIntersectionAngle(int32_t joint_idx)
+{
+  if (joint_idx < 0 || joint_idx >= 7)
+  {
+    throw std::out_of_range("Joint index out of range");
+  }
+
+  // 获取关节i在基坐标系下的变换矩阵
+  Eigen::Matrix4d T_0_i = T_base_to_joint_origin_.at(joint_idx);
+
+  // 提取关节i的z轴方向向量（变换矩阵的第三列）
+  Eigen::Vector3d z_i = T_0_i.block<3, 1>(0, 2);
+
+  // 基坐标系的z轴方向
+  Eigen::Vector3d z_0(0, 0, 1);
+
+  // 计算两个向量之间的夹角
+  double dot_product = z_i.dot(z_0);
+  double cos_angle   = dot_product;  // 因为两个向量都是单位向量
+
+  // 处理浮点误差
+  cos_angle = std::clamp(cos_angle, -1.0, 1.0);
+
+  // 返回夹角（弧度）
+  return std::acos(cos_angle);
+}
+
+double RobotModel::getJointGravityTorque(int32_t joint_idx)
+{
+  double tau_g = 0.0;
+
+  // 关节 joint_idx 在基坐标系中的位置和方向
+  const Eigen::Matrix4d T_0_joint    = T_base_to_joint_origin_.at(joint_idx) * Rzq_[joint_idx];
+  const Eigen::Matrix3d R_0_to_joint = T_0_joint.block<3, 3>(0, 0);
+  const Eigen::Vector3d p_0_to_joint = T_0_joint.block<3, 1>(0, 3);
+
+  // std::cout << "T_0_joint:\n"
+  //           << T_0_joint << ":\n";
+
+  const Eigen::Vector3d z_0_to_joint = R_0_to_joint * Eigen::Vector3d(0, 0, 1);
+
+  const Eigen::Vector3d g0(0, 0, -9.81);
+
+  for (int link_i = joint_idx; link_i < 7; ++link_i)  // 只考虑受影响的连杆
+  {
+    // 计算第 link_i 个质心在基坐标系中的位置
+    const Eigen::Matrix4d T_0_link    = T_base_to_joint_origin_.at(link_i) * Rzq_[link_i];
+    const Eigen::Matrix3d R_0_to_link = T_0_link.block<3, 3>(0, 0);
+    const Eigen::Vector3d p_0_to_link = T_0_link.block<3, 1>(0, 3);
+
+    const Eigen::Vector3d p_0_to_ci = p_0_to_link + R_0_to_link * r_.at(link_i);
+
+    // 关节 joint_idx 运动对质心 link_i 速度的影响
+    const Eigen::Vector3d Jv_ij = z_0_to_joint.cross(p_0_to_ci - p_0_to_joint);
+
+    // 累加重力贡献
+    const double tau_add = m_[link_i] * g0.dot(Jv_ij);
+
+    // std::cout << "link: " << link_i + 1 << "\t\ttau_add: " << tau_add << "\n";
+    // if (link_i == 1)
+    // {
+    //     std::cout << std::fixed << std::setprecision(4);
+    //     std::cout << "\n";
+    //     std::cout << "z_0_to_joint:\t" << z_0_to_joint.transpose() << "\t YES\n";
+    //     std::cout << "p_0_to_joint:\t" << p_0_to_joint.transpose() << "\t YES\n";
+    //     std::cout << "p_0_to_ci:\t" << p_0_to_ci.transpose() << "\t YES\n";
+
+    //     std::cout << "tau_add:\t\t" << tau_add << "\t \n";
+    //     std::cout << "Jv_ij:\t\t" << Jv_ij.transpose() << "\t \n";
+    //     std::cout << "m_[1]:\t\t" << m_[link_i] << "\nr_[1]:\t\t" << r_.at(link_i).transpose() << "\n\n";
+    // }
+    tau_g += tau_add;
+  }
+
+  return -tau_g;
+}
+
+}  // namespace controller

@@ -1,7 +1,7 @@
 joints:
   - joint_id: 0
     body_part: 0      # 填写身体部位代码（例如：0-左臂，1-右臂，2-颈部，3-胸部等）
-    motor_trade: 0    # 填写电机型号代码
+    brand: 0    # 填写电机型号代码
     slave_id: 1       # 填写实际的从站ID（必须唯一）
     joint_params:
       offset: -110400       # 填写位置偏移量
@@ -12,7 +12,7 @@ joints:
 
   - joint_id: 1
     body_part: 0
-    motor_trade: 0
+    brand: 0
     slave_id: 2
     joint_params:
       offset: -74100
@@ -23,7 +23,7 @@ joints:
 
   - joint_id: 2
     body_part: 0
-    motor_trade: 0
+    brand: 0
     slave_id: 3
     joint_params:
       offset: 67980
@@ -34,7 +34,7 @@ joints:
 
   - joint_id: 3
     body_part: 0
-    motor_trade: 0
+    brand: 0
     slave_id: 4
     joint_params:
       offset: -8242
@@ -45,7 +45,7 @@ joints:
 
   - joint_id: 4
     body_part: 0
-    motor_trade: 0
+    brand: 0
     slave_id: 5
     joint_params:
       offset: -126566
@@ -56,7 +56,7 @@ joints:
 
   - joint_id: 5
     body_part: 0
-    motor_trade: 0
+    brand: 0
     slave_id: 6
     joint_params:
       offset: 119040
@@ -67,7 +67,7 @@ joints:
 
   - joint_id: 6
     body_part: 0
-    motor_trade: 0
+    brand: 0
     slave_id: 7
     joint_params:
       offset: -67850
@@ -78,8 +78,8 @@ joints:
 
   - joint_id: 7
     body_part: 1
-    motor_trade: 0
-    slave_id: 11
+    brand: 0
+    slave_id: 12
     joint_params:
       offset: 93400
       ratio: 1
@@ -89,8 +89,8 @@ joints:
 
   - joint_id: 8
     body_part: 1
-    motor_trade: 0
-    slave_id: 12
+    brand: 0
+    slave_id: 13
     joint_params:
       offset: -86080
       ratio: 1
@@ -100,8 +100,8 @@ joints:
 
   - joint_id: 9
     body_part: 1
-    motor_trade: 0
-    slave_id: 13
+    brand: 0
+    slave_id: 14
     joint_params:
       offset: -71400
       ratio: 1
@@ -111,8 +111,8 @@ joints:
 
   - joint_id: 10
     body_part: 1
-    motor_trade: 0
-    slave_id: 14
+    brand: 0
+    slave_id: 15
     joint_params:
       offset: -31436
       ratio: 1
@@ -122,8 +122,8 @@ joints:
 
   - joint_id: 11
     body_part: 1
-    motor_trade: 0
-    slave_id: 15
+    brand: 0
+    slave_id: 16
     joint_params:
       offset: 114292
       ratio: 1
@@ -133,8 +133,8 @@ joints:
 
   - joint_id: 12
     body_part: 1
-    motor_trade: 0
-    slave_id: 16
+    brand: 0
+    slave_id: 17
     joint_params:
       offset: 130200
       ratio: 1
@@ -144,8 +144,8 @@ joints:
 
   - joint_id: 13
     body_part: 1
-    motor_trade: 0
-    slave_id: 17
+    brand: 0
+    slave_id: 18
     joint_params:
       offset: -88500
       ratio: 1
@@ -155,8 +155,8 @@ joints:
 
   - joint_id: 14
     body_part: 1
-    motor_trade: 0
-    slave_id: 9
+    brand: 0
+    slave_id: 10
     joint_params:
       offset: 96625
       ratio: 1
@@ -166,11 +166,41 @@ joints:
 
   - joint_id: 15
     body_part: 1
-    motor_trade: 0
-    slave_id: 10
+    brand: 0
+    slave_id: 11
     joint_params:
       offset: 89321
       ratio: 1
       round_flag: true
       upper_limit: 999999
       lower_limit: -999999
+
+  - joint_id: 16
+    body_part: 1
+    brand: 0
+    slave_id: 8
+    joint_params:
+      offset: 0
+      ratio: 1
+      round_flag: true
+      upper_limit: 999999
+      lower_limit: -999999
+      
+  - joint_id: 17
+    body_part: 1
+    brand: 0
+    slave_id: 19
+    joint_params:
+      offset: 0
+      ratio: 1
+      round_flag: true
+      upper_limit: 999999
+      lower_limit: -999999
+hands:
+  - id: 18
+    slave_id: 2
+    brand: "lxqs"
+
+  - id: 19
+    slave_id: 2
+    brand: "lxqs"

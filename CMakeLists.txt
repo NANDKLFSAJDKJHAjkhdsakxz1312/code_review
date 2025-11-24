@@ -22,6 +22,14 @@ include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/inc
 )
 list(APPEND CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/ethercat/lib/cmake")
+list(APPEND CMAKE_PREFIX_PATH "/home/pi/software/yaml_cpp_install/lib/cmake/yaml-cpp")
+list(APPEND CMAKE_PREFIX_PATH "/home/pi/software/eigen_install/share/eigen3/cmake")
+
+set(Eigen3_DIR "/home/pi/software/eigen_install/share/eigen3/cmake")
+find_package(Eigen3 REQUIRED)
+
+set(yaml-cpp_DIR "/home/pi/software/yaml_cpp_install/lib/cmake/yaml-cpp")
+find_package(yaml-cpp REQUIRED)
 
 set(Eigen3_DIR "/home/pi/software/eigen_install/share/eigen3/cmake")
 find_package(Eigen3 REQUIRED)
@@ -59,6 +67,8 @@ find_package(spdlog REQUIRED)
     inc/zero_force_drag.h
     inc/robot_model.h
 
+    inc/device.h
+    inc/device_manager.h
     
 
 
@@ -71,6 +81,8 @@ target_include_directories(ws_ZDL_EC_MoveCapture
     ${CMAKE_CURRENT_SOURCE_DIR}/ethercat/lib
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/inc
+    "/home/pi/software/eigen_install/include/eigen3"
+
 )
 target_link_libraries(ws_ZDL_EC_MoveCapture PRIVATE Qt5::Widgets)
 target_link_libraries(ws_ZDL_EC_MoveCapture PRIVATE ethercat-cpp::ethercat-cpp)
