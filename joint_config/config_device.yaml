@@ -100,12 +100,3 @@ hands:
     - hand_id: 0
       slave_id: 6       # 填写实际的从站ID
 
-
-
-
-task:
-  - cpu_affinity: 0          # CPU亲和性
-    cycle_time: 8000000      # 周期（单位为ns）
-    priority: 99       # 任务优先级
-    master_id: 1       # 主站id(和网口对应)
-    eni_file: ../joint_config/right_arm_hand_self.xml #所使用的xml配置文件，周期和cycle_time保持一致

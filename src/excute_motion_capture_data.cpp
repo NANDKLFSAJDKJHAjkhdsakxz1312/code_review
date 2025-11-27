@@ -50,7 +50,8 @@ excute_motion_capture_data::excute_motion_capture_data(std::string &_motion_capt
 
 excute_motion_capture_data::~excute_motion_capture_data()
 {
-    if (ringBuffer) {
+    if (ringBuffer)
+    {
         delete ringBuffer;
         ringBuffer = nullptr;
     }
@@ -523,13 +524,17 @@ void excute_motion_capture_data::mixtrueOfCubicAndFifthOrderPathInterporlation(E
 
 void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &cancelRequested)
 {
-    if (cancelRequested.load()){ // 检查取消请求
+    if (cancelRequested.load())
+    { // 检查取消请求
         spdlog::info("系数计算被取消");
         return;
     }
-    if (cubicSplineSeriesNum >= 2){ // 按段处理所有关节
-        for (int jointIdx = 0; jointIdx < jointNum; jointIdx++){ // 初始化存储矩阵
-            if (cancelRequested.load()){ // 检查取消请求
+    if (cubicSplineSeriesNum >= 2)
+    { // 按段处理所有关节
+        for (int jointIdx = 0; jointIdx < jointNum; jointIdx++)
+        { // 初始化存储矩阵
+            if (cancelRequested.load())
+            { // 检查取消请求
                 spdlog::info("系数计算被取消");
                 return;
             }
@@ -546,8 +551,10 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
             temp_coefficentsOfFifthOrderSplineSeries[jointIdx].setZero();
         }
 
-        for (int batchIdx = 0; batchIdx < cubicSplineSeriesNum; batchIdx++){    // 一次循环内处理所有关节的同一段
-            if (cancelRequested.load()){      // 检查取消请求
+        for (int batchIdx = 0; batchIdx < cubicSplineSeriesNum; batchIdx++)
+        { // 一次循环内处理所有关节的同一段
+            if (cancelRequested.load())
+            { // 检查取消请求
                 spdlog::info("系数计算被取消");
                 return;
             }
@@ -561,16 +568,19 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
             BatchSplineCoefficients batchCoeffs(jointNum);
             batchCoeffs.batchIndex = batchIdx;
 
-            for (int jointIdx = 0; jointIdx < jointNum; jointIdx++){
+            for (int jointIdx = 0; jointIdx < jointNum; jointIdx++)
+            {
                 // 检查取消请求
-                if (cancelRequested.load()){
+                if (cancelRequested.load())
+                {
                     spdlog::info("系数计算被取消");
                     return;
                 }
 
                 double velocityOfLeftStart, velocityOfRightEnd;
 
-                if (batchIdx == (cubicSplineSeriesNum - 1)){    //先算最后一段不定长的三次样条序列的系数
+                if (batchIdx == (cubicSplineSeriesNum - 1))
+                { // 先算最后一段不定长的三次样条序列的系数
                     int lastStartIdx = pointNumOfOneCubicSplineSerie * (cubicSplineSeriesNum - 1);
                     velocityOfLeftStart = (filteredDataForAllJoints[jointIdx](lastStartIdx + 1) -
                                            filteredDataForAllJoints[jointIdx](lastStartIdx - 1)) /
@@ -584,23 +594,24 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
                             timeStamp.tail(pointNum - lastStartIdx),
                             velocityOfLeftStart,
                             velocityOfRightEnd);
-                    
+
                     // 保存三次样条系数到段集合
                     batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs = coefficientsOfTheLastCubicSplineSerie[jointIdx];
                     batchCoeffs.jointCoeffs[jointIdx].jointIndex = jointIdx;
                 }
-                else{  //再算第一段和中间的定长三次样条序列的系数。
+                else
+                { // 再算第一段和中间的定长三次样条序列的系数。
                     int startIdx = pointNumOfOneCubicSplineSerie * batchIdx;
 
                     if (batchIdx == 0)
-                        velocityOfLeftStart = 0;       //第一段三次样条序列起点的速度为零
+                        velocityOfLeftStart = 0; // 第一段三次样条序列起点的速度为零
                     else
-                        velocityOfLeftStart = (filteredDataForAllJoints[jointIdx](startIdx + 1) -      //中间三次样条序列起点的速度
+                        velocityOfLeftStart = (filteredDataForAllJoints[jointIdx](startIdx + 1) - // 中间三次样条序列起点的速度
                                                filteredDataForAllJoints[jointIdx](startIdx - 1)) /
                                               (timeStamp(startIdx + 1) -
                                                timeStamp(startIdx - 1));
 
-                    velocityOfRightEnd = (filteredDataForAllJoints[jointIdx](startIdx + pointNumOfOneCubicSplineSerie) -            //第一段和中间的定长三次样条序列的尾部的速度
+                    velocityOfRightEnd = (filteredDataForAllJoints[jointIdx](startIdx + pointNumOfOneCubicSplineSerie) - // 第一段和中间的定长三次样条序列的尾部的速度
                                           filteredDataForAllJoints[jointIdx](startIdx + pointNumOfOneCubicSplineSerie - 2)) /
                                          (timeStamp(startIdx + pointNumOfOneCubicSplineSerie) -
                                           timeStamp(startIdx + pointNumOfOneCubicSplineSerie - 2));
@@ -612,18 +623,20 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
                             velocityOfLeftStart,
                             velocityOfRightEnd);
 
-                            // 保存三次样条系数到段集合
-                            batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs = coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].col(batchIdx);
-                            batchCoeffs.jointCoeffs[jointIdx].jointIndex = jointIdx;
-                }                
+                    // 保存三次样条系数到段集合
+                    batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs = coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].col(batchIdx);
+                    batchCoeffs.jointCoeffs[jointIdx].jointIndex = jointIdx;
+                }
             }
-            if(batchIdx == (cubicSplineSeriesNum - 1)){
+            if (batchIdx == (cubicSplineSeriesNum - 1))
+            {
                 int lastStartIdx = pointNumOfOneCubicSplineSerie * (cubicSplineSeriesNum - 1);
                 batchCoeffs.batchSize = pointNum - lastStartIdx;
                 batchCoeffs.startTime = timeStamp(lastStartIdx);
                 batchCoeffs.endTime = timeStamp(pointNum - 1);
             }
-            else{
+            else
+            {
                 int startIdx = pointNumOfOneCubicSplineSerie * batchIdx;
                 batchCoeffs.batchSize = pointNumOfOneCubicSplineSerie;
                 batchCoeffs.startTime = timeStamp(startIdx);
@@ -631,10 +644,12 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
             }
 
             // 从第二段三次样条曲线序列开始，当前三次样条曲线序列前才会有五次样条打头
-            if (batchIdx > 0){           // 计算前后两个三次样条序列中间的五次样条的系数
+            if (batchIdx > 0)
+            { // 计算前后两个三次样条序列中间的五次样条的系数
                 for (int jointIdx = 0; jointIdx < jointNum; jointIdx++)
                 {
-                    if (cancelRequested.load()){        // 检查取消请求
+                    if (cancelRequested.load())
+                    { // 检查取消请求
                         spdlog::info("系数计算被取消");
                         return;
                     }
@@ -671,7 +686,7 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
                         nextCubicCoeffs = coefficientsOfTheLastCubicSplineSerie[jointIdx].head(4);
                     else
                         nextCubicCoeffs = coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx]
-                                                              .block<4, 1>(0, batchIdx);
+                                              .block<4, 1>(0, batchIdx);
 
                     bOfFifthOrderSpline(3) = nextCubicCoeffs[2];
 
@@ -691,7 +706,8 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
                     batchCoeffs.jointCoeffs[jointIdx].quinticCoeffs = temp_coefficentsOfFifthOrderSplineSeries[jointIdx].col(batchIdx - 1);
                     batchCoeffs.jointCoeffs[jointIdx].jointIndex = jointIdx;
 
-                    if (batchIdx == (cubicSplineSeriesNum - 1)){
+                    if (batchIdx == (cubicSplineSeriesNum - 1))
+                    {
                         spdlog::info("第{}关节的最后一段五次样条系数{},{},{},{},{},{}", jointIdx, temp_coefficentsOfFifthOrderSplineSeries[jointIdx].col(batchIdx - 1)(0),
                                      temp_coefficentsOfFifthOrderSplineSeries[jointIdx].col(batchIdx - 1)(1),
                                      temp_coefficentsOfFifthOrderSplineSeries[jointIdx].col(batchIdx - 1)(2),
@@ -701,18 +717,21 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
                         spdlog::info("第{}关节的最后一段五次样条起点和终点的角度值为： {}, {}", jointIdx,
                                      filteredDataForAllJoints[jointIdx](startIdx - 1),
                                      filteredDataForAllJoints[jointIdx](startIdx));
-                        }
+                    }
                 }
             }
             ringBuffer->push(batchCoeffs); // 推送该段所有关节的系数到环形缓冲区
-            if (cancelRequested.load()){    // 检查取消请求
+            if (cancelRequested.load())
+            { // 检查取消请求
                 spdlog::info("系数计算被取消");
                 return;
             }
         }
     }
-    else{
-        if (cancelRequested.load()){      // 检查取消请求
+    else
+    {
+        if (cancelRequested.load())
+        { // 检查取消请求
             spdlog::info("系数计算被取消");
             return;
         }
@@ -720,18 +739,20 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &can
         batchCoeffs.batchIndex = 0;
         batchCoeffs.startTime = timeStamp(0);
         batchCoeffs.endTime = timeStamp(timeStamp.size() - 1);
-        for (int jointIdx = 0; jointIdx < jointNum; jointIdx++){
-            if (cancelRequested.load()) {      // 检查取消请求
+        for (int jointIdx = 0; jointIdx < jointNum; jointIdx++)
+        {
+            if (cancelRequested.load())
+            { // 检查取消请求
                 spdlog::info("系数计算被取消");
                 return;
             }
             coefficentsOfCubicSplineSeries[jointIdx] = pathSegmentInterpolation_cubicSplines(
                 filteredDataForAllJoints[jointIdx], timeStamp, 0.0, 0.0);
 
-            batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs = coefficentsOfCubicSplineSeries[jointIdx];    // 保存三次样条系数到段集合
+            batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs = coefficentsOfCubicSplineSeries[jointIdx]; // 保存三次样条系数到段集合
             batchCoeffs.jointCoeffs[jointIdx].jointIndex = jointIdx;
         }
-        ringBuffer->push(batchCoeffs);     // 推送该段所有关节的系数到环形缓冲区
+        ringBuffer->push(batchCoeffs); // 推送该段所有关节的系数到环形缓冲区
     }
 }
 

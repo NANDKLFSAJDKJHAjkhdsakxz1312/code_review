@@ -57,7 +57,7 @@ class ZeroForce {
   std::array<std::atomic<double>, NUM_OF_JOINTS> friction_value_;
   std::array<std::atomic<double>, NUM_OF_JOINTS> a_g_;
   std::array<std::atomic<double>, NUM_OF_JOINTS> r_x_;
-  std::array<std::atomic<double>, NUM_OF_JOINTS> phi_g_;
+  // std::array<std::atomic<double>, NUM_OF_JOINTS> phi_g_;
   std::array<std::atomic<double>, NUM_OF_JOINTS> fc_;
 
   std::array<std::atomic<double>, NUM_OF_JOINTS> p_g_;
@@ -82,7 +82,9 @@ class ZeroForce {
 
   void updateModelPosition();
 
+  std::atomic<bool> impedance_enabled_ = false;
   std::array<double, 7>                  current_q_;
+
   static constexpr std::array<double, 7> q_offset_{0.337, 5.703, 1.549, 4.699, 4.762, 1.605, 6.128};
 
   void updateTauDeque(std::array<std::deque<double>, NUM_OF_JOINTS> &tau_deque, int &delay_count);

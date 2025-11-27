@@ -28,7 +28,7 @@ Identifier::Identifier(const std::array<bool, JOINT_COUNTS> joint_control_status
 
 void Identifier::run()
 {
-  auto   start_time = std::chrono::steady_clock::now();
+  auto start_time = std::chrono::steady_clock::now();
   double elapsed_time;
 
   int count = 0;
@@ -69,7 +69,7 @@ void Identifier::run()
   {
     auto current_time = std::chrono::steady_clock::now();
     elapsed_time      = std::chrono::duration<double>(current_time - start_time).count();
-    auto& g = controller::controller_data;
+    auto &g           = controller::controller_data;
 
     double vel = computeVelocity(elapsed_time);
     // printf("vel:%.3f, elapsed_time%.3f\n",vel, elapsed_time);
@@ -79,11 +79,11 @@ void Identifier::run()
     bool has_data = g.data_buffers[g.current_data_buffer.load()].has_data;
     if (has_data)
     {
-      long long time_ms   = g.data_buffers[g.current_data_buffer.load()].time_ms;
-      double    q         = g.data_buffers[g.current_data_buffer.load()].q.at(joint_idx_);
-      double    dq        = g.data_buffers[g.current_data_buffer.load()].dq.at(joint_idx_);
-      double    tau       = g.data_buffers[g.current_data_buffer.load()].tau.at(joint_idx_);
-      double    tau_motor = g.data_buffers[g.current_data_buffer.load()].tau_motor.at(joint_idx_);
+      long long time_ms = g.data_buffers[g.current_data_buffer.load()].time_ms;
+      double q          = g.data_buffers[g.current_data_buffer.load()].q.at(joint_idx_);
+      double dq         = g.data_buffers[g.current_data_buffer.load()].dq.at(joint_idx_);
+      double tau        = g.data_buffers[g.current_data_buffer.load()].tau.at(joint_idx_);
+      double tau_motor  = g.data_buffers[g.current_data_buffer.load()].tau_motor.at(joint_idx_);
       g.data_buffers[g.current_data_buffer.load()].has_data = false;
       // if(q >= 0.99 && q <= 1.01)
       // {
@@ -103,7 +103,7 @@ void Identifier::run()
       break;
     }
 
-    usleep(1000);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
 
   printf(COLOR_YELLOW "\nrun finish: joint_idx:%d  csv_sav:%d\n" COLOR_RESET, joint_idx_, csv_saving_);
@@ -126,10 +126,10 @@ double Identifier::computeVelocity(const double &time)
   {
     return 0.0;
   }
-  const CycleInfo &info       = cycle_info_.front();
-  double           cycle_time = info.cycle_time;
-  double           v_max      = info.v_max;
-  double           mod_time   = time - info.end_time + cycle_time;
+  const CycleInfo &info = cycle_info_.front();
+  double cycle_time     = info.cycle_time;
+  double v_max          = info.v_max;
+  double mod_time       = time - info.end_time + cycle_time;
   // std::cout << "time:" << time << " end_time:" << info.end_time << " mod_time:" << mod_time << std::endl;
 
   const double T_ramp       = 0.5;                       // 启停阶段

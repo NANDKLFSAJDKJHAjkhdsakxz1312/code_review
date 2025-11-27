@@ -4,9 +4,9 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
+#include <QMessageBox>
 #include <QThread>
 #include <QtConcurrent/QtConcurrentRun>
-#include <QMessageBox>
 
 #include "./ui_mainwindow.h"
 
@@ -26,7 +26,7 @@ MainWindow::MainWindow(QWidget *parent)
   ui->setupUi(this);
   // cur_PDO_file_path = QCoreApplication::applicationDirPath() + "/../joint_config/pdo_using.xml";
   // cur_motion_data_file_path = QCoreApplication::applicationDirPath() + "/../trajectory_data/copy.txt";
-  config_path = QCoreApplication::applicationDirPath() + "/../joint_config/self_config.yaml";
+  config_path = QCoreApplication::applicationDirPath() + "/../joint_config/config_device.yaml";
   // 设置全局日志级别为 debug（输出所有级别）
   spdlog::set_level(spdlog::level::info);
 
@@ -201,8 +201,8 @@ void MainWindow::init_sliders()
   for (int jointId = 0; jointId < NUM_OF_JOINTS; jointId++)
   {
     // 构造滑条对象名称
-    QString  sliderName = QString("slider_joint%1").arg(jointId);
-    QSlider *slider     = findChild<QSlider *>(sliderName);
+    QString sliderName = QString("slider_joint%1").arg(jointId);
+    QSlider *slider    = findChild<QSlider *>(sliderName);
 
     // 构造标签对象名称
     QString labelName = QString("label%1").arg(jointId);
@@ -243,13 +243,13 @@ void MainWindow::update_sliders_time()
       continue;
 
     QSlider *slider = jointSliders[jointId];
-    QLabel  *label  = jointLabels[jointId];
+    QLabel *label   = jointLabels[jointId];
 
     if (!slider && !label)
       continue;
 
-    const auto &jointData      = allJointData[jointId];
-    int32_t     actualPosition = jointData.target_position;
+    const auto &jointData  = allJointData[jointId];
+    int32_t actualPosition = jointData.target_position;
 
     if (slider && !slider->isSliderDown())  // 只在用户没有拖动滑条时更新
     {
@@ -329,9 +329,9 @@ void MainWindow::on_chk_task_status_stateChanged(int arg1)
 
       myRobot->init_devicemanager(config_path.toStdString().c_str());
 
-      // 直接使用 TaskInitParams 加载配置
-      TaskInitParams params = loadTaskInitParamsFromYaml(config_path.toStdString());
-      myRobot->taskInit(params);
+      // // 直接使用 TaskInitParams 加载配置
+      // TaskInitParams params = loadTaskInitParamsFromYaml(config_path.toStdString());
+      myRobot->taskInit();
 
       // 设置按钮为绿色表示已初始化
       ui->chk_task_status->setStyleSheet("QPushButton { background-color: green; color: white; font-weight: bold; }");
@@ -380,7 +380,7 @@ void MainWindow::on_chk_enable_status_stateChanged(int arg1)
   {
     // 检查是否有任何电机状态码为0x0000，这表示从站还没有成功响应
     const auto &jointDataArray = m_globalData.mid_freq.getAllJointData();
-    bool        hasZeroStatus  = false;
+    bool hasZeroStatus         = false;
 
     for (const auto &jointData : jointDataArray)
     {
@@ -589,7 +589,7 @@ void MainWindow::populateTrajectoryFiles()
 
   // 获取轨迹数据文件夹路径
   QString trajectoryDirPath = QCoreApplication::applicationDirPath() + "/../trajectory_data";
-  QDir    trajectoryDir(trajectoryDirPath);
+  QDir trajectoryDir(trajectoryDirPath);
 
   // 检查目录是否存在
   if (!trajectoryDir.exists())
@@ -617,7 +617,7 @@ void MainWindow::populateTrajectoryFiles()
   {
     // 查找当前使用的文件并设置为默认选择
     QString currentFileName = QFileInfo(cur_motion_data_file_path).fileName();
-    int     currentIndex    = ui->combo_trajectory_file->findText(currentFileName);
+    int currentIndex        = ui->combo_trajectory_file->findText(currentFileName);
     if (currentIndex != -1)
     {
       ui->combo_trajectory_file->setCurrentIndex(currentIndex);
@@ -645,63 +645,63 @@ void MainWindow::on_speedFactorSlider_valueChanged(int value)
   spdlog::info("速度因子已设置为: {}", speedFactor);
 }
 
-TaskInitParams MainWindow::loadTaskInitParamsFromYaml(const std::string &config_path)
-{
-  TaskInitParams params(0, 8000000, 99, 0, "xxx.xml");  // 使用默认值初始化
+// TaskInitParams MainWindow::loadTaskInitParamsFromYaml(const std::string &config_path)
+// {
+//   TaskInitParams params(0, 8000000, 99, 0, "xxx.xml");  // 使用默认值初始化
 
-  try
-  {
-    YAML::Node yaml_config = YAML::LoadFile(config_path);
+//   try
+//   {
+//     YAML::Node yaml_config = YAML::LoadFile(config_path);
 
-    if (yaml_config["task"] && yaml_config["task"].IsSequence() && yaml_config["task"].size() > 0)
-    {
-      const YAML::Node &task_node = yaml_config["task"][0];
+//     if (yaml_config["task"] && yaml_config["task"].IsSequence() && yaml_config["task"].size() > 0)
+//     {
+//       const YAML::Node &task_node = yaml_config["task"][0];
 
-      if (task_node["cpu_affinity"])
-      {
-        params.affinity = task_node["cpu_affinity"].as<int>(0);
-      }
+//       if (task_node["cpu_affinity"])
+//       {
+//         params.affinity = task_node["cpu_affinity"].as<int>(0);
+//       }
 
-      if (task_node["cycle_time"])
-      {
-        params.cycle_time = task_node["cycle_time"].as<int64_t>(8000000);
-      }
+//       if (task_node["cycle_time"])
+//       {
+//         params.cycle_time = task_node["cycle_time"].as<int64_t>(8000000);
+//       }
 
-      if (task_node["priority"])
-      {
-        params.priority = task_node["priority"].as<int>(99);
-      }
+//       if (task_node["priority"])
+//       {
+//         params.priority = task_node["priority"].as<int>(99);
+//       }
 
-      if (task_node["master_id"])
-      {
-        params.master_id = task_node["master_id"].as<int>(0);
-      }
+//       if (task_node["master_id"])
+//       {
+//         params.master_id = task_node["master_id"].as<int>(0);
+//       }
 
-      if (task_node["eni_file"])
-      {
-        params.eni_file = task_node["eni_file"].as<std::string>("../joint_config/pdo_using.xml");
-      }
-    }
+//       if (task_node["eni_file"])
+//       {
+//         params.eni_file = task_node["eni_file"].as<std::string>("../joint_config/pdo_using.xml");
+//       }
+//     }
 
-    spdlog::info("任务配置加载成功: CPU亲和性={}, 周期={}ns, 优先级={}, 主站ID={}, ENI文件={}", params.affinity,
-                 params.cycle_time, params.priority, params.master_id, params.eni_file);
+//     spdlog::info("任务配置加载成功: CPU亲和性={}, 周期={}ns, 优先级={}, 主站ID={}, ENI文件={}", params.affinity,
+//                  params.cycle_time, params.priority, params.master_id, params.eni_file);
 
-    QFileInfo fileInfo(QString::fromStdString(params.eni_file));
+//     QFileInfo fileInfo(QString::fromStdString(params.eni_file));
 
-    if (!fileInfo.exists())
-    {
-      spdlog::error("配置文件不存在：{}", params.eni_file);
-    }
-  } catch (const YAML::Exception &e)
-  {
-    spdlog::error("YAML解析错误: {}", e.what());
-  } catch (const std::exception &e)
-  {
-    spdlog::error("加载任务配置时发生错误: {}", e.what());
-  }
+//     if (!fileInfo.exists())
+//     {
+//       spdlog::error("配置文件不存在：{}", params.eni_file);
+//     }
+//   } catch (const YAML::Exception &e)
+//   {
+//     spdlog::error("YAML解析错误: {}", e.what());
+//   } catch (const std::exception &e)
+//   {
+//     spdlog::error("加载任务配置时发生错误: {}", e.what());
+//   }
 
-  return params;
-}
+//   return params;
+// }
 
 void MainWindow::on_comboBoxPoseChoose_currentIndexChanged(int index)
 {
@@ -791,7 +791,7 @@ void MainWindow::on_comboBoxModeChoose_currentIndexChanged(int index)
 // ******************** Zhang Fan Slot*******************************
 void MainWindow::on_checkBoxTorque_stateChanged(int state)
 {
-  auto& g = controller::controller_data;
+  auto &g = controller::controller_data;
   if (g.zero_force_drag_enable.load())
   {
     printf("\n\033[31mzero_force_drag_enable set to disable!\033[0m\n");
@@ -859,7 +859,7 @@ void MainWindow::on_id_update_clicked()
 
 void MainWindow::on_id_drag_en_stateChanged(int arg1)
 {
-  auto& g = controller::controller_data;
+  auto &g = controller::controller_data;
   if (m_globalData.low_freq.m_torqueTestEnabled.load())
   {
     printf("\n\033[31mm_torqueTest set to disable!\033[0m\n");
@@ -894,7 +894,7 @@ void MainWindow::on_id_drag_en_stateChanged(int arg1)
 void MainWindow::on_id_gq_en_stateChanged(int arg1)
 {
   auto &gravity_compensator_enable = zero_force_controller->gravity_compensator_enable_;
-  bool  state                      = ui->id_gq_en->isChecked();
+  bool state                       = ui->id_gq_en->isChecked();
   gravity_compensator_enable.store(state);
   if (state)
   {
@@ -910,7 +910,7 @@ void MainWindow::on_id_gq_en_stateChanged(int arg1)
 void MainWindow::on_id_tauf_en_stateChanged(int arg1)
 {
   auto &friction_compensator_enable = zero_force_controller->friction_compensator_enable_;
-  bool  state                       = ui->id_tauf_en->isChecked();
+  bool state                        = ui->id_tauf_en->isChecked();
   friction_compensator_enable.store(state);
   if (state)
   {
@@ -973,7 +973,7 @@ void MainWindow::on_id_run_clicked()
 
 void MainWindow::on_btn_saving_zero_clicked()
 {
-  auto& g = controller::controller_data;
+  auto &g     = controller::controller_data;
   auto q_zero = g.data_buffers[g.current_data_buffer.load()].q;
 
   printf("\n");
@@ -982,18 +982,22 @@ void MainWindow::on_btn_saving_zero_clicked()
     g.q_zero.at(i).store(q_zero.at(i));
     printf("%.5f ", q_zero.at(i));
   }
+
+  zero_is_set_ = true;
+  ui->btn_saving_zero->setEnabled(false);
+
   printf("\n\033[33mq_zero saving sucess!\033[0m\n");
 }
 
 void MainWindow::on_id_pos_save_clicked()
 {
-  if(NUM_OF_JOINTS != 7)
+  if (NUM_OF_JOINTS != 7)
   {
     printf("\n\033[31mon_id_pos_save_clicked: NUM_OF_JOINTS != 7\033[0m\n");
     return;
   }
 
-  auto& g = controller::controller_data;
+  auto &g                      = controller::controller_data;
   std::array<double, 7> q_save = g.data_buffers[g.current_data_buffer.load()].q;
 
   ui->id_pos_save_show->setText(QString::number(q_save.at(0), 'f', 2));
@@ -1015,26 +1019,39 @@ void MainWindow::on_id_pos_save_clicked()
 // ******************** Zhang Fan Function***************************
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-  if(canClose())
+  if (canClose())
   {
     event->accept();
   }
-  else{
-    QMessageBox::warning(this,"WARNING","PLEASE CLOSE EVENT FIRST");
+  else
+  {
+    QMessageBox::warning(this, "WARNING", "PLEASE RETURN TO ZERO POSE");
     event->ignore();
   }
 }
 
 bool MainWindow::canClose()
 {
-  if (ui->chk_task_status->isChecked())
+  if (!zero_is_set_)
   {
     return false;
   }
-  else
+
+  bool is_return_to_zero = false;
+  auto &g                = controller::controller_data;
+
+  std::array<double, 7> q_now = g.data_buffers[g.current_data_buffer.load()].q;
+  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
-    return true;
+    auto q_zero_i = g.q_zero.at(i).load();
+    auto q_now_i  = q_now.at(i);
+    bool equal    = std::fabs(q_zero_i - q_now_i) < 1e-2;
+    if (!equal)
+    {
+      return false;
+    }
   }
+  return true;
 }
 
 void MainWindow::init_ident()
@@ -1195,37 +1212,37 @@ void MainWindow::updateControllerParam()
   {
     zero_force_controller->a_g_.at(0).store(ui->id_ag->text().toDouble());
     zero_force_controller->r_x_.at(0).store(ui->id_rx->text().toDouble());
-    zero_force_controller->phi_g_.at(0).store(ui->id_phig->text().toDouble());
+    // zero_force_controller->phi_g_.at(0).store(ui->id_phig->text().toDouble());
     zero_force_controller->p_g_.at(0).store(ui->id_pg->text().toDouble());
 
     zero_force_controller->a_g_.at(1).store(ui->id_ag2->text().toDouble());
     zero_force_controller->r_x_.at(1).store(ui->id_rx_2->text().toDouble());
-    zero_force_controller->phi_g_.at(1).store(ui->id_phig2->text().toDouble());
+    // zero_force_controller->phi_g_.at(1).store(ui->id_phig2->text().toDouble());
     zero_force_controller->p_g_.at(1).store(ui->id_pg2->text().toDouble());
 
     zero_force_controller->a_g_.at(2).store(ui->id_ag3->text().toDouble());
     zero_force_controller->r_x_.at(2).store(ui->id_rx_3->text().toDouble());
-    zero_force_controller->phi_g_.at(2).store(ui->id_phig3->text().toDouble());
+    // zero_force_controller->phi_g_.at(2).store(ui->id_phig3->text().toDouble());
     zero_force_controller->p_g_.at(2).store(ui->id_pg3->text().toDouble());
 
     zero_force_controller->a_g_.at(3).store(ui->id_ag4->text().toDouble());
     zero_force_controller->r_x_.at(3).store(ui->id_rx_4->text().toDouble());
-    zero_force_controller->phi_g_.at(3).store(ui->id_phig4->text().toDouble());
+    // zero_force_controller->phi_g_.at(3).store(ui->id_phig4->text().toDouble());
     zero_force_controller->p_g_.at(3).store(ui->id_pg4->text().toDouble());
 
     zero_force_controller->a_g_.at(4).store(ui->id_ag5->text().toDouble());
     zero_force_controller->r_x_.at(4).store(ui->id_rx_5->text().toDouble());
-    zero_force_controller->phi_g_.at(4).store(ui->id_phig5->text().toDouble());
+    // zero_force_controller->phi_g_.at(4).store(ui->id_phig5->text().toDouble());
     zero_force_controller->p_g_.at(4).store(ui->id_pg5->text().toDouble());
 
     zero_force_controller->a_g_.at(5).store(ui->id_ag6->text().toDouble());
     zero_force_controller->r_x_.at(5).store(ui->id_rx_6->text().toDouble());
-    zero_force_controller->phi_g_.at(5).store(ui->id_phig6->text().toDouble());
+    // zero_force_controller->phi_g_.at(5).store(ui->id_phig6->text().toDouble());
     zero_force_controller->p_g_.at(5).store(ui->id_pg6->text().toDouble());
 
     zero_force_controller->a_g_.at(6).store(ui->id_ag7->text().toDouble());
     zero_force_controller->r_x_.at(6).store(ui->id_rx_7->text().toDouble());
-    zero_force_controller->phi_g_.at(6).store(ui->id_phig7->text().toDouble());
+    // zero_force_controller->phi_g_.at(6).store(ui->id_phig7->text().toDouble());
     zero_force_controller->p_g_.at(6).store(ui->id_pg7->text().toDouble());
   }
   if (!ui->id_tauf_en->isChecked())

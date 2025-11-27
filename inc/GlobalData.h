@@ -14,6 +14,7 @@
 class HumanoidRobot;
 class CalculateClass;
 class MainWindow;
+class master_window;
 
 constexpr int HIGH_FREQ_BUF_SIZE = 2;
 

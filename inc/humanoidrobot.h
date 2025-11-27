@@ -1,7 +1,6 @@
 #ifndef HUMANOIDROBOT_H
 #define HUMANOIDROBOT_H
 
-#include <qiuniu/init.h>
 #include <signal.h>
 
 #include <array>
@@ -11,7 +10,8 @@
 
 #include "GlobalData.h"
 #include "device_manager.h"
-#include "ecat/task.hpp"
+#include "ecmaster/config_parser.h"
+#include "ecmaster/ecmaster.h"
 #include "joint_data_saver.h"
 
 class HumanoidRobot {
@@ -33,19 +33,17 @@ class HumanoidRobot {
   }  // 获取回零状态
 
  private:
-  ecat::task *mainTask;
-
-  DeviceManager m_deviceManager;          // 设备管理器
-  GlobalData   &m_globalData;             // 指向全局数据的指针
-  void          lockMemoryForRealtime();  // 锁定内存，保证任务在运行时，不会被其他进程打断
+  ecmaster *mainTask;
+  DeviceManager m_deviceManager;  // 设备管理器
+  GlobalData &m_globalData;       // 指向全局数据的指针
+  void lockMemoryForRealtime();   // 锁定内存，保证任务在运行时，不会被其他进程打断
 
   // 每个周期的顺序:receive->cycle->send【手册-快速入门指南-p5】
-  void taskInfo_Set(const TaskInitParams &args);  // 任务信息设置,包括优先级，亲合度，循环时间等等
-  void taskConfigCallback_set();                  // 任务配置回调函数设置,任务启动后只【运行一次】，主要用于注册PDO
-  void
-  taskReceiveCallback_set();  // 设置receive回调函数，在接收到数据[后]的回调函数，用于分析状态字是否出现错误【Ethercat-task.hpp源码】
-  void taskCycleCallback_set();  // 设置任务循环执行函数，用于更新位置、速度等信息，同时其中创建了一个计算线程
-  void taskSendCallback_set();   // 设置send回调函数，在本周期发送数据[后]的回调函数，用来设置下一周期的控制字
+  void taskInfo_Set();  
+  void taskConfigCallback_set();   
+  void taskReceiveCallback_set();  
+  void taskCycleCallback_set();  
+  void taskTestCallback_set();
 
   void updateAllJointDataToGlobal();
 
@@ -68,7 +66,7 @@ class HumanoidRobot {
   void requestDisable();
   void handleEnableSequence();
 
-  void taskInit(const TaskInitParams &args);  // 将以上几个set函数一次性设置并启动任务,可以由窗口调用
+  void taskInit();  // 将以上几个set函数一次性设置并启动任务,可以由窗口调用
 
   // static void stop(int sig, HumanoidRobot* robot = nullptr);
 

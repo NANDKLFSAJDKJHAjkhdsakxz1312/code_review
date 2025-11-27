@@ -4,13 +4,14 @@
 #include <controller/control_types.h>
 #include <controller/lowpass_filter.h>
 #include <controller/rate_limiting.h>  // kDeltaT for lowpassFilter
-#include "controller/message.h"
 
 #include <cerrno>
 #include <cmath>
 #include <cstring>
 #include <exception>
 #include <fstream>
+
+#include "controller/message.h"
 
 namespace controller {
 
@@ -120,6 +121,7 @@ bool ControlLoop<T>::spinControl(const RobotState &robot_state, Duration time_st
 
   checkFinite(control_output.tau_J);
   // todo pdos_->target_tau
+  // robot_state.tau_J_d = control_output.tau_J;
   return !control_output.motion_finished;
 }
 
@@ -188,7 +190,7 @@ void ControlLoop<CartesianPose>::convertMotion(const CartesianPose &motion, Robo
   std::array<double, 16> O_T_EE_c = motion.O_T_EE;
 
   std::array<double, 16> previous_cartesian_pose{};
-  std::array<double, 2>  previous_elbow_pose{};
+  std::array<double, 2> previous_elbow_pose{};
   if (!initialized_filter_)
   {
     previous_cartesian_pose = O_T_EE_c;

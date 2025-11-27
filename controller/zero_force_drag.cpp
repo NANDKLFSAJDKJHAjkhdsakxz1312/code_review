@@ -11,7 +11,7 @@ namespace controller {
 
 ZeroForce::ZeroForce()
 {
-  model_ = std::make_unique<SelfRobotModel>();
+  model_      = std::make_unique<SelfRobotModel>();
   controller_ = std::make_unique<Controller>();
   // controller_->runCartesianPoseImpedance();
   // controller_->runJointImpedance();
@@ -37,21 +37,12 @@ void ZeroForce::startThread()
 
 void ZeroForce::startJointImpedanceThread()
 {
-  std::thread t([this](){controller_->runJointImpedance();});
+  std::thread t([this]() { controller_->runJointImpedance(); });
   t.detach();
 }
 
 void ZeroForce::run()
 {
-  // std::array<std::deque<double>, NUM_OF_JOINTS> tau_deque;
-  // int                                           delay_count = 0;
-
-  // auto tau = data_buffers[current_data_buffer.load()].tau;
-  // for (auto i = 0; i < NUM_OF_JOINTS; ++i)
-  // {
-  //   tau_deque.at(i).assign(100, tau.at(i));
-  // }
-
   while (true)
   {
     // updateTauDeque(tau_deque, delay_count);
@@ -65,7 +56,7 @@ void ZeroForce::run()
     if (setControlCmd())
       return;
 
-    usleep(4000);  // 4000: 4ms, 250Hz
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
 }
 
@@ -75,7 +66,8 @@ void ZeroForce::updateModelPosition()
 
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
-    current_q_.at(i) = q.at(i) - q_offset_.at(i);
+    current_q_.at(i) = q.at(i) - controller_data.q_zero.at(i).load();
+    // current_q_.at(i) = q.at(i) - q_offset_.at(i);
   }
   model_->updateJoints(current_q_);
 

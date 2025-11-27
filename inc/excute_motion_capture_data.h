@@ -81,11 +81,11 @@ class SplineCoefficientsRingBuffer {
     {
       return false;
     }
-    spdlog::info("Pushed coefficients batchIndex: {}", coeffs.batchIndex);
-    spdlog::info("Write index: {}", writeIndex);
+    spdlog::info("Pushed coefficients: {}", coeffs.batchIndex);
+    spdlog::info("Write index: {}", writeIndex.load());
     buffer[writeIndex] = coeffs;
     writeIndex         = (writeIndex + 1) % BUFFER_SIZE;
-    spdlog::info("new_Write index: {}", writeIndex);
+    spdlog::info("new_Write index: {}", writeIndex.load());
     if (writeIndex == readIndex)
     {
       full = true;
@@ -109,11 +109,11 @@ class SplineCoefficientsRingBuffer {
       return false;
     }
 
-    spdlog::info("Read index: {}", readIndex);
+    spdlog::info("Read index: {}", readIndex.load());
     coeffs = buffer[readIndex];
-    spdlog::info("Popped coefficients batchIndex: {}", coeffs.batchIndex);
+    spdlog::info("Popped coefficients: {}", coeffs.batchIndex);
     readIndex = (readIndex + 1) % BUFFER_SIZE;
-    spdlog::info("new_Read index: {}", readIndex);
+    spdlog::info("new_Read index: {}", readIndex.load());
     full = false;
 
     lock.unlock();

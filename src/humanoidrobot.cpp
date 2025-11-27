@@ -4,9 +4,12 @@
 #include <QThread>
 #include <csignal>
 #include <iomanip>
+#include <iostream>
+#include <sys/mman.h> /* mlockall() */
+#include <sched.h>    /* sched_setscheduler() */
 
 // 全局静态指针，用于信号处理函数访问任务对象
-static ecat::task *task_ptr        = nullptr;
+static ecmaster *task_ptr = nullptr;
 static GlobalData *global_data_ptr = nullptr;
 
 // In implementation file
@@ -31,10 +34,7 @@ static void stop(int sig)
     ts.tv_sec  = 0;
     ts.tv_nsec = 100000000L;  // 100ms
     nanosleep(&ts, NULL);
-
-    task_ptr->break_();
-    task_ptr->wait();
-    task_ptr->release();  // 释放主站资源
+    task_ptr->stop();
     task_ptr = nullptr;
 
     spdlog::info("EtherCAT主站任务已停止, 信号: {}", sig);
@@ -94,39 +94,38 @@ bool HumanoidRobot::init_devicemanager(const std::string &configPath)
   return result;
 }
 
-void HumanoidRobot::taskInfo_Set(const TaskInitParams &args)
+void HumanoidRobot::taskInfo_Set()
 {
-  // 注册信号处理函数，用于停止主站
-  std::signal(SIGINT, &stop);   // 终端中断符
-  std::signal(SIGTERM, &stop);  // 终止
-  std::signal(SIGSEGV, &stop);  // 无效内存访问
-  std::signal(SIGABRT, &stop);  // 异常终止
-  std::signal(SIGFPE, &stop);   // 算数异常
-  std::signal(SIGBUS, &stop);   // BUS异常
-  std::signal(SIGILL, &stop);   // 非法硬件指令
-  // 初始化qiuniu相关组件（看不见内部，暂时无法作出说明）
-  qiuniu_init();
+    try
+    {
+        // 0. 绑定退出信号处理函数
+        std::signal(SIGINT, &stop);
+        std::signal(SIGTERM, &stop);
 
-  // 创建主任务对象并设置任务指针
-  // TaskInitParams *args = (TaskInitParams *)args;
-  mainTask = new ecat::task(args.master_id);
-  task_ptr = mainTask;
+        // 1. 加载配置
+        auto config = ConfigParser::loadMasterConfigFromFile("../ecmaster/config_master.yaml");
+        if (!config)
+        {
+            spdlog::error("Failed to load configuration");
+            return;
+        }
 
-  // 设置CPU亲和性，将任务绑定到指定CPU核心
-  cpu_set_t cpus;
-  CPU_ZERO(&cpus);
-  CPU_SET(args.affinity, &cpus);
-  mainTask->cpu_affinity(&cpus, sizeof(cpus));
+        // 2. 创建主站实例
+        mainTask = new ecmaster(std::move(config));
+        task_ptr = mainTask;
 
-  // 设置任务优先级
-  mainTask->priority(args.priority);
-
-  // 加载ENI配置文件并设置循环周期
-  int64_t cycle_time = args.cycle_time;  // 创建非const副本
-
-  mainTask->load_eni(args.eni_file, cycle_time);
-  spdlog::info("set_task_info!!! \n master_id:{}, affinity: {}, priority: {}, cycle_time: {},eni_file: {}",
-               args.master_id, args.affinity, args.priority, args.cycle_time, args.eni_file);
+        // 3. 初始化
+        if (!mainTask->initialize())
+        {
+            spdlog::error("Failed to initialize EtherCAT master");
+            return;
+        }
+    }
+    catch (const std::exception &e)
+    {
+        spdlog::error("Fatal error: {}", e.what());
+        return;
+    }
 }
 
 void HumanoidRobot::taskConfigCallback_set()
@@ -162,37 +161,36 @@ void HumanoidRobot::taskConfigCallback_set()
       uint32_t pdo_offset = static_cast<uint32_t>(joint.sub_id) * 0x800;
 
       success &= mainTask->try_register_pdo_entry(joint.data.control_word, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x6040 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6040 + pdo_offset), 0});
       success &= mainTask->try_register_pdo_entry(joint.data.error_code, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x603F + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x603F + pdo_offset), 0});
       success &= mainTask->try_register_pdo_entry(joint.data.status_word, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x6041 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6041 + pdo_offset), 0});
       success &= mainTask->try_register_pdo_entry(joint.data.mode_of_operation, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x6060 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6060 + pdo_offset), 0});
 
-      success &= mainTask->try_register_pdo_entry(
-          joint.data.target_position, joint.getSlaveId(),
-          {static_cast<ecat::pdo_index_type>(0x607a + pdo_offset), 0});  // int32_t 地址需完整计算
+      success &= mainTask->try_register_pdo_entry(joint.data.target_position, joint.getSlaveId(),   
+                                                  {static_cast<uint16_t>(0x607a + pdo_offset), 0});  // int32_t 地址需完整计算
       success &= mainTask->try_register_pdo_entry(joint.data.target_velocity, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x60FF + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x60FF + pdo_offset), 0});
       success &= mainTask->try_register_pdo_entry(joint.data.target_torque, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x6071 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6071 + pdo_offset), 0});
       success &= mainTask->try_register_pdo_entry(joint.data.torque_motor_value, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x6077 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6077 + pdo_offset), 0});
 
       success &= mainTask->try_register_pdo_entry(joint.data.position_actual_value, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x6064 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6064 + pdo_offset), 0});
       success &= mainTask->try_register_pdo_entry(joint.data.velocity_actual_value, joint.getSlaveId(),
-                                                  {static_cast<ecat::pdo_index_type>(0x606C + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x606C + pdo_offset), 0});
 
       if (joint.brand == JointBrand::SELF)
       {
         success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value, joint.card_slave_id,
-                                                    {static_cast<ecat::pdo_index_type>(joint.torque_addr), 0});
+                                                    {static_cast<uint16_t>(joint.torque_addr), 0});
         spdlog::info("torque_addr PDO for : 0x{:04x}", joint.torque_addr);
 
         success &= mainTask->try_register_pdo_entry(joint.data.brake_ctrl, joint.card_slave_id,
-                                                    {static_cast<ecat::pdo_index_type>(joint.brake_addr), 0});
+                                                    {static_cast<uint16_t>(joint.brake_addr), 0});
         spdlog::info("brake_addr PDO for : 0x{:04x}", joint.brake_addr);
       }
       else if (joint.brand == JointBrand::TI5)
@@ -356,11 +354,11 @@ void HumanoidRobot::taskCycleCallback_set()
   });
 }
 
-void HumanoidRobot::taskSendCallback_set()
+void HumanoidRobot::taskTestCallback_set()
 {
   // 暂未使用
   spdlog::info("set_send_callback!!!");
-  mainTask->set_send_callback([this]() {
+  mainTask->set_test_callback([this]() {
 
   });
 }
@@ -380,19 +378,25 @@ void HumanoidRobot::taskStart()
   }
 }
 
-void HumanoidRobot::taskInit(const TaskInitParams &args)
+void HumanoidRobot::taskInit()
 {
-  taskInfo_Set(args);
-  taskConfigCallback_set();
-  taskReceiveCallback_set();
-  taskCycleCallback_set();
-  taskSendCallback_set();
-  taskStart();
+    // computethreadPreCreate();
+    taskInfo_Set();
+    taskConfigCallback_set();
+    taskReceiveCallback_set();
+    taskCycleCallback_set();
+    taskTestCallback_set();
+    taskStart();
 }
 
 void HumanoidRobot::taskStop()
 {
-  stop(SIGTERM);
+    stop(SIGTERM);
+    mainTask->stop();
+    // if (currentDataFile.is_open()) {
+    //     currentDataFile.close();
+    //     spdlog::info("电流数据文件已关闭: {}", currentDataFilename);
+    // }
 }
 
 /**
@@ -408,19 +412,27 @@ void HumanoidRobot::taskStop()
  */
 void HumanoidRobot::lockMemoryForRealtime()
 {
-  // 锁定当前和未来的内存页面
-  if (mlockall(MCL_CURRENT | MCL_FUTURE) == -1)
-  {
-    spdlog::warn("Failed to lock memory for real-time: {}", strerror(errno));
-  }
+    // 锁定所有当前和未来的内存页面
+    if (mlockall(MCL_CURRENT | MCL_FUTURE) == -1)
+    {
+        spdlog::warn("mlockall failed: {}", strerror(errno));
+    }
+    else
+    {
+        spdlog::info("成功锁定内存页面");
+    }
 
-  // 增加进程优先级
-  struct sched_param param;
-  param.sched_priority = 99;  // 根据系统调整
-  if (sched_setscheduler(0, SCHED_FIFO, &param) == -1)
-  {
-    spdlog::warn("Failed to set real-time scheduler: {}", strerror(errno));
-  }
+    // 设置实时调度策略
+    struct sched_param param;
+    param.sched_priority = 98; // 设置合适的优先级
+    if (sched_setscheduler(1, SCHED_FIFO, &param) == -1)
+    {
+        spdlog::warn("设置实时调度策略失败: {}", strerror(errno));
+    }
+    else
+    {
+        spdlog::info("成功设置实时调度策略，优先级: {}", param.sched_priority);
+    }
 }
 
 // 外部触发接口
@@ -495,7 +507,9 @@ void HumanoidRobot::handleEnableProgress()
     m_globalData.low_freq.setEnableState(EnableState::ENABLED);
 
     m_deviceManager.getJointManager().setOperationWord(m_globalData.low_freq.m_mode.load());
-    spdlog::info("发送操作模式: 0x{:04x}", m_globalData.low_freq.m_mode.load());
+    
+    int8_t mode=m_globalData.low_freq.m_mode.load();
+    spdlog::info("发送操作模式: 0x{:04x}", mode);
     m_deviceManager.getJointManager().forEachJoint([&](Joint &joint, size_t index) {
       if (joint.data.brake_ctrl != nullptr)
       {
@@ -624,6 +638,7 @@ void HumanoidRobot::handleHandDisable()
   // clang-format on
 }
 
+static size_t counter = 0;
 void HumanoidRobot::updateAllJointDataToGlobal()
 {
   std::array<GlobalData::MidFreqData::JointDataDisplay, NUM_OF_JOINTS> allJointData;

@@ -6,7 +6,92 @@
 
 #include <spdlog/spdlog.h>
 #include "basic_struct.h"
+// PDO数据读取模板函数
+template<typename T>
+T readPdoData(const T* ptr) {
+    if (!ptr) {
+        return T{};
+    }
+    
+    // 根据数据类型使用相应的EC_READ宏
+    if constexpr (std::is_same_v<T, uint8_t>) {
+        return EC_READ_U8(reinterpret_cast<const uint8_t*>(ptr));
+    } else if constexpr (std::is_same_v<T, uint16_t>) {
+        return EC_READ_U16(reinterpret_cast<const uint8_t*>(ptr));
+    } else if constexpr (std::is_same_v<T, uint32_t>) {
+        return EC_READ_U32(reinterpret_cast<const uint8_t*>(ptr));
+    } else if constexpr (std::is_same_v<T, int8_t>) {
+        return EC_READ_S8(reinterpret_cast<const uint8_t*>(ptr));
+    } else if constexpr (std::is_same_v<T, int16_t>) {
+        return EC_READ_S16(reinterpret_cast<const uint8_t*>(ptr));
+    } else if constexpr (std::is_same_v<T, int32_t>) {
+        return EC_READ_S32(reinterpret_cast<const uint8_t*>(ptr));
+    } else {
+        // 对于其他类型，直接访问
+        return *ptr;
+    }
+}
 
+// PDO数据写入模板函数
+template<typename T>
+void writePdoData(T* ptr, const T& value) {
+    if (!ptr) {
+        return;
+    }
+    
+    // 根据数据类型使用相应的EC_WRITE宏
+    if constexpr (std::is_same_v<T, uint8_t>) {
+        EC_WRITE_U8(reinterpret_cast<uint8_t*>(ptr), value);
+    } else if constexpr (std::is_same_v<T, uint16_t>) {
+        EC_WRITE_U16(reinterpret_cast<uint8_t*>(ptr), value);
+    } else if constexpr (std::is_same_v<T, uint32_t>) {
+        EC_WRITE_U32(reinterpret_cast<uint8_t*>(ptr), value);
+    } else if constexpr (std::is_same_v<T, int8_t>) {
+        EC_WRITE_S8(reinterpret_cast<uint8_t*>(ptr), value);
+    } else if constexpr (std::is_same_v<T, int16_t>) {
+        EC_WRITE_S16(reinterpret_cast<uint8_t*>(ptr), value);
+    } else if constexpr (std::is_same_v<T, int32_t>) {
+        EC_WRITE_S32(reinterpret_cast<uint8_t*>(ptr), value);
+    } else {
+        // 对于其他类型，直接写入
+        *ptr = value;
+    }
+    // spdlog::debug("给地址0x{:x}写入数据{}", reinterpret_cast<uintptr_t>(ptr), value);
+        // 使用标准的内存屏障
+    std::atomic_thread_fence(std::memory_order_release);
+}
+
+// 特化版本，处理volatile指针
+template<typename T>
+void writePdoData(volatile T* ptr, const T& value) {
+    if (!ptr) {
+        return;
+    }
+    
+    // 移除volatile限定符后调用原始函数
+    writePdoData(const_cast<T*>(ptr), value);
+}
+
+
+// // 添加一个辅助函数，用于从std::atomic中提取值并写入
+// template<typename T>
+// void writePdoDataFromAtomic(T* ptr, const std::atomic<T>& atomic_value) {
+//     if (!ptr) {
+//         return;
+//     }
+//     T value = atomic_value.load();
+//     writePdoData(ptr, value);
+// }
+
+// // 特化版本，处理volatile指针和std::atomic值
+// template<typename T>
+// void writePdoDataFromAtomic(volatile T* ptr, const std::atomic<T>& atomic_value) {
+//     if (!ptr) {
+//         return;
+//     }
+//     T value = atomic_value.load();
+//     writePdoData(const_cast<T*>(ptr), value);
+// }
 /**
  * @brief 关节管理器，负责统一管理所有关节模块
  * 关节ID必须依次排列(0,1,2,...)，slaveID可以乱序但不能重复
@@ -61,10 +146,12 @@ public:
         {
             if (joints_[i].isValid)
             {
-                *joints_[i].data.control_word = controlWords_;
+                // 使用正确的写入方式，直接从atomic变量加载值
+                writePdoData(joints_[i].data.control_word, controlWords_.load());
             }
         }
     }
+
     void setOperationWord(const int8_t &newMode)
     {
         mode_ = newMode;
@@ -72,7 +159,9 @@ public:
         {
             if (joints_[i].isValid)
             {
-                *joints_[i].data.mode_of_operation = mode_;
+                // 使用正确的写入方式，直接从atomic变量加载值
+                writePdoData(joints_[i].data.mode_of_operation, mode_.load());
+                // spdlog::debug("尝试给地址0x{:x}写入数据:{}", joints_[i].data.mode_of_operation, mode_.load());
             }
         }
     }

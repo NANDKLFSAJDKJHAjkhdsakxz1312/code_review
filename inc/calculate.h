@@ -28,7 +28,7 @@ public:
     // 配置方法
     void setSpeedFactor(double factor) { 
         speedFactor = factor; 
-        spdlog::info("速度因子更新为: {}", speedFactor);
+        spdlog::info("速度因子更新为: {}", speedFactor.load());
     }
     void setJointParams(const JointParam *params) {
         for (int i = 0; i < NUM_OF_JOINTS; ++i) {

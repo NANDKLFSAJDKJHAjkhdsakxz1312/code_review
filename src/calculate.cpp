@@ -1,4 +1,5 @@
 #include "calculate.h"
+#include <chrono>
 CalculateClass::CalculateClass()
     : trajectoryData(nullptr),
       batchCoeffs(nullptr),
@@ -442,14 +443,14 @@ void CalculateClass::computeTrajectory()
   const double tInSpline = t_global - trajectoryData->timeStamp[splineNum - 1];
 
   // Logging (consider reducing frequency or level in production)
-  spdlog::debug("cur_t_gloabal:{}", t_global);
+  spdlog::debug("cur_t_gloabal:{}", t_global.load());
   spdlog::debug("t_local In Spline={}", tInSpline);
   spdlog::debug("cur_batchIndex:{}", curBatchIndex);
   spdlog::debug("cur_batchSize:{}", curBatchSize);
   spdlog::debug("cur_batchStartTime:{}", curBatchStartTime);
   spdlog::debug("cur_batchEndTime:{}", curBatchEndTime);
   spdlog::debug("cur_splineEndTime:{}", trajectoryData->timeStamp[splineNum]);
-  spdlog::debug("cur_splineNum:{}", splineNum);
+  spdlog::debug("cur_splineNum:{}", splineNum.load());
   spdlog::debug("totalNumOfSpline:{}", totalNumOfSpline);
 
   // Use fifth-order spline if condition is met

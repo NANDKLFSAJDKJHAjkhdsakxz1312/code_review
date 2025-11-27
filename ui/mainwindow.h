@@ -4,6 +4,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include <QCheckBox>
+#include <QCloseEvent>
 #include <QLabel>
 #include <QMainWindow>
 #include <QSlider>
@@ -15,10 +16,9 @@
 
 #include "GlobalData.h"
 #include "calculate.h"
-#include "humanoidrobot.h"
-
-#include "controller/zero_force_drag.h"
 #include "controller/identifier.h"
+#include "controller/zero_force_drag.h"
+#include "humanoidrobot.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -58,10 +58,10 @@ class MainWindow : public QMainWindow {
   void on_checkBoxTorque_stateChanged(int state);
 
  private:
-  Ui::MainWindow                 *ui;
-  std::unique_ptr<HumanoidRobot>  myRobot;      // 智能指针
+  Ui::MainWindow *ui;
+  std::unique_ptr<HumanoidRobot> myRobot;       // 智能指针
   std::unique_ptr<CalculateClass> myCalculate;  // 智能指针
-  GlobalData                     &m_globalData;
+  GlobalData &m_globalData;
 
   // TaskInitParams *taskParams = nullptr;
 
@@ -69,18 +69,18 @@ class MainWindow : public QMainWindow {
 
   // 存储滑条和标签对象指针的列表
   QList<QSlider *> jointSliders;
-  QList<QLabel *>  jointLabels;
+  QList<QLabel *> jointLabels;
   // 滑条更新相关函数
   QTimer *sliderUpdateTimer;  // 滑条更新定时器
-  void    init_sliders();
-  void    update_sliders_time();
-  void    on_slider_moved(int jointId, int value);
+  void init_sliders();
+  void update_sliders_time();
+  void on_slider_moved(int jointId, int value);
 
   // 状态表相关
   QTimer *statusUpdateTimer;
-  void    init_status_table();
-  void    update_status_table_time();
-  void    update_status_table_row(int jointIndex, const GlobalData::MidFreqData::JointDataDisplay &data);
+  void init_status_table();
+  void update_status_table_time();
+  void update_status_table_row(int jointIndex, const GlobalData::MidFreqData::JointDataDisplay &data);
   // 列索引定义
   QString cur_PDO_file_path;
   QString cur_motion_data_file_path;
@@ -90,6 +90,7 @@ class MainWindow : public QMainWindow {
   // 显示可选择的轨迹文件
   void populateTrajectoryFiles();
   void restartCalculationThread(const QString &filePath);
+  void setLogLevel();
 
   enum StatusColumns {
     COL_JOINT_ID,
@@ -115,6 +116,7 @@ class MainWindow : public QMainWindow {
   // *******************  Zhang Fan *****************************
  protected:
   void closeEvent(QCloseEvent *event) override;
+
  private:
   bool canClose();
   void init_ident();
@@ -127,7 +129,7 @@ class MainWindow : public QMainWindow {
   std::unique_ptr<controller::ZeroForce> zero_force_controller;
 
   int identify_joint_idx_ = 0;
-  bool is_return_to_zero_ = false;
+  bool zero_is_set_       = false;
 
  private slots:
   void on_id_run_clicked();
