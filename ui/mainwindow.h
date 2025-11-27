@@ -8,13 +8,17 @@
 #include <QMainWindow>
 #include <QSlider>
 #include <QTimer>
+#include <QCloseEvent>
+
 #include <cstdint>
 #include <memory>
 
 #include "GlobalData.h"
 #include "calculate.h"
 #include "humanoidrobot.h"
-#include "zero_force_drag.h"
+
+#include "controller/zero_force_drag.h"
+#include "controller/identifier.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -109,7 +113,10 @@ class MainWindow : public QMainWindow {
   TaskInitParams loadTaskInitParamsFromYaml(const std::string &config_path);
 
   // *******************  Zhang Fan *****************************
+ protected:
+  void closeEvent(QCloseEvent *event) override;
  private:
+  bool canClose();
   void init_ident();
   void updateIdStatus();
   void updateSliderTorque(int32_t joint, int value);
@@ -120,10 +127,14 @@ class MainWindow : public QMainWindow {
   std::unique_ptr<controller::ZeroForce> zero_force_controller;
 
   int identify_joint_idx_ = 0;
+  bool is_return_to_zero_ = false;
 
  private slots:
   void on_id_run_clicked();
   void on_id_update_clicked();
+  void on_id_pos_save_clicked();
+  void on_btn_saving_zero_clicked();
+
   void on_id_drag_en_stateChanged(int arg1);
   void on_id_gq_en_stateChanged(int arg1);
   void on_id_tauf_en_stateChanged(int arg1);

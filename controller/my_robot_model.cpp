@@ -1,11 +1,11 @@
-#include "robot_model.h"
+#include "controller/my_robot_model.h"
 
 #include <iomanip>
 #include <iostream>
 
 namespace controller {
 // 构造函数
-RobotModel::RobotModel()
+SelfRobotModel::SelfRobotModel()
 {
   // clang-format off
         RPY_ << 1,-1, 0,
@@ -59,7 +59,7 @@ RobotModel::RobotModel()
   // clang-format on
 }
 
-void RobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7> rx)
+void SelfRobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7> rx)
 {
   printf("setModelParam\n");
   m_ = m;
@@ -70,7 +70,7 @@ void RobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7> rx
 }
 
 // 1.更新变换矩阵
-void RobotModel::updateJoints(const std::array<double, 7> &q)
+void SelfRobotModel::updateJoints(const std::array<double, 7> &q)
 {
   q_ = q;
   for (int i = 0; i < 7; ++i)
@@ -103,7 +103,7 @@ void RobotModel::updateJoints(const std::array<double, 7> &q)
 }
 
 // 3.获取Z轴旋转轴的夹角
-const double RobotModel::getJointZAxisIntersectionAngle(int32_t joint_idx)
+const double SelfRobotModel::getJointZAxisIntersectionAngle(int32_t joint_idx)
 {
   if (joint_idx < 0 || joint_idx >= 7)
   {
@@ -130,7 +130,7 @@ const double RobotModel::getJointZAxisIntersectionAngle(int32_t joint_idx)
   return std::acos(cos_angle);
 }
 
-double RobotModel::getJointGravityTorque(int32_t joint_idx)
+double SelfRobotModel::getJointGravityTorque(int32_t joint_idx)
 {
   double tau_g = 0.0;
 

@@ -28,11 +28,5 @@ GlobalData::GlobalData()
 }
 
 namespace controller{
-
-std::array<RealtimeData, 2> data_buffers;
-std::atomic<int> current_data_buffer = 0;
-
-std::array<ControlCmd, 2> control_cmd;
-std::atomic<int> current_control_cmd = 0;
-
+ControllerData controller_data;
 }// namespace controller

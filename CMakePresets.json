@@ -1,0 +1,21 @@
+{
+    "version": 3,
+    "configurePresets": [
+        {
+            "name": "armv8a-cross",
+            "displayName": "ARMv8a Cross Compile",
+            "description": "Cross compile for ARMv8a",
+            "generator": "Unix Makefiles",
+            "binaryDir": "${sourceDir}/build-armv8a",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "/home/fan/software/wanghuo/sysroots/x86_64-ucassdk-linux/usr/share/cmake/OEToolchainConfig.cmake",
+                "CMAKE_C_COMPILER": "/home/fan/software/wanghuo/sysroots/x86_64-ucassdk-linux/usr/bin/aarch64-ucas-linux/aarch64-ucas-linux-gcc",
+                "CMAKE_CXX_COMPILER": "/home/fan/software/wanghuo/sysroots/x86_64-ucassdk-linux/usr/bin/aarch64-ucas-linux/aarch64-ucas-linux-g++",
+                "CMAKE_SYSROOT": "/home/fan/software/wanghuo/sysroots/armv8a-ucas-linux"
+            },
+            "environment": {
+                "SDKTARGETSYSROOT": "/home/fan/software/wanghuo/sysroots/armv8a-ucas-linux"
+            }
+        }
+    ]
+}

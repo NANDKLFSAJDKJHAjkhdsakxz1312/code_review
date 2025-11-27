@@ -1,12 +1,13 @@
 #pragma once
 #include <Eigen/Dense>
+#include "controller/robot_state.h"
 
 namespace controller {
 
-class RobotModel {
+class SelfRobotModel {
  public:
-  RobotModel();
-  ~RobotModel() = default;
+  SelfRobotModel();
+  ~SelfRobotModel() = default;
 
   void setModelParam(std::array<double, 7> m, std::array<double, 7> rx);
 
@@ -21,6 +22,26 @@ class RobotModel {
 
   // Eigen::Matrix<double, 7, 3> getJointVelocityJacobian(int32_t joint_idx);
   double getJointGravityTorque(int32_t joint_idx);
+
+  std::array<double, 7> gravity(RobotState &s, const std::array<double, 3> &gravity_earth = {{0., 0., -9.81}}) noexcept
+  {
+    std::array<double, 7> output = {0.0};
+
+    // gravity(s.q, gravity_earth, s.m_total, s.F_x_Ctotal, output);
+
+    return output;
+  };  // fan gravity
+
+  std::array<double, 7> coriolis(const RobotState &s) noexcept
+  {
+    std::array<double, 7> output = {0.0};
+    // coriolis(s.q, s.dq, s.I_total, s.m_total, s.F_x_Ctotal, output);
+    return output;
+  };  // fan coriolis
+
+  void zeroJacobian(const std::array<double, 7> &q, std::array<double, 42> &output) {};  // fan zeroJacobian
+
+  void updateEndEffectorPose(const RobotState &s){}; // fan updateEndEffectorPose
 
  private:
   std::array<Eigen::Matrix4d, 7> T_;

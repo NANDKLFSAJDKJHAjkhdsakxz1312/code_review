@@ -4,7 +4,8 @@
 #include <deque>
 
 #include "GlobalData.h"
-#include "robot_model.h"
+#include "controller/my_robot_model.h"
+#include "controller/impedance_controller.h"
 
 namespace controller {
 
@@ -14,6 +15,7 @@ class ZeroForce {
   ~ZeroForce() = default;
   void updateModelParam();
   void startThread();
+  void startJointImpedanceThread();
 
   inline void setGravity(int value)
   {
@@ -88,7 +90,8 @@ class ZeroForce {
   std::atomic<int>    friction_compensation_status_{0};  // -1:neg, 0:stop, 1:pos .
   std::atomic<double> friction_compensation_coeff_{0};
 
-  std::unique_ptr<RobotModel> model_;
+  std::unique_ptr<SelfRobotModel> model_;
+  std::unique_ptr<Controller> controller_;
 };
 
 }  // namespace controller

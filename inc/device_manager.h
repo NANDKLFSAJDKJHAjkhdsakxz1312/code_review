@@ -174,7 +174,7 @@ public:
             jointParams.offset = params_node["offset"].as<int>(0);
         }
         if (params_node["ratio"]) {
-            jointParams.ratio = params_node["ratio"].as<int>(101);
+            jointParams.ratio = params_node["ratio"].as<int>(1);
         }
         if (params_node["round_flag"]) {
             jointParams.round_flag = params_node["round_flag"].as<bool>(false);
@@ -530,15 +530,17 @@ public:
     const double getJointPosRad(size_t index) const
     {
         const auto &data = getJointById(index)->data;
+        const auto &ratio = getJointById(index)->params.ratio;
         auto qi = static_cast<double>(*data.position_actual_value);
-        return (qi / FULL_ROTATION_PULSES) * 2.0f * M_PI;
+        return (qi / FULL_ROTATION_PULSES / ratio) * 2.0f * M_PI;
     }
 
     const double getJointVelRad(size_t index) const
     {
         const auto &data = getJointById(index)->data;
+        const auto &ratio = getJointById(index)->params.ratio;
         auto dqi = static_cast<double>(*data.velocity_actual_value);
-        return (dqi / FULL_ROTATION_PULSES) * 2.0f * M_PI / 101.0f;
+        return (dqi / FULL_ROTATION_PULSES / ratio) * 2.0f * M_PI;
     }
 
     const double getJointTau(size_t index) const
@@ -557,7 +559,7 @@ public:
     {
         const auto &data = getJointById(index)->data;
         auto taui = static_cast<double>(*data.torque_motor_value);
-        return taui / 1000.0f;
+        return taui / 100.0f;
     }
     /**
      * @brief 限制目标位置在关节允许范围内

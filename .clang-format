@@ -25,7 +25,7 @@ AlignAfterOpenBracket: Align         # 括号对齐
 AlignEscapedNewlines: Left           # 用于在使用反斜杠换行中对齐反斜杠的选项
 AlignTrailingComments: true          # 对齐连续的尾随的注释
 AlignConsecutiveAssignments: true    # 连续赋值时，对齐所有等号
-AlignConsecutiveDeclarations: true   # 连续声明时，对齐所有声明的变量名
+AlignConsecutiveDeclarations: false   # 连续声明时，对齐所有声明的变量名
 
 #空格和空行优化
 SpacesInContainerLiterals: true

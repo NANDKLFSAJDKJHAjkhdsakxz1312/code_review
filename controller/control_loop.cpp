@@ -1,0 +1,296 @@
+#include "controller/control_loop.h"
+
+#include <controller/control_tools.h>  // checkFinite, checkMatrix, etc.
+#include <controller/control_types.h>
+#include <controller/lowpass_filter.h>
+#include <controller/rate_limiting.h>  // kDeltaT for lowpassFilter
+#include "controller/message.h"
+
+#include <cerrno>
+#include <cmath>
+#include <cstring>
+#include <exception>
+#include <fstream>
+
+namespace controller {
+
+// public
+template <typename T>
+ControlLoop<T>::ControlLoop(ControlPDOs *pdos, ControlCallback control_callback,
+                            MotionGeneratorCallback motion_callback, bool limit_rate, double cutoff_frequency)
+    : motion_callback_(std::move(motion_callback)),
+      control_callback_(std::move(control_callback)),
+      limit_rate_(limit_rate),
+      cutoff_frequency_(cutoff_frequency)
+{
+  if (!control_callback_)
+  {
+    error_message("ControlLoop : Invalid control callback given.");
+    throw -1;
+  }
+  if (!motion_callback_)
+  {
+    error_message("ControlLoop: Invalid motion callback given.");
+    throw -1;
+  }
+}
+
+template <typename T>
+void ControlLoop<T>::run()
+try
+{
+  RobotState robot_state{};
+  // todo 908 这里 update robot_state,franka是从机械臂接收的state,同一函数实现控制命令发送
+  // 需要给一个初值
+
+  info_message("ControlLoop<T>::run()");
+  robot_state.O_T_EE[0]  = 1.0;
+  robot_state.O_T_EE[5]  = 1.0;
+  robot_state.O_T_EE[10] = 1.0;
+  robot_state.O_T_EE[15] = 1.0;
+
+  robot_state.O_T_EE[12] = 1.1;
+  robot_state.O_T_EE[13] = 1.2;
+  robot_state.O_T_EE[14] = 1.3;
+
+  Duration previous_time{};
+
+  auto start_time = std::chrono::steady_clock::now();
+
+  bool cycle_flg = true;
+
+  if (control_callback_)
+  {
+    // todo 运动+控制循环
+
+    while (cycle_flg)
+    {
+      // fan 设置Duration time
+      robot_state.time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
+          std::chrono::steady_clock::now() - start_time);
+
+      if (robot_state.time == previous_time)
+        continue;
+
+      bool a = spinMotion(robot_state, robot_state.time - previous_time);
+
+      bool b = spinControl(robot_state, robot_state.time - previous_time);
+
+      // todo 这里发送信号到PDO
+      cycle_flg     = a && b;
+      previous_time = robot_state.time;
+      // printf("%d ", cycle_flg);
+      // todo 905 update robot_state
+    }
+
+    // robot_.finishMotion(motion_id_, &motion_command, &control_command);
+  }
+  else
+  {
+    // todo 单运动循环
+    // while (spinMotion(robot_state, robot_state.time - previous_time)) {
+    //   previous_time = robot_state.time;
+    //   robot_state = robot_.update(&motion_command, nullptr);
+    // }
+
+    // robot_.finishMotion(motion_id_, &motion_command, nullptr);
+  }
+
+} catch (...)
+{
+  throw;
+}
+
+template <typename T>
+bool ControlLoop<T>::spinControl(const RobotState &robot_state, Duration time_step)
+{
+  Torques control_output = control_callback_(robot_state, time_step);
+  if (cutoff_frequency_ < kMaxCutoffFrequency)
+  {
+    for (size_t i = 0; i < 7; i++)
+    {
+      control_output.tau_J[i] =
+          lowpassFilter(kDeltaT, control_output.tau_J[i], robot_state.tau_J_d[i], cutoff_frequency_);
+    }
+  }
+  if (limit_rate_)
+  {
+    control_output.tau_J = limitRate(kMaxTorqueRate, control_output.tau_J, robot_state.tau_J_d);
+  }
+
+  checkFinite(control_output.tau_J);
+  // todo pdos_->target_tau
+  return !control_output.motion_finished;
+}
+
+template <typename T>
+bool ControlLoop<T>::spinMotion(RobotState &robot_state, Duration time_step)
+{
+  T motion_output = motion_callback_(robot_state, time_step);
+
+  convertMotion(motion_output, robot_state);
+
+  return !motion_output.motion_finished;
+}
+
+template <>
+void ControlLoop<JointPositions>::convertMotion(const JointPositions &motion, RobotState &robot_state)
+{
+  std::array<double, 7> q_c = motion.q;
+  std::array<double, 7> previous_joint_position{};
+  if (!initialized_filter_)
+  {
+    previous_joint_position = q_c;
+    initialized_filter_     = true;
+  }
+  else
+  {
+    previous_joint_position = robot_state.q_d;
+  }
+  if (cutoff_frequency_ < kMaxCutoffFrequency)
+  {
+    for (size_t i = 0; i < 7; i++)
+    {
+      q_c[i] = lowpassFilter(kDeltaT, q_c[i], previous_joint_position[i], cutoff_frequency_);
+    }
+  }
+  if (limit_rate_)
+  {
+    q_c = limitRate(computeUpperLimitsJointVelocity(robot_state.q_d), computeLowerLimitsJointVelocity(robot_state.q_d),
+                    kMaxJointAcceleration, kMaxJointJerk, q_c, robot_state.q_d, robot_state.dq_d, robot_state.ddq_d);
+  }
+  checkFinite(q_c);
+  // *pdos_->target_q = std::static_cast<int32_t>(q_c);
+}
+
+template <>
+void ControlLoop<JointVelocities>::convertMotion(const JointVelocities &motion, RobotState &robot_state)
+{
+  std::array<double, 7> dq_c = motion.dq;
+  if (cutoff_frequency_ < kMaxCutoffFrequency)
+  {
+    for (size_t i = 0; i < 7; i++)
+    {
+      dq_c[i] = lowpassFilter(kDeltaT, dq_c[i], robot_state.dq_d[i], cutoff_frequency_);
+    }
+  }
+  if (limit_rate_)
+  {
+    dq_c = limitRate(computeUpperLimitsJointVelocity(robot_state.q_d), computeLowerLimitsJointVelocity(robot_state.q_d),
+                     kMaxJointAcceleration, kMaxJointJerk, dq_c, robot_state.dq_d, robot_state.ddq_d);
+  }
+  checkFinite(dq_c);
+}
+
+template <>
+void ControlLoop<CartesianPose>::convertMotion(const CartesianPose &motion, RobotState &robot_state)
+{
+  std::array<double, 16> O_T_EE_c = motion.O_T_EE;
+
+  std::array<double, 16> previous_cartesian_pose{};
+  std::array<double, 2>  previous_elbow_pose{};
+  if (!initialized_filter_)
+  {
+    previous_cartesian_pose = O_T_EE_c;
+    if (motion.hasElbow())
+    {
+      previous_elbow_pose = motion.elbow;
+    }
+    initialized_filter_ = true;
+  }
+  else
+  {
+    previous_cartesian_pose = robot_state.O_T_EE_c;
+    if (motion.hasElbow())
+    {
+      previous_elbow_pose = robot_state.elbow_c;
+    }
+  }
+
+  if (cutoff_frequency_ < kMaxCutoffFrequency)
+  {
+    O_T_EE_c = cartesianLowpassFilter(kDeltaT, O_T_EE_c, previous_cartesian_pose, cutoff_frequency_);
+  }
+
+  if (limit_rate_)
+  {
+    O_T_EE_c = limitRate(kMaxTranslationalVelocity, kMaxTranslationalAcceleration, kMaxTranslationalJerk,
+                         kMaxRotationalVelocity, kMaxRotationalAcceleration, kMaxRotationalJerk, O_T_EE_c,
+                         robot_state.O_T_EE_c, robot_state.O_dP_EE_c, robot_state.O_ddP_EE_c);
+  }
+  checkMatrix(O_T_EE_c);  // fan 笛卡尔末端位置控制输出
+  robot_state.O_T_EE_c = O_T_EE_c;
+
+  printf("hasElbow: %d\n", motion.hasElbow());
+  if (motion.hasElbow())
+  {
+    pdos_->valid_elbow            = true;
+    std::array<double, 2> elbow_c = motion.elbow;
+    if (cutoff_frequency_ < kMaxCutoffFrequency)
+    {
+      elbow_c[0] = lowpassFilter(kDeltaT, elbow_c[0], previous_elbow_pose[0], cutoff_frequency_);
+    }
+    if (limit_rate_)
+    {
+      elbow_c[0] = limitRate(kMaxElbowVelocity, kMaxElbowAcceleration, kMaxElbowJerk, elbow_c[0],
+                             robot_state.elbow_c[0], robot_state.delbow_c[0], robot_state.ddelbow_c[0]);
+    }
+    checkElbow(elbow_c);  // fan 笛卡尔臂角位置控制输出
+    // todo 笛卡尔位置臂角位置控制输出1
+  }
+  else
+  {
+    std::array<double, 2> elbow_c = {};
+    // todo 笛卡尔位置臂角位置控制输出2
+  }
+}
+
+template <>
+void ControlLoop<CartesianVelocities>::convertMotion(const CartesianVelocities &motion, RobotState &robot_state)
+{
+  std::array<double, 6> O_dP_EE_c = motion.O_dP_EE;
+  if (cutoff_frequency_ < kMaxCutoffFrequency)
+  {
+    for (size_t i = 0; i < 6; i++)
+    {
+      O_dP_EE_c[i] = lowpassFilter(kDeltaT, O_dP_EE_c[i], robot_state.O_dP_EE_c[i], cutoff_frequency_);
+    }
+  }
+  if (limit_rate_)
+  {
+    O_dP_EE_c = limitRate(kMaxTranslationalVelocity, kMaxTranslationalAcceleration, kMaxTranslationalJerk,
+                          kMaxRotationalVelocity, kMaxRotationalAcceleration, kMaxRotationalJerk, O_dP_EE_c,
+                          robot_state.O_dP_EE_c, robot_state.O_ddP_EE_c);
+  }
+  checkFinite(O_dP_EE_c);
+
+  if (motion.hasElbow())
+  {
+    pdos_->valid_elbow            = true;
+    std::array<double, 2> elbow_c = motion.elbow;
+    if (cutoff_frequency_ < kMaxCutoffFrequency)
+    {
+      elbow_c[0] = lowpassFilter(kDeltaT, elbow_c[0], robot_state.elbow_c[0], cutoff_frequency_);
+    }
+    if (limit_rate_)
+    {
+      elbow_c[0] = limitRate(kMaxElbowVelocity, kMaxElbowAcceleration, kMaxElbowJerk, elbow_c[0],
+                             robot_state.elbow_c[0], robot_state.delbow_c[0], robot_state.ddelbow_c[0]);
+    }
+    checkElbow(elbow_c);
+    // todo 笛卡尔速度臂角位置控制输出1
+  }
+  else
+  {
+    pdos_->valid_elbow            = false;
+    std::array<double, 2> elbow_c = {};
+    // todo 笛卡尔速度臂角位置控制输出2
+  }
+}
+
+template class ControlLoop<JointPositions>;
+template class ControlLoop<JointVelocities>;
+template class ControlLoop<CartesianPose>;
+template class ControlLoop<CartesianVelocities>;
+
+}  // namespace controller

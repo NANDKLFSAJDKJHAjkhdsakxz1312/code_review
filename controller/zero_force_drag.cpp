@@ -1,4 +1,4 @@
-#include "zero_force_drag.h"
+#include "controller/zero_force_drag.h"
 
 #include <thread>
 
@@ -11,7 +11,10 @@ namespace controller {
 
 ZeroForce::ZeroForce()
 {
-  model_ = std::make_unique<RobotModel>();
+  model_ = std::make_unique<SelfRobotModel>();
+  controller_ = std::make_unique<Controller>();
+  // controller_->runCartesianPoseImpedance();
+  // controller_->runJointImpedance();
   // model_->m_.at(1) = 7.28;
   // model_->r_.at(1) = {0.16, 0, 0};
   // model_->m_.at(3) = 2.03;
@@ -32,16 +35,22 @@ void ZeroForce::startThread()
   t.detach();
 }
 
+void ZeroForce::startJointImpedanceThread()
+{
+  std::thread t([this](){controller_->runJointImpedance();});
+  t.detach();
+}
+
 void ZeroForce::run()
 {
-  std::array<std::deque<double>, NUM_OF_JOINTS> tau_deque;
-  int                                           delay_count = 0;
+  // std::array<std::deque<double>, NUM_OF_JOINTS> tau_deque;
+  // int                                           delay_count = 0;
 
-  auto tau = data_buffers[current_data_buffer.load()].tau;
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    tau_deque.at(i).assign(100, tau.at(i));
-  }
+  // auto tau = data_buffers[current_data_buffer.load()].tau;
+  // for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  // {
+  //   tau_deque.at(i).assign(100, tau.at(i));
+  // }
 
   while (true)
   {
@@ -62,7 +71,7 @@ void ZeroForce::run()
 
 void ZeroForce::updateModelPosition()
 {
-  auto q = data_buffers[current_data_buffer.load()].q;
+  auto q = controller_data.data_buffers[controller_data.current_data_buffer.load()].q;
 
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
@@ -100,7 +109,7 @@ void ZeroForce::updateModelParam()
 
 void ZeroForce::updateTauDeque(std::array<std::deque<double>, NUM_OF_JOINTS> &tau_deque, int &delay_count)
 {
-  auto tau = data_buffers[current_data_buffer.load()].tau;
+  auto tau = controller_data.data_buffers[controller_data.current_data_buffer.load()].tau;
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
     tau_deque.at(i).pop_front();
@@ -120,7 +129,7 @@ void ZeroForce::updateTauDeque(std::array<std::deque<double>, NUM_OF_JOINTS> &ta
   // }
 
   double tau_offset = tau_deque.at(0).back() - tau_deque.at(0).front();
-  double v          = data_buffers[current_data_buffer.load()].dq.at(0);
+  double v          = controller_data.data_buffers[controller_data.current_data_buffer.load()].dq.at(0);
   // if(tau_offset > 2.0)
   // {
   //     friction_compensation_coeff_.store(-(tau_offset - 2.0));
@@ -217,7 +226,7 @@ inline bool ZeroForce::setControlCmd()
 
 inline void ZeroForce::sendControlCmd()
 {
-  int write_idx = 1 - current_control_cmd.load();
+  int write_idx = 1 - controller_data.current_control_cmd.load();
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
     const double &tau_f = gravity_value_.at(i).load();
@@ -230,13 +239,13 @@ inline void ZeroForce::sendControlCmd()
     //     tau_out = tau_sensor6 / (-(0.2));
     //     printf(COLOR_BLUE "\n joint:%d, tau_in:%.3f, tau_out:%.3f" COLOR_RESET, i, tau_sensor6, tau_out);
     // }
-    control_cmd[write_idx].tau_cmd.at(i) = tau_out;
+    controller_data.control_cmd[write_idx].tau_cmd.at(i) = tau_out;
 
     // if(i == 3)
     //     printf(COLOR_YELLOW "\n joint:%d, tau_f:%.3f, tau_g:%.3f, tau_out:%.3f" COLOR_RESET, i, tau_f, tau_g,
     //     tau_out);
   }
-  current_control_cmd.store(write_idx);
+  controller_data.current_control_cmd.store(write_idx);
 }
 
 void ZeroForce::gravityCompensator()
@@ -300,8 +309,8 @@ void ZeroForce::frictionCompensator()
   //     friction_value_.at(0).store(0.0);
   // }
 
-  auto tau = data_buffers[current_data_buffer.load()].tau;
-  auto dq  = data_buffers[current_data_buffer.load()].dq;
+  auto tau = controller_data.data_buffers[controller_data.current_data_buffer.load()].tau;
+  auto dq  = controller_data.data_buffers[controller_data.current_data_buffer.load()].dq;
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
     double taui       = tau.at(i) - friction_value_.at(i).load();

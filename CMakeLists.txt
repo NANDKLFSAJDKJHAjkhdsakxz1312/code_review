@@ -31,12 +31,6 @@ find_package(Eigen3 REQUIRED)
 set(yaml-cpp_DIR "/home/pi/software/yaml_cpp_install/lib/cmake/yaml-cpp")
 find_package(yaml-cpp REQUIRED)
 
-set(Eigen3_DIR "/home/pi/software/eigen_install/share/eigen3/cmake")
-find_package(Eigen3 REQUIRED)
-
-set(yaml-cpp_DIR "/home/pi/software/yaml_cpp_install/lib/cmake/yaml-cpp")
-find_package(yaml-cpp REQUIRED)
-
 find_package(Qt5 COMPONENTS Widgets Core Gui REQUIRED)
 find_package(ethercat-cpp REQUIRED)
 
@@ -44,34 +38,27 @@ find_package(spdlog REQUIRED)
 
 
   add_executable(ws_ZDL_EC_MoveCapture
-    
+    ui/mainwindow.ui
+    ui/mainwindow.h
+    ui/mainwindow.cpp
+    ui/main.cpp
+
     src/GlobalData.cpp
-    src/mainwindow.ui
     src/humanoidrobot.cpp
-    src/main.cpp
-    src/mainwindow.cpp
     src/excute_motion_capture_data.cpp
     src/calculate.cpp
-    src/identifier.cc
-    src/zero_force_drag.cc
-    src/robot_model.cc
 
-    inc/basic_struct.h
-    inc/GlobalData.h
-    inc/mainwindow.h
-    inc/humanoidrobot.h
-    inc/joint_data_saver.h
-    inc/excute_motion_capture_data.h
-    inc/calculate.h
-    inc/identifier.h
-    inc/zero_force_drag.h
-    inc/robot_model.h
+    controller/identifier.cpp
+    controller/zero_force_drag.cpp
+    controller/my_robot_model.cpp
 
-    inc/device.h
-    inc/device_manager.h
-    
-
-
+    controller/impedance_controller.cpp
+    controller/lowpass_filter.cpp
+    controller/control_loop.cpp
+    controller/control_types.cpp
+    controller/duration.cpp
+    controller/robot_state.cpp
+    controller/rate_limiting.cpp
   )
 
 

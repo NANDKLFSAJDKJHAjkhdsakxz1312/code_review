@@ -1,4 +1,4 @@
-#include "identifier.h"
+#include "controller/identifier.h"
 
 #include <fstream>
 #include <iomanip>
@@ -69,21 +69,22 @@ void Identifier::run()
   {
     auto current_time = std::chrono::steady_clock::now();
     elapsed_time      = std::chrono::duration<double>(current_time - start_time).count();
+    auto& g = controller::controller_data;
 
     double vel = computeVelocity(elapsed_time);
     // printf("vel:%.3f, elapsed_time%.3f\n",vel, elapsed_time);
 
     global_data_instance.high_freq.target_vel_rad.at(joint_idx_) = vel;
 
-    bool has_data = data_buffers[current_data_buffer.load()].has_data;
+    bool has_data = g.data_buffers[g.current_data_buffer.load()].has_data;
     if (has_data)
     {
-      long long time_ms   = data_buffers[current_data_buffer.load()].time_ms;
-      double    q         = data_buffers[current_data_buffer.load()].q.at(joint_idx_);
-      double    dq        = data_buffers[current_data_buffer.load()].dq.at(joint_idx_);
-      double    tau       = data_buffers[current_data_buffer.load()].tau.at(joint_idx_);
-      double    tau_motor = data_buffers[current_data_buffer.load()].tau_motor.at(joint_idx_);
-      data_buffers[current_data_buffer.load()].has_data = false;
+      long long time_ms   = g.data_buffers[g.current_data_buffer.load()].time_ms;
+      double    q         = g.data_buffers[g.current_data_buffer.load()].q.at(joint_idx_);
+      double    dq        = g.data_buffers[g.current_data_buffer.load()].dq.at(joint_idx_);
+      double    tau       = g.data_buffers[g.current_data_buffer.load()].tau.at(joint_idx_);
+      double    tau_motor = g.data_buffers[g.current_data_buffer.load()].tau_motor.at(joint_idx_);
+      g.data_buffers[g.current_data_buffer.load()].has_data = false;
       // if(q >= 0.99 && q <= 1.01)
       // {
       //   printf("elapsed_time: %.4f, time_ms:%lld, q0:%.4f, dq0:%.4f, tau_sensor0:%.4f, tau_motor0:%.4f\n",

@@ -752,13 +752,14 @@ void HumanoidRobot::handleVelocityDataUpdates() {}
 
 void HumanoidRobot::handleTorque()
 {
+  using namespace controller;
   if (!m_globalData.low_freq.m_torqueTestEnabled.load())
   {
     // m_deviceManager.getJointManager().setTargetTorque(joint_id, 0);
     return;
   }
 
-  if (m_globalData.controller_data.zero_force_drag_enable.load())
+  if (controller_data.zero_force_drag_enable.load())
   {
     spdlog::warn("zero_force_drag_enable!!");
     return;
@@ -778,6 +779,16 @@ void HumanoidRobot::requestReturnToZero()
   {
     spdlog::warn("机器人未使能，无法执行回零操作");
     return;
+  }
+
+  for (size_t i = 0; i < NUM_OF_JOINTS; i++)
+  {
+    Joint *joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
+    if (joint && joint->data.position_actual_value)
+    {
+      auto offset = controller::controller_data.q_zero.at(i).load() * 65536 * 101 / (2 * M_PI);
+      joint->params.offset = static_cast<int32_t>(offset);
+    }
   }
 
   m_globalData.low_freq.requestReturnToZero();
@@ -832,16 +843,15 @@ void HumanoidRobot::executeReturnToZero()
   }
 }
 
-void HumanoidRobot::updateReturnToZeroProgress()
-{
   static const double TOTAL_TIME   = 5.0;                                        // 总共需要5秒完成回零
   static const double CYCLE_TIME   = 1.0 / 125.0;                                // 125Hz的周期时间(0.008秒)
   static const int    TOTAL_CYCLES = static_cast<int>(TOTAL_TIME / CYCLE_TIME);  // 总周期数(625个周期)
-
+void HumanoidRobot::updateReturnToZeroProgress()
+{
   // 获取当前周期计数
   int currentCycle = m_globalData.low_freq.getReturnToZeroCycleCount();
 
-  // spdlog::info("current cycle count {}", currentCycle);
+  //spdlog::info("current cycle count {}", currentCycle);
   // 检查是否已完成所有周期
 
   if (currentCycle >= TOTAL_CYCLES)
@@ -895,11 +905,6 @@ bool HumanoidRobot::isReturnToZeroCompleted()
 {
   const int32_t tolerance = 300;  // 位置容差，可根据需要调整
 
-  // 检查是否已完成所有周期
-  static const double TOTAL_TIME   = 5.0;                                        // 总共需要5秒完成回零
-  static const double CYCLE_TIME   = 1.0 / 125.0;                                // 125Hz的周期时间(0.008秒)
-  static const int    TOTAL_CYCLES = static_cast<int>(TOTAL_TIME / CYCLE_TIME);  // 总周期数(625个周期)
-
   if (m_globalData.low_freq.getReturnToZeroCycleCount() < TOTAL_CYCLES)
   {
     return false;  // 还没完成所有周期
@@ -915,7 +920,7 @@ bool HumanoidRobot::isReturnToZeroCompleted()
       int32_t targetPos = joint->params.offset;
 
       // 检查实际位置与目标位置的差值是否在容差范围内
-      if (std::abs(actualPos - targetPos) > tolerance)
+      if (std::abs(actualPos - targetPos) > tolerance * joint->params.ratio)
       {
         // spdlog::debug("关节 {} 未到达零点: 实际位置={}, 目标位置={}, 差值={}",
         //              i, actualPos, targetPos, std::abs(actualPos - targetPos));
@@ -940,9 +945,11 @@ void HumanoidRobot::updateJointParamsToGlobal()
 }
 
 // ************************ Zhang Fan **************************
+
 bool HumanoidRobot::cstDefaultOutput()
 {
-  if (!m_globalData.low_freq.m_torqueTestEnabled.load() && !m_globalData.controller_data.zero_force_drag_enable.load())
+  auto& g = controller::controller_data;
+  if (!m_globalData.low_freq.m_torqueTestEnabled.load() && !g.zero_force_drag_enable.load())
   {
     for (size_t i = 0; i < NUM_OF_JOINTS; i++)
     {
@@ -956,28 +963,29 @@ bool HumanoidRobot::cstDefaultOutput()
 void HumanoidRobot::updateControllerData()
 {
   // spdlog::info("start updateControllerData");
+  auto& g = controller::controller_data;
   using namespace controller;
-  int write_idx                    = 1 - current_data_buffer.load();
-  data_buffers[write_idx].has_data = true;
+  int write_idx                    = 1 - g.current_data_buffer.load();
+  g.data_buffers[write_idx].has_data = true;
   const auto     &start_time       = m_globalData.high_freq.start_time;
   const auto     &current_time     = std::chrono::steady_clock::now();
   const long long elapsed_time =
       std::chrono::duration_cast<std::chrono::milliseconds>(current_time - start_time).count();
-  data_buffers[write_idx].time_ms = std::move(elapsed_time);
+  g.data_buffers[write_idx].time_ms = std::move(elapsed_time);
   // spdlog::info("tring for loop");
   for (size_t i = 0; i < NUM_OF_JOINTS; ++i)
   {
-    data_buffers[write_idx].q.at(i) = m_deviceManager.getJointManager().getJointPosRad(i);
+    g.data_buffers[write_idx].q.at(i) = m_deviceManager.getJointManager().getJointPosRad(i);
     // spdlog::info("posRad");
-    data_buffers[write_idx].dq.at(i) = m_deviceManager.getJointManager().getJointVelRad(i);
+    g.data_buffers[write_idx].dq.at(i) = m_deviceManager.getJointManager().getJointVelRad(i);
     // spdlog::info("velrad");
-    data_buffers[write_idx].tau.at(i) = m_deviceManager.getJointManager().getJointTau(i);
+    g.data_buffers[write_idx].tau.at(i) = m_deviceManager.getJointManager().getJointTau(i);
     // spdlog::info("jointtau");
-    data_buffers[write_idx].tau_motor.at(i) = m_deviceManager.getJointManager().getJointTauMotor(i);
+    g.data_buffers[write_idx].tau_motor.at(i) = m_deviceManager.getJointManager().getJointTauMotor(i);
     // spdlog::info("taumotor");
   }
 
-  current_data_buffer.store(write_idx);  // 切换缓冲区
+  g.current_data_buffer.store(write_idx);  // 切换缓冲区
                                          // spdlog::info("end updateControllerData");
 }
 
@@ -999,7 +1007,8 @@ void HumanoidRobot::runIdentifitionTraj()
 
 void HumanoidRobot::runZeroForceDrag()
 {
-  if (!m_globalData.controller_data.zero_force_drag_enable.load())
+  auto& g = controller::controller_data;
+  if (!g.zero_force_drag_enable.load())
   {
     return;
   }
@@ -1009,7 +1018,7 @@ void HumanoidRobot::runZeroForceDrag()
     return;
   }
 
-  const auto cmds = controller::control_cmd[controller::current_control_cmd.load()].tau_cmd;
+  const auto cmds = g.control_cmd[g.current_control_cmd.load()].tau_cmd;
   // printf("\n\033[31mrunZeroForceDrag!\033[0m\n");
   for (size_t i = 0; i < NUM_OF_JOINTS; ++i)
   {

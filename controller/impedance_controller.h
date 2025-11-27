@@ -1,0 +1,158 @@
+#pragma once
+
+#include <controller/control_types.h>
+#include <controller/lowpass_filter.h>
+// #include <controller/robot_model.h>
+#include <controller/my_robot_model.h>
+#include <controller/robot_state.h>
+
+#include <mutex>
+#include <memory>
+
+#include "controller/my_control_types.h"
+
+namespace controller {
+
+class Controller {
+ public:
+  explicit Controller();
+
+  // fan 904，内部控制构造，已完成
+  explicit Controller(std::array<int32_t *, 7> tau, std::array<int32_t *, 7> q, std::array<int32_t *, 7> dq,
+                      std::array<int32_t *, 7> tau_d);
+
+  explicit Controller(ControlPDOs *pdos);
+
+  Controller(const Controller &)            = delete;
+  Controller &operator=(const Controller &) = delete;
+
+  ~Controller();
+
+  void runCartesianPoseImpedance()
+  {
+    auto controller       = getCartesianImpedanceControllerCallback();
+    auto motion_generator = getCartesianPoseMotionGeneratorCallback();
+
+    control(controller, motion_generator);
+  };
+
+  void runJointImpedance()
+  {
+    auto controller       = getJointImpedanceControllerCallback();
+    std::function<JointVelocities(const RobotState &, Duration)> motion_generator = 
+      [this](const RobotState &, Duration period) -> JointVelocities {
+          runing_time_ += period.toSec();
+          if (runing_time_ >= 2.0)
+          {
+            JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+            return MotionFinished(j);
+          }
+          return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
+      };
+
+    control(controller, motion_generator);
+  };
+
+  // fan 903，笛卡尔位置控制函数接口，已实现
+  void control(std::function<CartesianPose(const RobotState &, Duration)> motion_generator_callback)
+  {
+    control(getCartesianImpedanceControllerCallback(), motion_generator_callback);
+  };
+
+  // fan 903，笛卡尔速度控制函数接口，已实现
+  void control(std::function<CartesianVelocities(const RobotState &, Duration)> motion_generator_callback)
+  {
+    control(getCartesianImpedanceControllerCallback(), motion_generator_callback);
+  };
+
+  // todo 笛卡尔外环位置控制函数，待完成
+  void control(std::function<Torques(const RobotState &, Duration)>       control_callback,
+               std::function<CartesianPose(const RobotState &, Duration)> motion_generator_callback,
+               bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
+
+  // todo 笛卡尔外环速度控制函数，待实现
+  void control(std::function<Torques(const RobotState &, Duration)>             control_callback,
+               std::function<CartesianVelocities(const RobotState &, Duration)> motion_generator_callback,
+               bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
+
+  void control(std::function<Torques(const RobotState &, Duration)>             control_callback,
+               std::function<JointVelocities(const RobotState &, Duration)> motion_generator_callback,
+               bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
+
+  void setDefaultBehavior();
+
+  void setJointImpedance(const std::array<double, 7> &K_x) noexcept;
+  // fan 903，阻抗参数设置，已实现
+  void setCartesianImpedance(const std::array<double, 6> &K_x) noexcept;
+
+  void setEndEffector(const std::array<double, 16> &F_T_EE) noexcept;
+
+ private:
+  // fan 笛卡尔位置控制器，已实现
+  CartesianPose cartesianPoseMotionGenerator(const RobotState &state, Duration period);
+
+  std::function<CartesianPose(const RobotState &, Duration)> getCartesianPoseMotionGeneratorCallback()
+  {
+    return
+        [this](const RobotState &state, Duration period) { return this->cartesianPoseMotionGenerator(state, period); };
+  }
+
+  // todo 笛卡尔速度控制器，待实现
+  CartesianVelocities cartesianVelocitiesMotionGenerator(const RobotState &state, Duration period);
+
+  std::function<CartesianVelocities(const RobotState &, Duration)> getCartesianVelocitiesMotionGeneratorCallback()
+  {
+    return [this](const RobotState &state, Duration period) {
+      return this->cartesianVelocitiesMotionGenerator(state, period);
+    };
+  }
+
+  std::function<Torques(const RobotState &, Duration)> getCartesianImpedanceControllerCallback()
+  {
+    return
+        [this](const RobotState &state, Duration period) { return this->cartesianImpedanceController(state, period); };
+  }
+
+  std::function<Torques(const RobotState &, Duration)> getJointImpedanceControllerCallback()
+  {
+    return
+        [this](const RobotState &state, Duration period) { return this->jointImpedanceController(state, period); };
+  }
+
+  // fan 903，笛卡尔阻抗控制器，已实现
+  Torques cartesianImpedanceController(const RobotState &state, Duration period);
+
+  // 关节阻抗控制器
+  Torques jointImpedanceController(const RobotState &state, Duration period);
+
+  std::string readUrdfFile(const std::string &filepath);  // fan 902，URDF模型加载，已实现
+
+  // fan 903，雅可比计算，已实现
+  std::array<double, 42> zeroJacobian(Frame frame, const RobotState &robot_state) const;
+
+  std::array<double, 42> zeroJacobian(Frame frame, const std::array<double, 7> &q, const std::array<double, 16> &F_T_EE,
+                                      const std::array<double, 16> &EE_T_K) const;
+
+  // fan 903，末端位置计算，已实现
+  void updateEndEffectorPose() { robot_model_->updateEndEffectorPose(*robot_state_); };
+
+  // todo send command
+  void sendCommand();
+
+  // RobotModel     *robot_model_      = nullptr;  // fan 预留pinicchio模型
+  ControlPDOs *pdos_ = nullptr;
+
+  std::unique_ptr<SelfRobotModel> robot_model_;
+  std::unique_ptr<RobotState> robot_state_;
+
+  Eigen::Matrix<double, 6, 6> stiffness_;
+  Eigen::Matrix<double, 6, 6> damping_;
+  std::array<double, 7>       k_gains_{};
+  std::array<double, 7>       d_gains_{};
+
+  double runing_time_;
+
+  std::mutex control_mutex_;
+};
+
+}  // namespace controller

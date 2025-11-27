@@ -8,9 +8,10 @@ joints:
     brand: 0
     joint_params:
       offset: 3524     # 填写位置偏移量
+      ratio: 101
       round_flag: false  # 填写方向标志（true/false）
-      upper_limit: 196608   # 填写位置上限
-      lower_limit: -196608  # 填写位置下限
+      upper_limit: 19660800   # 填写位置上限
+      lower_limit: -19660800  # 填写位置下限
 
   - joint_id: 1
     slave_id: 0
@@ -21,9 +22,10 @@ joints:
     brand: 0
     joint_params:
       offset: 59467
+      ratio: 101
       round_flag: true
-      upper_limit: 62000
-      lower_limit: 0
+      upper_limit: 6200000
+      lower_limit: -6200000
 
   - joint_id: 2
     slave_id: 2
@@ -34,9 +36,10 @@ joints:
     brand: 0
     joint_params:
       offset: 16160
+      ratio: 101
       round_flag: false
-      upper_limit: 196608
-      lower_limit: -196608
+      upper_limit: 19660800
+      lower_limit: -19660800
 
   - joint_id: 3
     slave_id: 2
@@ -47,9 +50,10 @@ joints:
     brand: 0
     joint_params:
       offset: 48999
+      ratio: 101
       round_flag: true
-      upper_limit: 999999
-      lower_limit: -999999
+      upper_limit: 99999900
+      lower_limit: -99999900
       
   - joint_id: 4 
     slave_id: 4
@@ -60,9 +64,10 @@ joints:
     brand: 0
     joint_params:
       offset: 49666
+      ratio: 101
       round_flag: false
-      upper_limit: 196608
-      lower_limit: -196608
+      upper_limit: 19660800
+      lower_limit: -19660800
 
   - joint_id: 5
     slave_id: 4
@@ -73,9 +78,10 @@ joints:
     brand: 0
     joint_params:
       offset: 16741
+      ratio: 101
       round_flag: true
-      upper_limit: 999999
-      lower_limit: -999999
+      upper_limit: 99999900
+      lower_limit: -99999900
 
   - joint_id: 6
     slave_id: 4
@@ -86,9 +92,10 @@ joints:
     brand: 0
     joint_params:
       offset: 63921
+      ratio: 101
       round_flag: false
-      upper_limit: 999999
-      lower_limit: -999999
+      upper_limit: 99999900
+      lower_limit: -99999900
 hands: 
     - hand_id: 0
       slave_id: 6       # 填写实际的从站ID
