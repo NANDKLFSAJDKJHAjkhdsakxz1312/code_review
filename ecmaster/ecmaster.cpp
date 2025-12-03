@@ -145,7 +145,7 @@ bool ecmaster::start()
     pthread_attr_init(&attr);
 
     // 设置调度策略和优先级
-    param.sched_priority = 99;
+    param.sched_priority = 98;
     pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
     pthread_attr_setschedparam(&attr, &param);
     pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
@@ -217,6 +217,112 @@ bool ecmaster::start()
         thread_running_ = false; // 停止线程
         pthread_join(cycle_thread_, nullptr);
         spdlog::error("Start failed: {}", e.what());
+        return false;
+    }
+}
+
+bool ecmaster::start_old()
+{
+    if (!initialized_)
+    {
+        spdlog::error("Master not initialized");
+        return false;
+    }
+
+    {
+        // std::lock_guard<std::mutex> lock(thread_mutex_);
+        if (thread_running_.load() != 0)
+        {
+            spdlog::info("Master already running");
+            return true;
+        }
+    }
+
+    try
+    {
+        // 调用配置回调函数（如果已设置）
+        if (config_callback_)
+        {
+            spdlog::info("Calling config callback function");
+            config_callback_();
+        }
+
+        // 将pdo_entries中的所有内容存储到一个固定大小的数组中并注册
+        if (!pdo_entries.empty())
+        {
+            // 创建一个以空条目结尾的数组
+
+            ec_pdo_entry_reg_t terminator = {};
+            pdo_entries.push_back(terminator);
+
+            // 注册PDO条目
+            ecrt_domain_reg_pdo_entry_list(domain1, pdo_entries.data());
+            spdlog::info("size of reg pdo_entries: {}", pdo_entries.size());
+        }
+        // 激活主站
+        if (ecrt_master_activate(master) < 0)
+        {
+            throw std::runtime_error("Failed to activate master");
+        }
+
+        if (!(domain1_pd = ecrt_domain_data(domain1)))
+        {
+            return -1;
+        }
+
+        // 更新PDO映射地址
+        process_data_size_ = ecrt_domain_size(domain1);
+        // 更新PDO条目地址
+        updatePdoEntryAddresses();
+
+        // 启动周期任务线程
+        {
+            // std::lock_guard<std::mutex> lock(thread_mutex_);
+            thread_running_.store(1);
+        }
+
+        // 创建具有实时属性的线程
+        pthread_attr_t attr;
+        struct sched_param param;
+
+        // 初始化线程属性
+        pthread_attr_init(&attr);
+
+        // 设置调度策略和优先级
+        param.sched_priority = 98;
+        pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
+        pthread_attr_setschedparam(&attr, &param);
+        pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
+
+        // 创建线程
+        int ret = pthread_create(&cycle_thread_, &attr, [](void *arg) -> void *
+                                 {
+            ecmaster* master = static_cast<ecmaster*>(arg);
+            master->runCycle();
+            return nullptr; }, this);
+
+        if (ret)
+        {
+            spdlog::error("create pthread failed: {}", strerror(ret));
+            pthread_attr_destroy(&attr);
+            return false;
+        }
+
+        ret = pthread_setname_np(cycle_thread_, "cyclic-rt-");
+        if (ret)
+        {
+            spdlog::warn("failed to set thread name");
+        }
+
+        // 清理线程属性
+        pthread_attr_destroy(&attr);
+
+        spdlog::info("EtherCAT master started with cycle thread, process data size: {} bytes", process_data_size_);
+        return true;
+    }
+    catch (const std::exception &e)
+    {
+        spdlog::error("Start error: {}", e.what());
         return false;
     }
 }
@@ -342,7 +448,7 @@ ec_slave_config_t *ecmaster::configureSlave(const SlaveConfig &slave_config)
     else
     {
         // 对于需要DC的从站，配置DC设置
-        ecrt_slave_config_dc(sc, 0x0300, config_->cycle_time_ns, config_->cycle_time_ns / 2, 0, 0);
+        ecrt_slave_config_dc(sc, 0x0300, config_->cycle_time_ns, config_->cycle_time_ns / 3, 0, 0);
 
         // 第一个需要DC的从站将被设置为参考时钟
         static bool reference_clock_selected = false;
@@ -363,7 +469,7 @@ ec_slave_config_t *ecmaster::configureSlave(const SlaveConfig &slave_config)
         else
         {
             spdlog::info("从站 {} 配置DC, 偏移值设为: {}ns",
-                         slave_config.position, config_->cycle_time_ns / 2);
+                         slave_config.position, config_->cycle_time_ns / 3);
         }
 
         return sc;
@@ -444,7 +550,7 @@ void ecmaster::setRealtimeThreadAttributes()
         spdlog::warn("设置CPU亲和性失败");
     }
 
-    // spdlog::info("实时线程已设置如下属性: SCHED_FIFO, priority=98, CPU={}", config_->cpu_set);
+    spdlog::info("实时线程已设置如下属性: SCHED_FIFO, priority=98, CPU={}", config_->cpu_set);
 
     stack_prefault();
 }

@@ -1,5 +1,7 @@
 #include "controller/zero_force_drag.h"
 
+#include <GlobalData.h>
+
 #include <thread>
 
 #define COLOR_RED    "\033[31m"
@@ -13,6 +15,7 @@ ZeroForce::ZeroForce()
 {
   model_      = std::make_unique<SelfRobotModel>();
   controller_ = std::make_unique<Controller>();
+  controller_->setDefaultBehavior();
   // controller_->runCartesianPoseImpedance();
   // controller_->runJointImpedance();
   // model_->m_.at(1) = 7.28;
@@ -28,6 +31,66 @@ ZeroForce::ZeroForce()
 }
 
 void ZeroForce::loadParameters() {}
+
+void ZeroForce::setGravity(int value)
+{
+  for (auto &g : gravity_value_)
+  {
+    g.store(value);
+  }
+}
+
+void ZeroForce::setGravity(std::array<double, NUM_OF_JOINTS> values)
+{
+  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  {
+    gravity_value_.at(i).store(values.at(i));
+  }
+}
+
+void ZeroForce::setFriction(int value)
+{
+  for (auto &f : friction_value_)
+  {
+    f.store(value);
+  }
+}
+
+void ZeroForce::setFriction(std::array<double, NUM_OF_JOINTS> values)
+{
+  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  {
+    friction_value_.at(i).store(values.at(i));
+  }
+}
+
+void ZeroForce::setController(bool cmd)
+{
+  zero_force_drag_enable_.store(cmd);
+  startThread();
+}
+
+void ZeroForce::setJointImpedance(bool cmd)
+{
+  if (!impedance_thread_runing_flg_)
+  {
+    startJointImpedanceThread();
+    impedance_thread_runing_flg_ = true;
+  }
+
+  controller_data.impedance_enable.store(cmd);
+  impedance_controller_enable_.store(cmd);
+}
+
+void ZeroForce::setGravityCompensator(bool cmd)
+{
+  gravity_compensator_enable_.store(cmd);
+}
+
+void ZeroForce::setFrictionCompensator(bool cmd)
+{
+  friction_compensator_enable_.store(cmd);
+}
 
 void ZeroForce::startThread()
 {
@@ -45,13 +108,11 @@ void ZeroForce::run()
 {
   while (true)
   {
-    // updateTauDeque(tau_deque, delay_count);
-
     updateModelPosition();
 
-    setGravityCompensator();
+    runGravityCompensator();
 
-    setFrictionCompensator();
+    runFrictionCompensator();
 
     if (setControlCmd())
       return;
@@ -67,7 +128,6 @@ void ZeroForce::updateModelPosition()
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
     current_q_.at(i) = q.at(i) - controller_data.q_zero.at(i).load();
-    // current_q_.at(i) = q.at(i) - q_offset_.at(i);
   }
   model_->updateJoints(current_q_);
 
@@ -90,86 +150,19 @@ void ZeroForce::updateModelParam()
 
   std::array<double, 7> m;
   std::array<double, 7> r;
+  std::array<double, 7> k_gains;
 
   for (int i = 0; i < 7; ++i)
   {
-    m.at(i) = a_g_.at(i).load();
-    r.at(i) = r_x_.at(i).load();
+    m.at(i)       = a_g_.at(i).load();
+    r.at(i)       = r_x_.at(i).load();
+    k_gains.at(i) = k_gains_.at(i).load();
   }
   model_->setModelParam(m, r);
+  controller_->setJointImpedance(k_gains);
 }
 
-void ZeroForce::updateTauDeque(std::array<std::deque<double>, NUM_OF_JOINTS> &tau_deque, int &delay_count)
-{
-  auto tau = controller_data.data_buffers[controller_data.current_data_buffer.load()].tau;
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    tau_deque.at(i).pop_front();
-    tau_deque.at(i).push_back(tau.at(i));
-  }
-
-  // if(delay_count == 500)
-  // {
-  //     delay_count = 0;
-  // }
-
-  // if(delay_count != 0)
-  // {
-  //     delay_count++;
-  //     printf("%d ",delay_count);
-  //     return;
-  // }
-
-  double tau_offset = tau_deque.at(0).back() - tau_deque.at(0).front();
-  double v          = controller_data.data_buffers[controller_data.current_data_buffer.load()].dq.at(0);
-  // if(tau_offset > 2.0)
-  // {
-  //     friction_compensation_coeff_.store(-(tau_offset - 2.0));
-  // } else if(tau_offset < -2.0)
-  // {
-  //     friction_compensation_coeff_.store(-(tau_offset + 2.0));
-  // } else {
-  //     friction_compensation_coeff_.store(0.0);
-  // }
-
-  // printf(COLOR_YELLOW "\n tau_offset=%.3f, v=%.3f" COLOR_RESET, tau_offset, v);
-
-  // if(v > 0.04)
-  // {
-  //     return;
-  // }
-
-  // if(tau_offset > 1.0)
-  // {
-  //     if(friction_compensation_status_.load() == 0) // 0 -> -1
-  //     {
-  //         friction_compensation_status_.store(-1);
-  //         printf(COLOR_YELLOW "\n0 -> -1      tau_offset=%.3f, v=%.3f" COLOR_RESET, tau_offset, v);
-  //     }
-  //     else if(friction_compensation_status_.load() == 1) // 1 -> 0
-  //     {
-  //         friction_compensation_status_.store(0);
-  //         delay_count = 1;
-  //         printf(COLOR_BLUE "\n1 -> 0   tau_offset=%.3f, v=%.3f" COLOR_RESET, tau_offset, v);
-  //     }
-  // }
-  // else if(tau_offset < -1.0)
-  // {
-  //     if(friction_compensation_status_.load() == -1) // -1 -> 0
-  //     {
-  //         friction_compensation_status_.store(0);
-  //         delay_count = 1;
-  //         printf(COLOR_BLUE "\n-1 -> 0   tau_offset=%.3f, v=%.3f" COLOR_RESET, tau_offset, v);
-  //     }
-  //     else if(friction_compensation_status_.load() == 0) // 0 -> 1
-  //     {
-  //         friction_compensation_status_.store(1);
-  //         printf(COLOR_YELLOW "\n0 -> 1   tau_offset=%.3f, v=%.3f" COLOR_RESET, tau_offset, v);
-  //     }
-  // }
-}
-
-void ZeroForce::setGravityCompensator()
+void ZeroForce::runGravityCompensator()
 {
   if (gravity_compensator_enable_)
   {
@@ -184,11 +177,18 @@ void ZeroForce::setGravityCompensator()
   }
 }
 
-void ZeroForce::setFrictionCompensator()
+void ZeroForce::runFrictionCompensator()
 {
   if (friction_compensator_enable_)
   {
-    frictionCompensator();
+    if (impedance_controller_enable_.load())
+    {
+      frictionCompensatorForImpedance();
+    }
+    else
+    {
+      frictionCompensator();
+    }
   }
   else
   {
@@ -210,7 +210,6 @@ inline bool ZeroForce::setControlCmd()
   }
   else
   {
-    // printf(COLOR_YELLOW "sendControlCmd \n" COLOR_RESET);
     sendControlCmd();
   }
   return false;
@@ -219,24 +218,24 @@ inline bool ZeroForce::setControlCmd()
 inline void ZeroForce::sendControlCmd()
 {
   int write_idx = 1 - controller_data.current_control_cmd.load();
+  // printf("tau_out:\t");
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
-    const double &tau_f = gravity_value_.at(i).load();
-    const double &tau_g = friction_value_.at(i).load();
-    // const double& p_out = p_out_.at(i).load();
-    double tau_out = (tau_f + tau_g) / p_out_.at(0).load();
-    // if(i == 6)
-    // {
-    //     const double tau_sensor6 = data_buffers[current_data_buffer].tau.at(6);
-    //     tau_out = tau_sensor6 / (-(0.2));
-    //     printf(COLOR_BLUE "\n joint:%d, tau_in:%.3f, tau_out:%.3f" COLOR_RESET, i, tau_sensor6, tau_out);
-    // }
-    controller_data.control_cmd[write_idx].tau_cmd.at(i) = tau_out;
+    const double tau_friction = gravity_value_.at(i).load();
+    const double tau_grvaity  = friction_value_.at(i).load();
 
-    // if(i == 3)
-    //     printf(COLOR_YELLOW "\n joint:%d, tau_f:%.3f, tau_g:%.3f, tau_out:%.3f" COLOR_RESET, i, tau_f, tau_g,
-    //     tau_out);
+    double tau_out = tau_friction + tau_grvaity;
+
+    if (impedance_controller_enable_.load())
+    {
+      tau_out += controller_data.tau_impedance.at(i).load();
+    }
+    // printf("%d:%.3f    ", i, tau_out);
+
+    controller_data.control_cmd[write_idx].tau_cmd.at(i) = tau_out;
   }
+
+  // printf("\n");
   controller_data.current_control_cmd.store(write_idx);
 }
 
@@ -247,23 +246,6 @@ void ZeroForce::gravityCompensator()
   for (int32_t i = 0; i < NUM_OF_JOINTS; ++i)
   {
     double gravity_value;
-    // const double    &q     = data_buffers[current_data_buffer.load()].q.at(i);
-    // const double     phi_g = phi_g_.at(i).load();
-    // const double q_mod = q + phi_g;
-    // if (i == 0)
-    // {
-    //   const double q2     = data_buffers[current_data_buffer.load()].q.at(1);
-    //   const double phi_g2 = phi_g_.at(1).load();
-    //   const double k_q2   = std::cos(q2 + phi_g2);
-    //   gravity_value       = k_q2 * a_g * std::sin(q_mod);
-    // }
-    // else if (i == 1)
-    // {
-    //   auto   rot    = model_->getJointPoseInWorld(i);
-    //   double g_c    = a_g * rot(0, 2) * std::sin(q_mod);  // rot(1,2) always = 0
-    //   gravity_value = g_c;
-    // }
-    // else
     {
       gravity_value = model_->getJointGravityTorque(i);
     }
@@ -274,38 +256,11 @@ void ZeroForce::gravityCompensator()
 
 void ZeroForce::frictionCompensator()
 {
-  // double tau_offset = tau_deque.at(0).back() - tau_deque.at(0).front();
-
-  // double coeff = friction_compensation_coeff_.load();
-  // if(coeff != 0.0)
-  //     printf("\n coeff:%.3f", coeff);
-  // if(coeff > 1)
-  // {
-  //     coeff = 1;
-  // } else if(coeff < -1)
-  // {
-  //     coeff = -1;
-  // }
-  // friction_value_.at(0).store( coeff * fc_.at(0));
-  // int s = friction_compensation_status_.load();
-
-  // if(s == 1)
-  // {
-  //     printf(COLOR_YELLOW "\nset to %d" COLOR_RESET, s);
-  //     friction_value_.at(0).store(fc_.at(0));
-  // } else if (s == -1)
-  // {
-  //     printf(COLOR_YELLOW "\nset to %d" COLOR_RESET, s);
-  //     friction_value_.at(0).store(-fc_.at(0));
-  // } else {
-  //     friction_value_.at(0).store(0.0);
-  // }
-
   auto tau = controller_data.data_buffers[controller_data.current_data_buffer.load()].tau;
   auto dq  = controller_data.data_buffers[controller_data.current_data_buffer.load()].dq;
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
-    double taui       = tau.at(i) - friction_value_.at(i).load();
+    double taui       = tau.at(i) / p_out_.at(0) - friction_value_.at(i).load();
     double gi         = gravity_value_.at(i).load();
     double tau_offset = gi - taui;  // if move positive, than tau_offset > 0.
     double dqi        = dq.at(i);
@@ -334,6 +289,34 @@ void ZeroForce::frictionCompensator()
       friction_value_.at(i).store(-fc_.at(i).load());
     }
     else if (std::abs(dqi) < 0.1)
+    {
+      friction_value_.at(i).store(0.0);
+    }
+  }
+}
+
+void ZeroForce::frictionCompensatorForImpedance()
+{
+  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  {
+    double tau_imp = controller_data.tau_impedance.at(i).load();
+    double fc      = fc_.at(i).load();
+    if (tau_imp > 2.0)
+    {
+      friction_value_.at(i).store(fc);
+    }
+    else if (tau_imp < -2.0)
+    {
+      friction_value_.at(i).store(-fc);
+    }
+    else if (tau_imp > 1.0 || tau_imp < -1.0)
+    {
+      double t     = std::abs(tau_imp) - 1.0;  // 在 [0, 1] 范围内
+      double blend = 10 * std::pow(t, 3) - 15 * std::pow(t, 4) + 6 * std::pow(t, 5);
+      double sign  = (tau_imp > 0) ? 1.0 : -1.0;
+      friction_value_.at(i).store(sign * fc * blend);
+    }
+    else
     {
       friction_value_.at(i).store(0.0);
     }

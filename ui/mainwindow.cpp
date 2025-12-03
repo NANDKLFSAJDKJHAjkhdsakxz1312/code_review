@@ -869,13 +869,10 @@ void MainWindow::on_id_drag_en_stateChanged(int arg1)
 
   bool state = ui->id_drag_en->isChecked();
   g.zero_force_drag_enable.store(state);
-  zero_force_controller->zero_force_drag_enable_.store(state);
 
   if (state)
   {
     ui->id_pout->setEnabled(false);
-
-    zero_force_controller->startThread();
   }
   else
   {
@@ -889,13 +886,16 @@ void MainWindow::on_id_drag_en_stateChanged(int arg1)
     g.control_cmd[write_idx].tau_cmd.at(1) = 0;
     g.current_control_cmd.store(write_idx);
   }
+
+  zero_force_controller->setController(state);
+
+  printf("零力拖动使能状态:%d\n", state);
 }
 
 void MainWindow::on_id_gq_en_stateChanged(int arg1)
 {
-  auto &gravity_compensator_enable = zero_force_controller->gravity_compensator_enable_;
-  bool state                       = ui->id_gq_en->isChecked();
-  gravity_compensator_enable.store(state);
+  bool state = ui->id_gq_en->isChecked();
+
   if (state)
   {
     changeGravityParamInputStauts(false);
@@ -904,14 +904,14 @@ void MainWindow::on_id_gq_en_stateChanged(int arg1)
   {
     changeGravityParamInputStauts(true);
   }
-  printf("on_id_gq_en_stateChanged:%d\n", state);
+
+  zero_force_controller->setGravityCompensator(state);
+  printf("重力补偿使能状态:%d\n", state);
 }
 
 void MainWindow::on_id_tauf_en_stateChanged(int arg1)
 {
-  auto &friction_compensator_enable = zero_force_controller->friction_compensator_enable_;
-  bool state                        = ui->id_tauf_en->isChecked();
-  friction_compensator_enable.store(state);
+  bool state = ui->id_tauf_en->isChecked();
   if (state)
   {
     changeFcInputStatus(false);
@@ -920,7 +920,19 @@ void MainWindow::on_id_tauf_en_stateChanged(int arg1)
   {
     changeFcInputStatus(true);
   }
-  printf("on_id_tauf_en_stateChanged:%d\n", state);
+
+  zero_force_controller->setFrictionCompensator(state);
+
+  printf("摩擦力补偿使能状态:%d\n", state);
+}
+
+void MainWindow::on_id_ic_en_stateChanged(int arg1)
+{
+  bool state = ui->id_ic_en->isChecked();
+
+  zero_force_controller->setJointImpedance(state);
+
+  printf("阻抗使能状态:%d\n", state);
 }
 
 void MainWindow::on_id_run_clicked()
@@ -1045,7 +1057,7 @@ bool MainWindow::canClose()
   {
     auto q_zero_i = g.q_zero.at(i).load();
     auto q_now_i  = q_now.at(i);
-    bool equal    = std::fabs(q_zero_i - q_now_i) < 1e-2;
+    bool equal    = std::fabs(q_zero_i - q_now_i) < 0.1;
     if (!equal)
     {
       return false;
@@ -1065,44 +1077,43 @@ void MainWindow::init_ident()
 
   ui->id_fc->setValidator(new QDoubleValidator(this));
   ui->id_ag->setValidator(new QDoubleValidator(this));
-  ui->id_phig->setValidator(new QDoubleValidator(this));
   ui->id_pg->setValidator(new QDoubleValidator(this));
   ui->id_pout->setValidator(new QDoubleValidator(this));
 
-  ui->id_pg->setText(QString::number(1.0, 'f', 3));
+  // ui->id_pg->setText(QString::number(1.0, 'f', 3));
   ui->id_pout->setText(QString::number(1.63, 'f', 3));
 
-  ui->id_ag->setText(QString::number(0, 'f', 3));
-  ui->id_ag2->setText(QString::number(7.28, 'f', 3));
-  ui->id_ag3->setText(QString::number(0, 'f', 3));
-  ui->id_ag4->setText(QString::number(2.03, 'f', 3));
-  ui->id_ag5->setText(QString::number(0, 'f', 3));
-  ui->id_ag6->setText(QString::number(0.15, 'f', 3));
-  ui->id_ag7->setText(QString::number(0.63, 'f', 3));
+  ui->id_ag->setText(QString::number(0, 'f', 2));
+  ui->id_ag2->setText(QString::number(7.28, 'f', 2));
+  ui->id_ag3->setText(QString::number(0, 'f', 2));
+  ui->id_ag4->setText(QString::number(2.03, 'f', 2));
+  ui->id_ag5->setText(QString::number(0, 'f', 2));
+  ui->id_ag6->setText(QString::number(0.15, 'f', 2));
+  ui->id_ag7->setText(QString::number(0.78, 'f', 2));
 
-  ui->id_rx->setText(QString::number(0, 'f', 3));
-  ui->id_rx_2->setText(QString::number(0.16, 'f', 3));
-  ui->id_rx_3->setText(QString::number(0, 'f', 3));
-  ui->id_rx_4->setText(QString::number(0.18, 'f', 3));
-  ui->id_rx_5->setText(QString::number(0, 'f', 3));
-  ui->id_rx_6->setText(QString::number(0.03, 'f', 3));
-  ui->id_rx_7->setText(QString::number(0.24, 'f', 3));
+  ui->id_rx->setText(QString::number(0, 'f', 2));
+  ui->id_rx_2->setText(QString::number(0.04, 'f', 2));
+  ui->id_rx_3->setText(QString::number(0, 'f', 2));
+  ui->id_rx_4->setText(QString::number(0.11, 'f', 2));
+  ui->id_rx_5->setText(QString::number(0, 'f', 2));
+  ui->id_rx_6->setText(QString::number(0.02, 'f', 2));
+  ui->id_rx_7->setText(QString::number(0.22, 'f', 2));
 
-  ui->id_phig->setText(QString::number(-0.337, 'f', 3));
-  ui->id_phig2->setText(QString::number(-5.703, 'f', 3));
-  ui->id_phig3->setText(QString::number(-1.549, 'f', 3));
-  ui->id_phig4->setText(QString::number(-4.699, 'f', 3));
-  ui->id_phig5->setText(QString::number(-4.762, 'f', 3));
-  ui->id_phig6->setText(QString::number(-1.605, 'f', 3));
-  ui->id_phig7->setText(QString::number(-6.128, 'f', 3));
+  ui->id_fc->setText(QString::number(4.5, 'f', 1));
+  ui->id_fc2->setText(QString::number(4.0, 'f', 1));
+  ui->id_fc3->setText(QString::number(0.0, 'f', 1));
+  ui->id_fc4->setText(QString::number(0.0, 'f', 1));
+  ui->id_fc5->setText(QString::number(1.0, 'f', 1));
+  ui->id_fc6->setText(QString::number(1.0, 'f', 1));
+  ui->id_fc7->setText(QString::number(1.0, 'f', 1));
 
-  ui->id_fc->setText(QString::number(4.5, 'f', 3));
-  ui->id_fc2->setText(QString::number(4.0, 'f', 3));
-  ui->id_fc3->setText(QString::number(0.0, 'f', 3));
-  ui->id_fc4->setText(QString::number(0.0, 'f', 3));
-  ui->id_fc5->setText(QString::number(1.0, 'f', 3));
-  ui->id_fc6->setText(QString::number(1.0, 'f', 3));
-  ui->id_fc7->setText(QString::number(1.0, 'f', 3));
+  ui->id_41->setText(QString::number(1000));
+  ui->id_42->setText(QString::number(500));
+  ui->id_43->setText(QString::number(100));
+  ui->id_44->setText(QString::number(200));
+  ui->id_45->setText(QString::number(100));
+  ui->id_46->setText(QString::number(100));
+  ui->id_47->setText(QString::number(100));
 
   updateControllerParam();
 }
@@ -1154,37 +1165,30 @@ void MainWindow::changeGravityParamInputStauts(bool status)
 {
   ui->id_ag->setEnabled(status);
   ui->id_rx->setEnabled(status);
-  ui->id_phig->setEnabled(status);
   ui->id_pg->setEnabled(status);
 
   ui->id_ag2->setEnabled(status);
   ui->id_rx_2->setEnabled(status);
-  ui->id_phig2->setEnabled(status);
   ui->id_pg2->setEnabled(status);
 
   ui->id_ag3->setEnabled(status);
   ui->id_rx_3->setEnabled(status);
-  ui->id_phig3->setEnabled(status);
   ui->id_pg3->setEnabled(status);
 
   ui->id_ag4->setEnabled(status);
   ui->id_rx_4->setEnabled(status);
-  ui->id_phig4->setEnabled(status);
   ui->id_pg4->setEnabled(status);
 
   ui->id_ag5->setEnabled(status);
   ui->id_rx_5->setEnabled(status);
-  ui->id_phig5->setEnabled(status);
   ui->id_pg5->setEnabled(status);
 
   ui->id_ag6->setEnabled(status);
   ui->id_rx_6->setEnabled(status);
-  ui->id_phig6->setEnabled(status);
   ui->id_pg6->setEnabled(status);
 
   ui->id_ag7->setEnabled(status);
   ui->id_rx_7->setEnabled(status);
-  ui->id_phig7->setEnabled(status);
   ui->id_pg7->setEnabled(status);
 }
 
@@ -1255,5 +1259,13 @@ void MainWindow::updateControllerParam()
     zero_force_controller->fc_.at(5).store(ui->id_fc6->text().toDouble());
     zero_force_controller->fc_.at(6).store(ui->id_fc7->text().toDouble());
   }
+  zero_force_controller->k_gains_.at(0).store(ui->id_41->text().toDouble());
+  zero_force_controller->k_gains_.at(1).store(ui->id_42->text().toDouble());
+  zero_force_controller->k_gains_.at(2).store(ui->id_43->text().toDouble());
+  zero_force_controller->k_gains_.at(3).store(ui->id_44->text().toDouble());
+  zero_force_controller->k_gains_.at(4).store(ui->id_45->text().toDouble());
+  zero_force_controller->k_gains_.at(5).store(ui->id_46->text().toDouble());
+  zero_force_controller->k_gains_.at(6).store(ui->id_47->text().toDouble());
+
   zero_force_controller->updateModelParam();
 }

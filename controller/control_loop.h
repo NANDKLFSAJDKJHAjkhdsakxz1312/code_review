@@ -7,27 +7,29 @@
 
 #include <cmath>
 #include <functional>
+#include <memory>
 
 namespace controller {
 
 template <typename T>
 class ControlLoop {
  public:
-  using ControlCallback         = std::function<Torques(const RobotState &, Duration)>;
-  using MotionGeneratorCallback = std::function<T(const RobotState &, Duration)>;
+  using ControlCallback         = std::function<Torques(RobotState &, Duration)>;
+  using MotionGeneratorCallback = std::function<T(RobotState &, Duration)>;
 
-  ControlLoop(ControlPDOs *pdos, ControlCallback control_callback, MotionGeneratorCallback motion_callback,
-              bool limit_rate, double cutoff_frequency);
+  ControlLoop(ControlCallback control_callback, MotionGeneratorCallback motion_callback,
+              std::shared_ptr<RobotState> robot_state, bool limit_rate, double cutoff_frequency);
 
   void run();
 
  protected:
-  bool spinControl(const RobotState &robot_state, Duration time_step);
+  bool spinControl(RobotState &robot_state, Duration time_step);
   bool spinMotion(RobotState &robot_state, Duration time_step);
 
  private:
   // RobotControl& robot_;
   ControlPDOs       *pdos_ = nullptr;
+  std::shared_ptr<RobotState> robot_state_;
   const MotionGeneratorCallback motion_callback_;
   const ControlCallback         control_callback_;
 

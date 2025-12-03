@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "controller/my_control_types.h"
+#include "GlobalData.h"
 
 namespace controller {
 
@@ -38,13 +39,15 @@ class Controller {
 
   void runJointImpedance()
   {
-    auto controller       = getJointImpedanceControllerCallback();
+    auto controller = getJointImpedanceControllerCallback();
+
     std::function<JointVelocities(const RobotState &, Duration)> motion_generator = 
       [this](const RobotState &, Duration period) -> JointVelocities {
           runing_time_ += period.toSec();
-          if (runing_time_ >= 2.0)
+          if (!controller_data.impedance_enable.load())
           {
             JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+            printf("\nrunJointImpedance finish\n");
             return MotionFinished(j);
           }
           return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
@@ -54,29 +57,29 @@ class Controller {
   };
 
   // fan 903，笛卡尔位置控制函数接口，已实现
-  void control(std::function<CartesianPose(const RobotState &, Duration)> motion_generator_callback)
+  void control(std::function<CartesianPose(RobotState &, Duration)> motion_generator_callback)
   {
     control(getCartesianImpedanceControllerCallback(), motion_generator_callback);
   };
 
   // fan 903，笛卡尔速度控制函数接口，已实现
-  void control(std::function<CartesianVelocities(const RobotState &, Duration)> motion_generator_callback)
+  void control(std::function<CartesianVelocities(RobotState &, Duration)> motion_generator_callback)
   {
     control(getCartesianImpedanceControllerCallback(), motion_generator_callback);
   };
 
   // todo 笛卡尔外环位置控制函数，待完成
-  void control(std::function<Torques(const RobotState &, Duration)>       control_callback,
-               std::function<CartesianPose(const RobotState &, Duration)> motion_generator_callback,
+  void control(std::function<Torques(RobotState &, Duration)>       control_callback,
+               std::function<CartesianPose(RobotState &, Duration)> motion_generator_callback,
                bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
 
   // todo 笛卡尔外环速度控制函数，待实现
-  void control(std::function<Torques(const RobotState &, Duration)>             control_callback,
-               std::function<CartesianVelocities(const RobotState &, Duration)> motion_generator_callback,
+  void control(std::function<Torques(RobotState &, Duration)>             control_callback,
+               std::function<CartesianVelocities(RobotState &, Duration)> motion_generator_callback,
                bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
 
-  void control(std::function<Torques(const RobotState &, Duration)>             control_callback,
-               std::function<JointVelocities(const RobotState &, Duration)> motion_generator_callback,
+  void control(std::function<Torques(RobotState &, Duration)>             control_callback,
+               std::function<JointVelocities(RobotState &, Duration)> motion_generator_callback,
                bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
 
   void setDefaultBehavior();
@@ -113,17 +116,17 @@ class Controller {
         [this](const RobotState &state, Duration period) { return this->cartesianImpedanceController(state, period); };
   }
 
-  std::function<Torques(const RobotState &, Duration)> getJointImpedanceControllerCallback()
+  std::function<Torques(RobotState &, Duration)> getJointImpedanceControllerCallback()
   {
     return
-        [this](const RobotState &state, Duration period) { return this->jointImpedanceController(state, period); };
+        [this](RobotState &state, Duration period) { return this->jointImpedanceController(state, period); };
   }
 
   // fan 903，笛卡尔阻抗控制器，已实现
   Torques cartesianImpedanceController(const RobotState &state, Duration period);
 
   // 关节阻抗控制器
-  Torques jointImpedanceController(const RobotState &state, Duration period);
+  Torques jointImpedanceController(RobotState &state, Duration period);
 
   std::string readUrdfFile(const std::string &filepath);  // fan 902，URDF模型加载，已实现
 
@@ -143,7 +146,7 @@ class Controller {
   ControlPDOs *pdos_ = nullptr;
 
   std::unique_ptr<SelfRobotModel> robot_model_;
-  std::unique_ptr<RobotState> robot_state_;
+  std::shared_ptr<RobotState> robot_state_;
 
   Eigen::Matrix<double, 6, 6> stiffness_;
   Eigen::Matrix<double, 6, 6> damping_;

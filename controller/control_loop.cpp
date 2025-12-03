@@ -12,18 +12,22 @@
 #include <fstream>
 
 #include "controller/message.h"
+#include "GlobalData.h"
 
 namespace controller {
 
 // public
 template <typename T>
-ControlLoop<T>::ControlLoop(ControlPDOs *pdos, ControlCallback control_callback,
-                            MotionGeneratorCallback motion_callback, bool limit_rate, double cutoff_frequency)
+ControlLoop<T>::ControlLoop(ControlCallback control_callback,
+                            MotionGeneratorCallback motion_callback,
+                            std::shared_ptr<RobotState> robot_state, 
+                            bool limit_rate, double cutoff_frequency)
     : motion_callback_(std::move(motion_callback)),
       control_callback_(std::move(control_callback)),
       limit_rate_(limit_rate),
       cutoff_frequency_(cutoff_frequency)
 {
+  robot_state_ = robot_state;
   if (!control_callback_)
   {
     error_message("ControlLoop : Invalid control callback given.");
@@ -40,19 +44,19 @@ template <typename T>
 void ControlLoop<T>::run()
 try
 {
-  RobotState robot_state{};
+  // RobotState robot_state{};
   // todo 908 这里 update robot_state,franka是从机械臂接收的state,同一函数实现控制命令发送
   // 需要给一个初值
 
   info_message("ControlLoop<T>::run()");
-  robot_state.O_T_EE[0]  = 1.0;
-  robot_state.O_T_EE[5]  = 1.0;
-  robot_state.O_T_EE[10] = 1.0;
-  robot_state.O_T_EE[15] = 1.0;
+  robot_state_->O_T_EE[0]  = 1.0;
+  robot_state_->O_T_EE[5]  = 1.0;
+  robot_state_->O_T_EE[10] = 1.0;
+  robot_state_->O_T_EE[15] = 1.0;
 
-  robot_state.O_T_EE[12] = 1.1;
-  robot_state.O_T_EE[13] = 1.2;
-  robot_state.O_T_EE[14] = 1.3;
+  robot_state_->O_T_EE[12] = 1.1;
+  robot_state_->O_T_EE[13] = 1.2;
+  robot_state_->O_T_EE[14] = 1.3;
 
   Duration previous_time{};
 
@@ -67,20 +71,20 @@ try
     while (cycle_flg)
     {
       // fan 设置Duration time
-      robot_state.time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
+      robot_state_->time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
           std::chrono::steady_clock::now() - start_time);
 
-      if (robot_state.time == previous_time)
+      if (robot_state_->time == previous_time)
         continue;
 
-      bool a = spinMotion(robot_state, robot_state.time - previous_time);
+      bool a = spinMotion(*robot_state_, robot_state_->time - previous_time);
 
-      bool b = spinControl(robot_state, robot_state.time - previous_time);
+      bool b = spinControl(*robot_state_, robot_state_->time - previous_time);
 
       // todo 这里发送信号到PDO
       cycle_flg     = a && b;
-      previous_time = robot_state.time;
-      // printf("%d ", cycle_flg);
+      previous_time = robot_state_->time;
+      // printf("cycle_flg:%d\n", cycle_flg);
       // todo 905 update robot_state
     }
 
@@ -103,7 +107,7 @@ try
 }
 
 template <typename T>
-bool ControlLoop<T>::spinControl(const RobotState &robot_state, Duration time_step)
+bool ControlLoop<T>::spinControl(RobotState &robot_state, Duration time_step)
 {
   Torques control_output = control_callback_(robot_state, time_step);
   if (cutoff_frequency_ < kMaxCutoffFrequency)
@@ -120,8 +124,14 @@ bool ControlLoop<T>::spinControl(const RobotState &robot_state, Duration time_st
   }
 
   checkFinite(control_output.tau_J);
-  // todo pdos_->target_tau
-  // robot_state.tau_J_d = control_output.tau_J;
+
+  printf("spinControl control_output[0]=%.3f\n",control_output.tau_J.at(0));
+  // send tau_J to controller_data
+  for (size_t i = 0; i < 7; ++i)
+  {
+    controller_data.tau_impedance.at(i).store(control_output.tau_J.at(i));
+  }
+  
   return !control_output.motion_finished;
 }
 
@@ -162,7 +172,8 @@ void ControlLoop<JointPositions>::convertMotion(const JointPositions &motion, Ro
                     kMaxJointAcceleration, kMaxJointJerk, q_c, robot_state.q_d, robot_state.dq_d, robot_state.ddq_d);
   }
   checkFinite(q_c);
-  // *pdos_->target_q = std::static_cast<int32_t>(q_c);
+  robot_state.q_d = q_c;
+  // *pdos_->target_q = std::static_cast<int32_t>(q_c); // TODO motion set
 }
 
 template <>
@@ -182,6 +193,7 @@ void ControlLoop<JointVelocities>::convertMotion(const JointVelocities &motion, 
                      kMaxJointAcceleration, kMaxJointJerk, dq_c, robot_state.dq_d, robot_state.ddq_d);
   }
   checkFinite(dq_c);
+  robot_state.dq_d = dq_c;
 }
 
 template <>

@@ -140,6 +140,7 @@ class MainWindow : public QMainWindow {
   void on_id_drag_en_stateChanged(int arg1);
   void on_id_gq_en_stateChanged(int arg1);
   void on_id_tauf_en_stateChanged(int arg1);
+  void on_id_ic_en_stateChanged(int arg1);
 
   void on_sliderTorque_valueChanged(int value);
   void on_sliderTorque_2_valueChanged(int value);

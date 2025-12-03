@@ -429,6 +429,9 @@ struct ControllerData {
   std::atomic<bool> zero_force_drag_enable;
   std::atomic<bool> tau_g_enable;
   std::atomic<bool> tau_f_enable;
+  std::atomic<bool> impedance_enable;
+
+  std::array<std::atomic<double>, 7> tau_impedance;
 
   struct RealtimeData {
     bool has_data     = false;
@@ -448,6 +451,7 @@ struct ControllerData {
 
   struct ControlCmd {
     std::array<double, NUM_OF_JOINTS> tau_cmd;
+    std::array<double, NUM_OF_JOINTS> q_d;
   };
 
   std::array<ControlCmd, 2> control_cmd;

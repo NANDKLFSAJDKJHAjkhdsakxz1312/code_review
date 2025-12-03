@@ -96,7 +96,7 @@ joints:
       round_flag: false
       upper_limit: 99999900
       lower_limit: -99999900
-hands: 
-    - hand_id: 0
-      slave_id: 6       # 填写实际的从站ID
+# hands: 
+#     - hand_id: 0
+#       slave_id: 6       # 填写实际的从站ID
 
