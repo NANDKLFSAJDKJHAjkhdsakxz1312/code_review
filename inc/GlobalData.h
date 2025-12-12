@@ -5,11 +5,13 @@
 #include <array>
 #include <atomic>
 #include <mutex>
-#include <string>
-
+#include <array>
+#include <memory>
+#include <Eigen/Dense>
+#include <deque>
+#include "communication/MotionProtocol.h"
 #include "basic_struct.h"
 #include "device.h"
-
 // 前向声明
 class HumanoidRobot;
 class CalculateClass;
@@ -18,19 +20,30 @@ class master_window;
 
 constexpr int HIGH_FREQ_BUF_SIZE = 2;
 
-// 计算任务类型枚举-暂未使用，留作扩展，计算类可根据类型分别启动不同的处理任务
-enum class CalculationType { NONE, FILE_A_PROCESSING, FILE_B_PROCESSING, ALGORITHM_X, ALGORITHM_Y };
+class GlobalData
+{
+public:
+    // 单例访问点
+    static GlobalData &getInstance();
 
-// 共享数据结构
-struct GlobalData {
-  // 高频数据区 - 不使用互斥锁以保证实时性能
-  struct HighFreqData {
-    int32_t targetPositions[NUM_OF_JOINTS];     // 目标位置
-    int32_t targetVelocity[NUM_OF_JOINTS];      // 目标速度
-    int32_t targetAcceleration[NUM_OF_JOINTS];  // 目标加速度
+    // 禁止拷贝和赋值
+    GlobalData(const GlobalData &) = delete;
+    GlobalData &operator=(const GlobalData &) = delete;
 
-    std::chrono::steady_clock::time_point start_time;
-    double timestamp;  // 时间戳
+    // 初始化方法
+    bool initialize();
+    void shutdown();
+
+    // 数据区访问接口
+    // 高频数据区 (1000Hz) - 不使用互斥锁以保证实时性能
+    struct HighFreqData
+    {
+        double targetPositions[NUM_OF_JOINTS];    // 目标位置
+        double targetVelocity[NUM_OF_JOINTS];     // 目标速度
+        double targetAcceleration[NUM_OF_JOINTS]; // 目标加速度
+        double timestamp;                          // 时间戳
+
+        std::chrono::steady_clock::time_point start_time;
 
     std::array<double, NUM_OF_JOINTS> target_pos_rad;
     std::array<double, NUM_OF_JOINTS> target_vel_rad;
@@ -40,8 +53,8 @@ struct GlobalData {
     std::atomic<bool> dataReady{false};   // 数据就绪标志
 
     // 线程安全的更新方法
-    void updateData(const int32_t positions[NUM_OF_JOINTS], const int32_t velocities[NUM_OF_JOINTS],
-                    const int32_t accelerations[NUM_OF_JOINTS], double time)
+    void updateData(const double positions[NUM_OF_JOINTS], const double velocities[NUM_OF_JOINTS],
+                    const double accelerations[NUM_OF_JOINTS], double time)
     {
       for (int i = 0; i < NUM_OF_JOINTS; ++i)
       {
@@ -55,8 +68,8 @@ struct GlobalData {
     }
 
     // 线程安全的读取方法
-    bool getData(int32_t positions[NUM_OF_JOINTS], int32_t velocities[NUM_OF_JOINTS],
-                 int32_t accelerations[NUM_OF_JOINTS], double &time, uint32_t &lastSeqId)
+    bool getData(double positions[NUM_OF_JOINTS], double velocities[NUM_OF_JOINTS],
+                 double accelerations[NUM_OF_JOINTS], double &time, uint32_t &lastSeqId)
     {
       if (!dataReady.load() || sequenceId.load() == lastSeqId)
         return false;
@@ -77,7 +90,7 @@ struct GlobalData {
   struct MidFreqData {
     mutable std::mutex mid_mutex;  // 可变互斥锁，允许在const方法中使用
 
-    // ... existing code ...
+
     struct JointDataDisplay {
       int slave_id                     = 0;
       uint16_t error_code              = 0;
@@ -88,6 +101,7 @@ struct GlobalData {
 
       int32_t target_position       = 0;  // 目标位置
       int32_t position_actual_value = 0;  // 实际位置
+      double position_actual_value_deg = 0;  // 实际角度
 
       int32_t target_velocity       = 0;  // 目标速度
       int32_t velocity_actual_value = 0;  // 实际速度
@@ -109,6 +123,8 @@ struct GlobalData {
       {
         if (jointModule.getSlaveId())
           slave_id = jointModule.getSlaveId();
+        if (jointModule.getActualDeg())
+          position_actual_value_deg = jointModule.getActualDeg();
 
         if (jointModule.data.mode_of_operation)
           m_mode = *jointModule.data.mode_of_operation;
@@ -210,8 +226,9 @@ struct GlobalData {
     std::atomic<EnableState> m_enable_state{EnableState::DISABLED};  // 使能状态
 
     std::atomic<double> m_speedFactor{1.0};      // 动捕调速系数
-    std::atomic<bool> m_startProcessing{false};  // 动捕执行标志
 
+    std::atomic<bool> m_startProc_offline{false};
+    std::atomic<bool> m_startProc_online{false};
     // 正弦波测试控制相关
     std::atomic<bool> m_sinusoidalTestEnabled{false};  // 正弦波测试启用标志
     std::atomic<int> m_sinusoidalTestJointId{0};       // 正弦波测试关节ID
@@ -413,23 +430,123 @@ struct GlobalData {
 
   } low_freq;
 
-  // 构造函数
-  GlobalData();
+    // 线程安全的数据访问方法
+    HighFreqData &getHighFreqData() { return high_freq_; }
+    MidFreqData &getMidFreqData() { return mid_freq_; }
+    LowFreqData &getLowFreqData() { return low_freq_; }
+
+    // 状态查询
+    bool isInitialized() const { return initialized_; }
+
+    // 新增功能：数据版本管理
+    uint64_t getDataVersion() const { return data_version_.load(); }
+    void incrementDataVersion() { data_version_++; }
+
+    // 新增功能：数据校验
+    bool validateDataConsistency() const;
+
+    // 定义一个内部结构，存储解析后的数据供计算线程使用
+    struct RawFrame
+    {
+        double timestamp;
+        Eigen::VectorXd bodyJoints;
+        Eigen::VectorXd leftHandJoints;
+        Eigen::VectorXd rightHandJoints;
+    };
+
+private:
+    std::mutex dataMutex;
+    std::deque<RawFrame> rawDataBuffer;  // 原始数据接收缓冲
+    const size_t MAX_BUFFER_SIZE = 1000; // 防止无限增长
+public:
+    // 通信线程调用此函数写入数据
+    void pushRawData(const MotionNetPacket &packet)
+    {
+        std::lock_guard<std::mutex> lock(dataMutex);
+
+        RawFrame frame;
+        frame.timestamp = packet.header.timestamp;
+
+        // 数据拷贝与转换 (Array -> Eigen)
+        frame.bodyJoints = Eigen::Map<const Eigen::VectorXd>(packet.body.joints, BODY_JOINT_NUM);
+        frame.leftHandJoints = Eigen::Map<const Eigen::VectorXd>(packet.hands.leftHand, HAND_JOINT_NUM);
+        frame.rightHandJoints = Eigen::Map<const Eigen::VectorXd>(packet.hands.rightHand, HAND_JOINT_NUM);
+
+        rawDataBuffer.push_back(frame);
+
+        // 简单的流控：如果积压太多，丢弃最旧的
+        if (rawDataBuffer.size() > MAX_BUFFER_SIZE)
+        {
+            rawDataBuffer.pop_front();
+        }
+    }
+
+    // 计算线程调用此函数获取数据（例如一次取4帧）
+    // 返回实际取到的帧数
+    size_t popBatchData(size_t batchSize, std::vector<double> &times, std::vector<Eigen::VectorXd> &bodyData)
+    {
+        std::lock_guard<std::mutex> lock(dataMutex);
+
+        if (rawDataBuffer.size() < batchSize)
+            return 0;
+
+        for (size_t i = 0; i < batchSize; ++i)
+        {
+            const auto &frame = rawDataBuffer.front();
+            times.push_back(frame.timestamp);
+            bodyData.push_back(frame.bodyJoints);
+            // 这里也可以把手的数据 push 到另外的 vector
+            rawDataBuffer.pop_front();
+        }
+        return batchSize;
+    }
+
+    // 获取当前缓冲大小
+    size_t getBufferSize()
+    {
+        std::lock_guard<std::mutex> lock(dataMutex);
+        return rawDataBuffer.size();
+    }
+
+private:
+    GlobalData() = default; // 私有构造函数
+    ~GlobalData() = default;
+
+    // 数据成员
+    HighFreqData high_freq_;
+    MidFreqData mid_freq_;
+    LowFreqData low_freq_;
+
+    std::atomic<bool> initialized_{false};
+    std::atomic<uint64_t> data_version_{0};
+
+    // 新增：配置管理
+    struct Config
+    {
+        bool enable_data_logging = false;
+        size_t max_cache_size = 1000;
+        // 可扩展其他配置项
+    } config_;
 };
 
-// 全局实例声明
-extern GlobalData global_data_instance;
+// 兼容现有代码的全局访问函数（可选，逐步迁移）
+inline GlobalData &global_data()
+{
+    return GlobalData::getInstance();
+}
 
 // ******************** Zhang Fan ******************************
 namespace controller {
 struct ControllerData {
   std::array<std::atomic<double>, NUM_OF_JOINTS> q_zero;
-  std::array<std::atomic<double>, 7> q_save;
+  std::array<std::atomic<double>, NUM_OF_JOINTS> q_save;
 
   std::atomic<bool> zero_force_drag_enable;
+  std::atomic<bool> cst_test_enable;
   std::atomic<bool> tau_g_enable;
   std::atomic<bool> tau_f_enable;
   std::atomic<bool> impedance_enable;
+  std::atomic<int> cst_enable_status_{0};
 
   std::array<std::atomic<double>, 7> tau_impedance;
 

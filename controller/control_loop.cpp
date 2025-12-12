@@ -11,17 +11,15 @@
 #include <exception>
 #include <fstream>
 
-#include "controller/message.h"
 #include "GlobalData.h"
+#include "controller/message.h"
 
 namespace controller {
 
 // public
 template <typename T>
-ControlLoop<T>::ControlLoop(ControlCallback control_callback,
-                            MotionGeneratorCallback motion_callback,
-                            std::shared_ptr<RobotState> robot_state, 
-                            bool limit_rate, double cutoff_frequency)
+ControlLoop<T>::ControlLoop(ControlCallback control_callback, MotionGeneratorCallback motion_callback,
+                            std::shared_ptr<RobotState> robot_state, bool limit_rate, double cutoff_frequency)
     : motion_callback_(std::move(motion_callback)),
       control_callback_(std::move(control_callback)),
       limit_rate_(limit_rate),
@@ -74,8 +72,8 @@ try
       robot_state_->time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
           std::chrono::steady_clock::now() - start_time);
 
-      if (robot_state_->time == previous_time)
-        continue;
+      // if (robot_state_->time == previous_time)
+      //   continue;
 
       bool a = spinMotion(*robot_state_, robot_state_->time - previous_time);
 
@@ -84,7 +82,7 @@ try
       // todo 这里发送信号到PDO
       cycle_flg     = a && b;
       previous_time = robot_state_->time;
-      // printf("cycle_flg:%d\n", cycle_flg);
+      // printf("previous_time:%.3f\n", previous_time);
       // todo 905 update robot_state
     }
 
@@ -125,13 +123,13 @@ bool ControlLoop<T>::spinControl(RobotState &robot_state, Duration time_step)
 
   checkFinite(control_output.tau_J);
 
-  printf("spinControl control_output[0]=%.3f\n",control_output.tau_J.at(0));
+  // printf("spinControl control_output[0]=%.3f\n", control_output.tau_J.at(0));
   // send tau_J to controller_data
   for (size_t i = 0; i < 7; ++i)
   {
     controller_data.tau_impedance.at(i).store(control_output.tau_J.at(i));
   }
-  
+
   return !control_output.motion_finished;
 }
 

@@ -3,6 +3,8 @@
 #include <iomanip>
 #include <iostream>
 
+#include "controller/message.h"
+
 namespace controller {
 // 构造函数
 SelfRobotModel::SelfRobotModel()
@@ -53,7 +55,7 @@ SelfRobotModel::SelfRobotModel()
 
 void SelfRobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7> rx)
 {
-  printf("setModelParam\n");
+  printf(YELLOW "setModelParam:\n" RESET);
   m_ = m;
   for (int i = 0; i < 7; ++i)
   {

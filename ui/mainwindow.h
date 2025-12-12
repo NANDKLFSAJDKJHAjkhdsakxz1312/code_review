@@ -9,8 +9,6 @@
 #include <QMainWindow>
 #include <QSlider>
 #include <QTimer>
-#include <QCloseEvent>
-
 #include <cstdint>
 #include <memory>
 
@@ -19,7 +17,7 @@
 #include "controller/identifier.h"
 #include "controller/zero_force_drag.h"
 #include "humanoidrobot.h"
-
+#include "communication/MotionCommunicator.h"
 QT_BEGIN_NAMESPACE
 namespace Ui {
 class MainWindow;
@@ -51,18 +49,26 @@ class MainWindow : public QMainWindow {
   void on_sliderFreq_valueChanged(int value);
   void on_sliderAmp_valueChanged(int value);
 
-  void on_comboBoxModeChoose_currentIndexChanged(int index);
+  // void on_comboBoxModeChoose_currentIndexChanged(int index);
+
+  void initLogger();
+
+  void start_recv_data();
 
   void on_comboBoxPoseChoose_currentIndexChanged(int index);
 
   void on_checkBoxTorque_stateChanged(int state);
+
+  void on_radioButton_CSP_clicked();
+  void on_radioButton_CSV_clicked();
+  void on_radioButton_CST_clicked();
 
  private:
   Ui::MainWindow *ui;
   std::unique_ptr<HumanoidRobot> myRobot;       // 智能指针
   std::unique_ptr<CalculateClass> myCalculate;  // 智能指针
   GlobalData &m_globalData;
-
+  MotionCommunicator com_handler;
   // TaskInitParams *taskParams = nullptr;
 
   // TaskConfigManager *taskConfigManager = nullptr;
@@ -85,7 +91,7 @@ class MainWindow : public QMainWindow {
   QString cur_PDO_file_path;
   QString cur_motion_data_file_path;
   QString cur_joint_config_file_path;
-  QString config_path;
+  QString config_path_;
 
   // 显示可选择的轨迹文件
   void populateTrajectoryFiles();
@@ -101,6 +107,7 @@ class MainWindow : public QMainWindow {
     COL_MODE,
     COL_TARGET_POSITION,
     COL_ACTUAL_POSITION,
+    COL_ACTUAL_DEG,
     COL_TARGET_VELOCITY,
     COL_ACTUAL_VELOCITY,
     COL_TARGET_TORQUE,
@@ -115,7 +122,7 @@ class MainWindow : public QMainWindow {
 
   // *******************  Zhang Fan *****************************
  protected:
-  void closeEvent(QCloseEvent *event) override;
+ void closeEvent(QCloseEvent *event) override;
 
  private:
   bool canClose();
@@ -125,16 +132,45 @@ class MainWindow : public QMainWindow {
   void changeFcInputStatus(bool status);
   void changeGravityParamInputStauts(bool status);
   void updateControllerParam();
+  bool checkCstStatus(int this_idx);
+  bool loadFromYaml(const std::string &config_path)
+  {
+    try
+    {
+      YAML::Node config = YAML::LoadFile(config_path);
+
+      bool is_self_encoder = config["is_self_encoder"].as<bool>(false);
+      spdlog::info("is_self_encoder: {}", is_self_encoder);
+      is_self_encoder_ = is_self_encoder;
+
+      int spd_log_level = config["spd_log_level"].as<int>(2);
+      spdlog::info("spd_log_level: {}", spd_log_level);
+      spd_log_level_ = spd_log_level;
+     
+      return true;
+    } catch (const YAML::Exception &e)
+    {
+      spdlog::error("YAML解析错误: {}", e.what());
+      return false;
+    } catch (const std::exception &e)
+    {
+      spdlog::error("加载设备时发生未知错误: {}", e.what());
+      return false;
+    }
+  }
 
   std::unique_ptr<controller::ZeroForce> zero_force_controller;
 
   int identify_joint_idx_ = 0;
   bool zero_is_set_       = false;
+  bool is_self_encoder_   = false;
+  int spd_log_level_      = 2;
 
  private slots:
   void on_id_run_clicked();
   void on_id_update_clicked();
   void on_id_pos_save_clicked();
+  void on_id_run_sin_clicked();
   void on_btn_saving_zero_clicked();
 
   void on_id_drag_en_stateChanged(int arg1);

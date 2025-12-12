@@ -1,0 +1,10 @@
+current_config: 2
+
+config:
+ - idx: 1
+   config_master_dir: config_master.yaml
+   config_device_dir: config_device.yaml
+
+ - idx: 2
+   config_master_dir: config_industry_master.yaml
+   config_device_dir: config_industry_device.yaml

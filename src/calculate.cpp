@@ -1,11 +1,26 @@
 #include "calculate.h"
+
 #include <chrono>
+#include <csignal>
+
+// 添加静态变量用于保存CalculateClass实例
+static CalculateClass *g_calculateInstance = nullptr;
+
+// 添加静态信号处理函数
+static void signalHandler(int signal)
+{
+  if (g_calculateInstance)
+  {
+    g_calculateInstance->safeStopThreads();
+  }
+}
+
 CalculateClass::CalculateClass()
     : trajectoryData(nullptr),
       batchCoeffs(nullptr),
       computationActive(false),
       transThreadRunning(false),
-      coeffsThreadRunning(false),
+      coeffsThreadRunning_offline(false),
       t_global(0.0),
       splineNum(1),
       speedFactor(1.0),
@@ -16,7 +31,7 @@ CalculateClass::CalculateClass()
       curBatchStartTime(0.0),
       curBatchEndTime(0.0),
       fileChanged(false),
-      m_globalData(global_data_instance)
+      m_globalData(GlobalData::getInstance())
 {
   // 初始化同步原语
   pthread_mutex_init(&fileMutex, nullptr);
@@ -45,12 +60,18 @@ CalculateClass::CalculateClass()
 
   // 创建计算资源
   batchCoeffs = new BatchSplineCoefficients();
+
+  // 注册信号处理函数
+  std::signal(SIGINT, signalHandler);
+  std::signal(SIGTERM, signalHandler);
 }
 
 CalculateClass::~CalculateClass()
 {
   spdlog::debug("CalculateClass析构函数开始");
 
+  // 清除全局实例指针
+  g_calculateInstance = nullptr;
   // 确保线程已停止
   safeStopThreads();
 
@@ -94,24 +115,32 @@ bool CalculateClass::creatThreads(const std::string &file_path)
   // 启动线程
   computationActive.store(true);
   transThreadRunning.store(true);
-  coeffsThreadRunning.store(true);
+  coeffsThreadRunning_offline.store(true);
+  // coeffsThreadRunning_online.store(true);
 
-  // 创建系数计算线程
-  if (pthread_create(&coeffsThread, nullptr, &CalculateClass::coeffsThreadFunc, this) != 0)
+  // 创建离线计算线程
+  if (pthread_create(&coeffsThread_offline, nullptr, &CalculateClass::coeffsThreadFunc_offline, this) != 0)
   {
-    spdlog::error("无法创建系数计算线程");
+    spdlog::error("无法创建离线系数计算线程");
     return false;
   }
+
+//   // 创建在线计算线程
+//   if (pthread_create(&coeffsThread_online, nullptr, &CalculateClass::coeffsThreadFunc_online, this) != 0)
+//   {
+//     spdlog::error("无法创建在线系数计算线程");
+//     return false;
+//   }
 
   // 创建转换线程
   if (pthread_create(&transThread, nullptr, &CalculateClass::transThreadFunc, this) != 0)
   {
     spdlog::error("无法创建脉冲转换线程");
-    coeffsThreadRunning.store(false);
+    coeffsThreadRunning_offline.store(false);
     return false;
   }
 
-  // 注意：不立即发送开始信号，等待 m_startProcessing 被设置为 true
+  // 注意：不立即发送开始信号，等待 m_startProc_offline 被设置为 true
   // 线程会等待 startCond 信号才开始实际工作
 
   spdlog::info("计算任务线程已创建，文件: {}，等待启动信号", currentFilePath);
@@ -121,7 +150,7 @@ bool CalculateClass::creatThreads(const std::string &file_path)
 void CalculateClass::startComputation()
 {
   pthread_mutex_lock(&startMutex);
-  m_globalData.low_freq.m_startProcessing.store(true);
+  m_globalData.low_freq.m_startProc_offline.store(true);
   pthread_cond_broadcast(&startCond);
   pthread_mutex_unlock(&startMutex);
 
@@ -131,7 +160,7 @@ void CalculateClass::startComputation()
 void CalculateClass::stopComputation()
 {
   pthread_mutex_lock(&startMutex);
-  m_globalData.low_freq.m_startProcessing.store(false);
+  m_globalData.low_freq.m_startProc_offline.store(false);
   pthread_cond_broadcast(&startCond);
   pthread_mutex_unlock(&startMutex);
 
@@ -176,7 +205,8 @@ void CalculateClass::safeStopThreads()
   // 设置停止标志
   computationActive.store(false);
   transThreadRunning.store(false);
-  coeffsThreadRunning.store(false);
+  coeffsThreadRunning_offline.store(false);
+  coeffsThreadRunning_online.store(false);
   m_cancelRequested.store(true);  // 设置取消请求标志
 
   // 取消环形缓冲区中的任何等待操作
@@ -188,10 +218,10 @@ void CalculateClass::safeStopThreads()
   // 通知所有等待的线程
   pthread_cond_broadcast(&startCond);
 
-  // 等待转换线程退出（最多等待2秒）
+  // 等待转换线程退出
   if (transThread)
   {
-    spdlog::debug("等待转换线程退出");
+    spdlog::debug("safeStopThreads:等待转换线程退出");
     struct timespec timeout;
     clock_gettime(CLOCK_REALTIME, &timeout);
     timeout.tv_sec += 2;  // 2秒超时
@@ -204,30 +234,49 @@ void CalculateClass::safeStopThreads()
     }
     else
     {
-      spdlog::info("转换线程已退出");
+      spdlog::debug("safeStopThreads:转换线程已退出");
     }
     transThread = 0;
   }
 
-  // 等待系数计算线程退出（最多等待5秒）
-  if (coeffsThread)
+  // 等待系数计算线程退出
+  if (coeffsThread_offline)
   {
-    spdlog::debug("等待系数计算线程退出");
+    spdlog::debug("safeStopThreads:等待离线系数计算线程退出");
     struct timespec timeout;
     clock_gettime(CLOCK_REALTIME, &timeout);
-    timeout.tv_sec += 5;  // 5秒超时
+    timeout.tv_sec += 3;  // 超时
 
-    int join_result = pthread_timedjoin_np(coeffsThread, nullptr, &timeout);
+    int join_result = pthread_timedjoin_np(coeffsThread_offline, nullptr, &timeout);
     if (join_result != 0)
     {
-      spdlog::warn("系数计算线程join超时或失败: {}", join_result);
+      spdlog::warn("离线系数计算线程join超时或失败: {}", join_result);
     }
     else
     {
-      spdlog::info("系数计算线程已退出");
+      spdlog::debug("safeStopThreads:离线系数计算线程已退出");
     }
-    coeffsThread = 0;
+    coeffsThread_offline = 0;
   }
+//   // 等待实时的在线系数计算线程退出
+//   if (coeffsThread_online)
+//   {
+//     spdlog::debug("等待在线系数计算线程退出");
+//     struct timespec timeout;
+//     clock_gettime(CLOCK_REALTIME, &timeout);
+//     timeout.tv_sec += 3;  // 超时
+
+//     int join_result = pthread_timedjoin_np(coeffsThread_online, nullptr, &timeout);
+//     if (join_result != 0)
+//     {
+//       spdlog::warn("在线系数计算线程join超时或失败: {}", join_result);
+//     }
+//     else
+//     {
+//       spdlog::info("在线系数计算线程已退出");
+//     }
+//     coeffsThread_online = 0;
+//   }
 
   // 重置取消请求标志
   m_cancelRequested.store(false);
@@ -238,8 +287,9 @@ void CalculateClass::safeStopThreads()
     trajectoryData->getRingBuffer()->resetCancel();
   }
 
-  spdlog::debug("所有线程已安全停止");
+  
   resetComputationState();
+  spdlog::info("safeStopThreads:所有线程已安全停止");
 }
 
 void CalculateClass::resetComputationState()
@@ -254,7 +304,7 @@ void CalculateClass::resetComputationState()
   curBatchEndTime   = 0.0;
   fileChanged.store(false);
 
-  m_globalData.low_freq.m_startProcessing.store(false);
+  m_globalData.low_freq.m_startProc_offline.store(false);
 
   // 重置系数存储
   for (int i = 0; i < JOINTS_NUM; ++i)
@@ -284,75 +334,103 @@ void CalculateClass::initializeNewComputation()
     // 处理错误状态...
   }
 }
+void CalculateClass::setRealtimePriority()
+{
+  // 1. 设置调度策略为 SCHED_FIFO (先进先出实时调度)
+  // 这能确保你的线程比所有普通进程（浏览器、系统更新等）优先级都高
+  struct sched_param param;
+  param.sched_priority = 80;  // 优先级 1-99，越高越优先
 
+  if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &param) != 0)
+  {
+    spdlog::error("无法设置实时优先级！请使用 sudo 运行程序。");
+  }
+}
 void CalculateClass::transLoop()
 {
+  setRealtimePriority();
   spdlog::debug("转换线程开始运行");
 
-  // 等待处理启动信号
   pthread_mutex_lock(&startMutex);
-  while (!m_globalData.low_freq.m_startProcessing.load() && transThreadRunning.load())
+  while (!m_globalData.low_freq.m_startProc_offline.load() && transThreadRunning.load())
   {
     pthread_cond_wait(&startCond, &startMutex);
   }
   pthread_mutex_unlock(&startMutex);
 
-  // 纳秒级同步时钟
-  struct timespec interval = {0, 8000000};  // 125Hz
+  struct timespec interval = {0, 8000000};
   struct timespec next;
   clock_gettime(CLOCK_MONOTONIC, &next);
 
-  while (transThreadRunning.load() && m_globalData.low_freq.m_startProcessing.load())
-  {
-    // 检查取消请求
-    if (m_cancelRequested.load())
-    {
-      spdlog::debug("转换线程收到取消请求，准备退出");
-      break;
-    }
+  // 允许最大滞后 20ms (约2.5个周期)
+  const long MAX_LAG_NS = 20000000;
 
-    // 检查文件是否变更
+  int lag_counter = 0;
+
+  while (transThreadRunning.load() && m_globalData.low_freq.m_startProc_offline.load())
+  {
+    if (m_cancelRequested.load())
+      break;
+
     if (fileChanged.load())
     {
+      // 这里可以用 debug，因为发生频率极低
       spdlog::debug("检测到文件变更，重置计算状态");
       resetComputationState();
       fileChanged.store(false);
     }
 
-    // 执行计算
     computeTrajectory();
 
-    // 精确定时到下一个周期点
+    // 1. 计算期望时间
     next.tv_nsec += interval.tv_nsec;
     if (next.tv_nsec >= 1000000000)
     {
       next.tv_sec++;
       next.tv_nsec -= 1000000000;
     }
-    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
 
-    // 检查取消请求
-    if (m_cancelRequested.load())
+    // 2. 获取当前时间
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+
+    // 3. 计算滞后
+    long long diff_ns = (now.tv_sec - next.tv_sec) * 1000000000LL + (now.tv_nsec - next.tv_nsec);
+
+    // 4. 防抖处理
+    if (diff_ns > MAX_LAG_NS)
     {
-      break;
+      lag_counter++;
+
+      // 重置基准！
+      // 放弃追赶，将下一次唤醒时间设为 "现在 + 1个周期"
+      next = now;
     }
+
+    clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+  }
+
+  if (lag_counter > 0)
+  {
+    // 只有在停止时才打印警告
+    spdlog::warn("转换线程运行期间发生了 {} 次严重滞后重置（防抖触发）", lag_counter);
   }
   spdlog::debug("转换线程已停止");
 }
-
 void CalculateClass::coeffsLoop()
 {
+  setRealtimePriority();
   spdlog::debug("系数计算线程开始运行");
 
   // 等待处理启动信号
   pthread_mutex_lock(&startMutex);
-  while (!m_globalData.low_freq.m_startProcessing.load() && coeffsThreadRunning.load())
+  while (!m_globalData.low_freq.m_startProc_offline.load() && coeffsThreadRunning_offline.load())
   {
     pthread_cond_wait(&startCond, &startMutex);
   }
   pthread_mutex_unlock(&startMutex);
 
-  while (coeffsThreadRunning.load() && m_globalData.low_freq.m_startProcessing.load())
+  while (coeffsThreadRunning_offline.load() && m_globalData.low_freq.m_startProc_offline.load())
   {
     // 检查取消请求
     if (m_cancelRequested.load())
@@ -366,7 +444,7 @@ void CalculateClass::coeffsLoop()
     {
       spdlog::debug("系数线程检测到文件变更，准备重置");
       // 等待转换线程处理变更
-      // usleep(10000); // 10ms
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
       continue;
     }
 
@@ -385,7 +463,7 @@ void CalculateClass::coeffsLoop()
         break;
       }
 
-      // usleep(10000); // 避免过度占用CPU
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
     } catch (const std::exception &e)
     {
       spdlog::error("系数计算错误: {}", e.what());
@@ -397,6 +475,45 @@ void CalculateClass::coeffsLoop()
     }
   }
   spdlog::info("系数线程已停止");
+}
+
+void CalculateClass::coeffsLoopRealtime()
+{
+  setRealtimePriority();
+  spdlog::info("系数计算线程启动");
+
+  // 等待处理启动信号
+  pthread_mutex_lock(&startMutex);
+  while (!m_globalData.low_freq.m_startProc_offline.load() && coeffsThreadRunning_offline.load())
+  {
+    pthread_cond_wait(&startCond, &startMutex);
+  }
+  pthread_mutex_unlock(&startMutex);
+
+  // 1. 初始化
+  // 确保从第一帧开始算
+  trajectoryData->resetRealtimeState();
+
+  while (coeffsThreadRunning_offline.load())
+  {
+    if (m_cancelRequested.load())
+      break;
+
+    // 2. 核心调用：只有一行
+    // processRealtimeBatch 会自己去 GlobalData 里拿数据
+    // 如果成功处理了一批，返回 true；如果数据不够，返回 false
+    bool processed = trajectoryData->processRealtimeBatch(m_globalData);
+
+    if (!processed)
+    {
+      // 数据不够时，稍微休眠，避免死循环占用 100% CPU
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    // 可以在这里处理其他逻辑，比如监控状态
+  }
+
+  spdlog::info("系数计算线程停止");
 }
 
 void CalculateClass::computeTrajectory()
@@ -412,20 +529,20 @@ void CalculateClass::computeTrajectory()
 
   const size_t totalNumOfSpline = trajectoryData->timeStamp.size() - 1;
 
-  // Handle spline number update
+  // 循环查找样条段
   while (t_global > trajectoryData->timeStamp[splineNum])
   {
     splineNum++;
 
+    // 边界处理
     if (splineNum > static_cast<int>(totalNumOfSpline))
     {
-      spdlog::info("------已经完成一轮循环------");
+      // spdlog::info("------已经完成一轮循环------"); // 注释掉高频日志
       splineNum = 1;
       t_global  = 0;
       if (trajectoryData->getRingBuffer()->pop(*batchCoeffs))
       {
         updateSegmentCoefficients(*batchCoeffs);
-        spdlog::debug("----超过batch的结束时间, 使用pop更新到下一个batch的参数----");
       }
       break;
     }
@@ -435,25 +552,12 @@ void CalculateClass::computeTrajectory()
       if (trajectoryData->getRingBuffer()->pop(*batchCoeffs))
       {
         updateSegmentCoefficients(*batchCoeffs);
-        spdlog::debug("----超过batch的结束时间, 使用pop更新到下一个batch的参数----");
       }
     }
   }
 
   const double tInSpline = t_global - trajectoryData->timeStamp[splineNum - 1];
 
-  // Logging (consider reducing frequency or level in production)
-  spdlog::debug("cur_t_gloabal:{}", t_global.load());
-  spdlog::debug("t_local In Spline={}", tInSpline);
-  spdlog::debug("cur_batchIndex:{}", curBatchIndex);
-  spdlog::debug("cur_batchSize:{}", curBatchSize);
-  spdlog::debug("cur_batchStartTime:{}", curBatchStartTime);
-  spdlog::debug("cur_batchEndTime:{}", curBatchEndTime);
-  spdlog::debug("cur_splineEndTime:{}", trajectoryData->timeStamp[splineNum]);
-  spdlog::debug("cur_splineNum:{}", splineNum.load());
-  spdlog::debug("totalNumOfSpline:{}", totalNumOfSpline);
-
-  // Use fifth-order spline if condition is met
   const bool useFifthOrder =
       (splineNum % pointNumOfOneCubicSplineSerie == 0) && (pointNumOfOneCubicSplineSerie > 0) &&
       (splineNum <= pointNumOfOneCubicSplineSerie *
@@ -461,18 +565,22 @@ void CalculateClass::computeTrajectory()
 
   if (useFifthOrder)
   {
-    spdlog::debug("使用五次样条计算");
     const double t2 = tInSpline * tInSpline;
     const double t3 = t2 * tInSpline;
     const double t4 = t3 * tInSpline;
     const double t5 = t4 * tInSpline;
 
-    const Eigen::VectorXd posVec = (Eigen::VectorXd(6) << t5, t4, t3, t2, tInSpline, 1.0).finished();
-    const Eigen::VectorXd velVec = (Eigen::VectorXd(6) << 5 * t4, 4 * t3, 3 * t2, 2 * tInSpline, 1.0, 0).finished();
-    const Eigen::VectorXd accVec = (Eigen::VectorXd(6) << 20 * t3, 12 * t2, 6 * tInSpline, 2.0, 0, 0).finished();
+    // Vector6d 等价于 Matrix<double, 6, 1>
+    Eigen::Matrix<double, 6, 1> posVec;
+    posVec << t5, t4, t3, t2, tInSpline, 1.0;
+    Eigen::Matrix<double, 6, 1> velVec;
+    velVec << 5 * t4, 4 * t3, 3 * t2, 2 * tInSpline, 1.0, 0;
+    Eigen::Matrix<double, 6, 1> accVec;
+    accVec << 20 * t3, 12 * t2, 6 * tInSpline, 2.0, 0, 0;
 
     for (int i = 0; i < JOINTS_NUM; i++)
     {
+      // currentQuinticCoeffs 最好也是 vector of Vector6d，如果是 VectorXd 这里会有一次转换
       const Eigen::VectorXd &fifthCoeffs = currentQuinticCoeffs[i];
       jointPosition[i]                   = posVec.dot(fifthCoeffs);
       jointVelocity[i]                   = velVec.dot(fifthCoeffs);
@@ -481,33 +589,33 @@ void CalculateClass::computeTrajectory()
   }
   else
   {
-    spdlog::debug("使用三次样条计算");
-
     int cubicCoeffsIndex = splineNum - (curBatchIndex * pointNumOfOneCubicSplineSerie);
-    spdlog::debug("cur_cubicCoeffsIndex:{}", cubicCoeffsIndex);
 
     const double t2 = tInSpline * tInSpline;
     const double t3 = t2 * tInSpline;
 
-    const Eigen::VectorXd posVec = (Eigen::VectorXd(4) << t3, t2, tInSpline, 1.0).finished();
-    const Eigen::VectorXd velVec = (Eigen::VectorXd(4) << 3 * t2, 2 * tInSpline, 1.0, 0).finished();
-    const Eigen::VectorXd accVec = (Eigen::VectorXd(4) << 6 * tInSpline, 2.0, 0, 0).finished();
+    // 用定长矩阵
+    Eigen::Matrix<double, 4, 1> posVec;
+    posVec << t3, t2, tInSpline, 1.0;
+    Eigen::Matrix<double, 4, 1> velVec;
+    velVec << 3 * t2, 2 * tInSpline, 1.0, 0;
+    Eigen::Matrix<double, 4, 1> accVec;
+    accVec << 6 * tInSpline, 2.0, 0, 0;
 
     for (int i = 0; i < JOINTS_NUM; i++)
     {
-      const Eigen::VectorXd cubicCoeffs = currentCubicCoeffs[i].segment(4 * (cubicCoeffsIndex - 1), 4);
-      jointPosition[i]                  = posVec.dot(cubicCoeffs);
-      jointVelocity[i]                  = velVec.dot(cubicCoeffs);
-      jointAcceleration[i]              = accVec.dot(cubicCoeffs);
+      // .segment() 返回的是临时对象，这里赋值给定长 vector 会触发拷贝，比 malloc 好
+      // 如果 currentCubicCoeffs 能改造成 Matrix<double, 4, N> 这种块存储会更快
+      Eigen::Matrix<double, 4, 1> cubicCoeffs = currentCubicCoeffs[i].segment<4>(4 * (cubicCoeffsIndex - 1));
+
+      jointPosition[i]     = posVec.dot(cubicCoeffs);
+      jointVelocity[i]     = velVec.dot(cubicCoeffs);
+      jointAcceleration[i] = accVec.dot(cubicCoeffs);
     }
   }
 
-  // Convert to motor positions
-  convertToMotorPositions();
-
-  // Update shared data
-  m_globalData.high_freq.updateData(motorPositions, motorVelocities, motorAccelerations, t_global);
-  spdlog::debug("----计算线程-发送一次运动数据----\n");
+  // convertToMotorPositions();
+  m_globalData.high_freq.updateData(jointPosition, jointVelocity, jointAcceleration, t_global);
 }
 
 void *CalculateClass::transThreadFunc(void *arg)
@@ -515,7 +623,7 @@ void *CalculateClass::transThreadFunc(void *arg)
   CalculateClass *self = static_cast<CalculateClass *>(arg);
   // 等待处理启动信号
   pthread_mutex_lock(&self->startMutex);
-  while (!self->m_globalData.low_freq.m_startProcessing.load() && self->transThreadRunning.load())
+  while (!self->m_globalData.low_freq.m_startProc_offline.load() && self->transThreadRunning.load())
   {
     pthread_cond_wait(&self->startCond, &self->startMutex);
   }
@@ -529,7 +637,7 @@ void *CalculateClass::transThreadFunc(void *arg)
   return nullptr;
 }
 
-void *CalculateClass::coeffsThreadFunc(void *arg)
+void *CalculateClass::coeffsThreadFunc_offline(void *arg)
 {
   CalculateClass *self = static_cast<CalculateClass *>(arg);
 
@@ -537,22 +645,70 @@ void *CalculateClass::coeffsThreadFunc(void *arg)
   pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, nullptr);
   pthread_setcanceltype(PTHREAD_CANCEL_DEFERRED, nullptr);
 
+  // 设置CPU亲和性，绑定到大核7上
+  cpu_set_t cpuset;
+  CPU_ZERO(&cpuset);
+  CPU_SET(7, &cpuset);  // 绑定到CPU核心7
+  if (pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset) != 0)
+  {
+    spdlog::warn("设置系数计算线程的CPU亲和性失败");
+  }
+  else
+  {
+    spdlog::info("系数计算线程已绑定至CPU核心7");
+  }
+
   // 等待处理启动信号
   pthread_mutex_lock(&self->startMutex);
-  while (!self->m_globalData.low_freq.m_startProcessing.load() && self->coeffsThreadRunning.load())
+  while (!self->m_globalData.low_freq.m_startProc_offline.load() && self->coeffsThreadRunning_offline.load())
   {
     pthread_cond_wait(&self->startCond, &self->startMutex);
   }
   pthread_mutex_unlock(&self->startMutex);
 
-  if (self->coeffsThreadRunning.load())
+  if (self->coeffsThreadRunning_offline.load())
   {
     spdlog::info("start coeffsLoop");
     self->coeffsLoop();
   }
   return nullptr;
 }
+void *CalculateClass::coeffsThreadFunc_online(void *arg)
+{
+  CalculateClass *self = static_cast<CalculateClass *>(arg);
 
+  // 设置线程取消状态
+  pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, nullptr);
+  pthread_setcanceltype(PTHREAD_CANCEL_DEFERRED, nullptr);
+
+  // 设置CPU亲和性，绑定到大核7上
+  cpu_set_t cpuset;
+  CPU_ZERO(&cpuset);
+  CPU_SET(7, &cpuset);  // 绑定到CPU核心7
+  if (pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset) != 0)
+  {
+    spdlog::warn("设置系数计算线程的CPU亲和性失败");
+  }
+  else
+  {
+    spdlog::info("系数计算线程已绑定至CPU核心7");
+  }
+
+  // 等待处理启动信号
+  pthread_mutex_lock(&self->startMutex);
+  while (!self->m_globalData.low_freq.m_startProc_online.load() && self->coeffsThreadRunning_online.load())
+  {
+    pthread_cond_wait(&self->startCond, &self->startMutex);
+  }
+  pthread_mutex_unlock(&self->startMutex);
+
+  if (self->coeffsThreadRunning_online.load())
+  {
+    spdlog::info("start coeffsLoopRealTime");
+    self->coeffsLoopRealtime();
+  }
+  return nullptr;
+}
 void CalculateClass::updateSegmentCoefficients(const BatchSplineCoefficients &batchCoeffs)
 {
   // 更新当前段系数
@@ -587,78 +743,78 @@ void CalculateClass::updateSegmentCoefficients(const BatchSplineCoefficients &ba
                batchCoeffs.batchIndex, batchCoeffs.batchSize, batchCoeffs.startTime, batchCoeffs.endTime,
                batchCoeffs.jointCoeffs.size());
 }
-void CalculateClass::convertToMotorPositions()
-{
-  // spdlog::info("----关节参数转换前----");
-  // for (int i = 0; i < NUM_OF_JOINTS; ++i)
-  // {
-  //     spdlog::info("Joint {}: Position={:.3f}, Velocity={:.3f}, Acceleration={:.3f}",
-  //                  i, jointPosition[i], jointVelocity[i], jointAcceleration[i]);
-  // }
-  // 将关节角度转换为电机位置
-  // 这里使用现有的calMotorPos等函数逻辑，需要修改可以直接编辑
-  for (int i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    // 从共享数据区获取关节参数
-    int  offset     = m_globalData.low_freq.getJointOffset(i);
-    int  ratio      = m_globalData.low_freq.getJointRatio(i);
-    bool round_flag = m_globalData.low_freq.getJointRoundFlag(i);
+// void CalculateClass::convertToMotorPositions()
+// {
+//   // spdlog::info("----关节参数转换前----");
+//   // for (int i = 0; i < NUM_OF_JOINTS; ++i)
+//   // {
+//   //     spdlog::info("Joint {}: Position={:.3f}, Velocity={:.3f}, Acceleration={:.3f}",
+//   //                  i, jointPosition[i], jointVelocity[i], jointAcceleration[i]);
+//   // }
+//   // 将关节角度转换为电机位置
+//   // 这里使用现有的calMotorPos等函数逻辑，需要修改可以直接编辑
+//   for (int i = 0; i < NUM_OF_JOINTS; ++i)
+//   {
+//     // 从共享数据区获取关节参数
+//     int  offset     = m_globalData.low_freq.getJointOffset(i);
+//     int  ratio      = m_globalData.low_freq.getJointRatio(i);
+//     bool round_flag = m_globalData.low_freq.getJointRoundFlag(i);
 
-    motorPositions[i]     = calMotorPos(jointPosition[i], round_flag, offset);
-    motorVelocities[i]    = calMotorVel(jointVelocity[i], round_flag, ratio);
-    motorAccelerations[i] = calMotorAcl(jointAcceleration[i], round_flag, ratio);
-  }
-}
+//     motorPositions[i]     = calMotorPos(jointPosition[i], round_flag, offset);
+//     // motorVelocities[i]    = calMotorVel(jointVelocity[i], round_flag, ratio);
+//     // motorAccelerations[i] = calMotorAcl(jointAcceleration[i], round_flag, ratio);
+//   }
+// }
 
-int CalculateClass::calMotorPos(const double &jointAng, bool &roundFlag, int &offset)
-{
-  // Calculate common term once
-  double  positionRatio = ((jointAng + ANGLE_OFFSET) / FULL_CIRCLE_DEG) * FULL_ROTATION_PULSES;
-  int32_t motorPos;
+// int CalculateClass::calMotorPos(const double &jointAng, bool &roundFlag, int &offset)
+// {
+//   // Calculate common term once
+//   double  positionRatio = ((jointAng + ANGLE_OFFSET) / FULL_CIRCLE_DEG) * FULL_ROTATION_PULSES;
+//   int32_t motorPos;
 
-  if (roundFlag)
-  {
-    motorPos = static_cast<int32_t>((offset - HALF_ROTATION_OFFSET) + positionRatio + 0.5);  // +0.5 for rounding
-  }
-  else
-  {
-    motorPos = static_cast<int32_t>((offset + HALF_ROTATION_OFFSET) - positionRatio + 0.5);  // +0.5 for rounding
-  }
+//   if (roundFlag)
+//   {
+//     motorPos = static_cast<int32_t>((offset - HALF_ROTATION_OFFSET) + positionRatio + 0.5);  // +0.5 for rounding
+//   }
+//   else
+//   {
+//     motorPos = static_cast<int32_t>((offset + HALF_ROTATION_OFFSET) - positionRatio + 0.5);  // +0.5 for rounding
+//   }
 
-  return static_cast<int>(motorPos);
-}
+//   return static_cast<int>(motorPos);
+// }
 
-int CalculateClass::calMotorVel(const double &jointVel, bool &roundFlag, int &ratio)
-{
-  double  velocityRatio = (jointVel / FULL_CIRCLE_DEG) * FULL_ROTATION_PULSES;
-  int32_t motorVel;
+// int CalculateClass::calMotorVel(const double &jointVel, bool &roundFlag, int &ratio)
+// {
+//   double  velocityRatio = (jointVel / FULL_CIRCLE_DEG) * FULL_ROTATION_PULSES;
+//   int32_t motorVel;
 
-  if (roundFlag)
-  {
-    motorVel = static_cast<int32_t>(velocityRatio + 0.5);  // +0.5 for rounding
-  }
-  else
-  {
-    motorVel = static_cast<int32_t>(-velocityRatio + 0.5);  // +0.5 for rounding
-  }
+//   if (roundFlag)
+//   {
+//     motorVel = static_cast<int32_t>(velocityRatio + 0.5);  // +0.5 for rounding
+//   }
+//   else
+//   {
+//     motorVel = static_cast<int32_t>(-velocityRatio + 0.5);  // +0.5 for rounding
+//   }
 
-  return static_cast<int>(motorVel);
-}
+//   return static_cast<int>(motorVel);
+// }
 
-int CalculateClass::calMotorAcl(const double &jointAcl, bool &roundFlag, int &ratio)
-{
-  double  accelerationRatio = (jointAcl / FULL_CIRCLE_DEG) * FULL_ROTATION_PULSES;
-  int32_t motorAcl;
+// int CalculateClass::calMotorAcl(const double &jointAcl, bool &roundFlag, int &ratio)
+// {
+//   double  accelerationRatio = (jointAcl / FULL_CIRCLE_DEG) * FULL_ROTATION_PULSES;
+//   int32_t motorAcl;
 
-  if (roundFlag)
-  {
-    motorAcl = static_cast<int32_t>(accelerationRatio + 0.5);  // +0.5 for rounding
-  }
-  else
-  {
-    motorAcl = static_cast<int32_t>(-accelerationRatio + 0.5);  // +0.5 for rounding
-  }
+//   if (roundFlag)
+//   {
+//     motorAcl = static_cast<int32_t>(accelerationRatio + 0.5);  // +0.5 for rounding
+//   }
+//   else
+//   {
+//     motorAcl = static_cast<int32_t>(-accelerationRatio + 0.5);  // +0.5 for rounding
+//   }
 
-  return static_cast<int>(motorAcl);
-}
+//   return static_cast<int>(motorAcl);
+// }
 // 其他工具函数保持不变...

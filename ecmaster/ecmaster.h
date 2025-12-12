@@ -42,8 +42,6 @@ public:
      */
     bool initialize();
 
-    bool start_old();
-
     /**
      * @brief 启动主站（激活和注册PDO）
      * @return 成功返回true，失败返回false

@@ -19,10 +19,10 @@ Controller::Controller()
 {
   try
   {
-    warning_message("测试用Controller构造函数");
+    // warning_message("测试用Controller构造函数");
 
     // 读取URDF文件内容
-    std::string urdf_content = readUrdfFile("../right_arm.urdf");
+    std::string urdf_content = readUrdfFile("../controller/right_arm.urdf");
 
     // std::cout << urdf_content << std::endl;
 
@@ -31,71 +31,71 @@ Controller::Controller()
     robot_model_ = std::make_unique<SelfRobotModel>();
     robot_state_ = std::make_shared<RobotState>();
 
-    std::array<double, 6> K_x = {{800.0, 800.0, 800.0, 80.0, 80.0, 80.0}};
-    setCartesianImpedance(K_x);
+    // std::array<double, 6> K_x = {{800.0, 800.0, 800.0, 80.0, 80.0, 80.0}};
+    // setCartesianImpedance(K_x);
 
     // fan 验证ee_pos成功，应为：0.3072 0.0004 0.5904
-    robot_state_->q = {{0.0005, -0.7847, 0.0005, -2.3559, 0.0005, 1.5711, 0.7857}};
+    // robot_state_->q = {{0.0005, -0.7847, 0.0005, -2.3559, 0.0005, 1.5711, 0.7857}};
 
     // fan 验证coriolis成功，应为0
     // robot_state_->dq = {{0, 0, 0, 0, 0, 0, 0}};
-    robot_state_->dq = {{1, 1, 1, 1, 1, 1, 1}};
+    // robot_state_->dq = {{1, 1, 1, 1, 1, 1, 1}};
 
-    std::array<double, 7> coriolis_array = robot_model_->coriolis(*robot_state_);
+    // std::array<double, 7> coriolis_array = robot_model_->coriolis(*robot_state_);
 
-    std::cout << std::fixed << std::setprecision(4);
-    std::cout << "\ncoriolis_array:";
-    for (const auto &c : coriolis_array)
-    {
-      std::cout << " " << c;
-    }
-    std::cout << "\n\n";
+    // std::cout << std::fixed << std::setprecision(4);
+    // std::cout << "\ncoriolis_array:";
+    // for (const auto &c : coriolis_array)
+    // {
+    //   std::cout << " " << c;
+    // }
+    // std::cout << "\n\n";
 
     // fan 验证重力
-    std::array<double, 7> gravity_array = robot_model_->gravity(*robot_state_);
+    // std::array<double, 7> gravity_array = robot_model_->gravity(*robot_state_);
 
-    std::cout << "gravity_array:";
-    for (const auto &g : gravity_array)
-    {
-      std::cout << " " << g;
-    }
-    std::cout << "\n";
+    // std::cout << "gravity_array:";
+    // for (const auto &g : gravity_array)
+    // {
+    //   std::cout << " " << g;
+    // }
+    // std::cout << "\n";
 
-    std::array<double, 42> jacobian_array = zeroJacobian(Frame::kEndEffector, *robot_state_);
+    // std::array<double, 42> jacobian_array = zeroJacobian(Frame::kEndEffector, *robot_state_);
 
-    std::cout << "\njacobian_array:\n";
-    uint t = 1;
-    for (const auto &j : jacobian_array)
-    {
-      if (j >= 0)
-      {
-        std::cout << " ";
-      }
-      std::cout << j << "\t";
-      if (t % 6 == 0)
-      {
-        std::cout << "\n";
-      }
-      ++t;
-    }
+    // std::cout << "\njacobian_array:\n";
+    // uint t = 1;
+    // for (const auto &j : jacobian_array)
+    // {
+    //   if (j >= 0)
+    //   {
+    //     std::cout << " ";
+    //   }
+    //   std::cout << j << "\t";
+    //   if (t % 6 == 0)
+    //   {
+    //     std::cout << "\n";
+    //   }
+    //   ++t;
+    // }
 
-    updateEndEffectorPose();
-    std::cout << "\nee_pose:\n";
-    t = 1;
-    for (const auto &e : robot_state_->O_T_EE)
-    {
-      if (e >= 0)
-      {
-        std::cout << " ";
-      }
-      std::cout << " " << e;
-      if (t % 4 == 0)
-      {
-        std::cout << "\n";
-      }
-      ++t;
-    }
-    std::cout << "\n";
+    // updateEndEffectorPose();
+    // std::cout << "\nee_pose:\n";
+    // t = 1;
+    // for (const auto &e : robot_state_->O_T_EE)
+    // {
+    //   if (e >= 0)
+    //   {
+    //     std::cout << " ";
+    //   }
+    //   std::cout << " " << e;
+    //   if (t % 4 == 0)
+    //   {
+    //     std::cout << "\n";
+    //   }
+    //   ++t;
+    // }
+    // std::cout << "\n";
 
   } catch (const std::exception &e)
   {
@@ -284,6 +284,11 @@ std::array<double, 42> Controller::zeroJacobian(Frame frame, const std::array<do
   return output;
 }
 
+void Controller::setModelParam(std::array<double, 7> m, std::array<double, 7> rx)
+{
+  robot_model_->setModelParam(m, rx);
+}
+
 void Controller::setDefaultBehavior()
 {
   setJointImpedance({{500, 500, 100, 200, 100, 100, 100}});
@@ -292,10 +297,21 @@ void Controller::setDefaultBehavior()
 
 void Controller::setJointImpedance(const std::array<double, 7> &K_x) noexcept
 {
+  constexpr double ratio = 1.0;
+
+  auto mass = robot_model_->getMass();
+  std::array<double, 7> mass_sum;
+  mass_sum.at(6) = mass.at(6);
+  for (auto i = 5; i > -1; i--)
+  {
+    mass_sum.at(i) = mass_sum.at(i + 1) + mass.at(i);
+  }
   k_gains_ = K_x;
-  d_gains_ = {{0.7 * 2 * std::sqrt(k_gains_[0]), 0.7 * 2 * std::sqrt(k_gains_[1]), 0.7 * 2 * std::sqrt(k_gains_[2]),
-               0.7 * 2 * std::sqrt(k_gains_[3]), 0.7 * 2 * std::sqrt(k_gains_[4]), 0.7 * 2 * std::sqrt(k_gains_[5]),
-               0.7 * 2 * std::sqrt(k_gains_[6])}};
+
+  d_gains_ = {{ratio * 2 * std::sqrt(k_gains_[0] * mass_sum[0]), ratio * 2 * std::sqrt(k_gains_[1] * mass_sum[1]),
+               ratio * 2 * std::sqrt(k_gains_[2] * mass_sum[2]), ratio * 2 * std::sqrt(k_gains_[3] * mass_sum[3]),
+               ratio * 2 * std::sqrt(k_gains_[4] * mass_sum[4]), ratio * 2 * std::sqrt(k_gains_[5] * mass_sum[5]),
+               ratio * 2 * std::sqrt(k_gains_[6] * mass_sum[6])}};
 
   auto print_array_7 = [](const std::array<double, 7> &array) {
     for (auto i = 0; i < 7; ++i)
@@ -304,10 +320,32 @@ void Controller::setJointImpedance(const std::array<double, 7> &K_x) noexcept
     }
     printf("\n");
   };
+  printf("mass:");
+  print_array_7(mass);
+  printf("mass_sum:");
+  print_array_7(mass_sum);
+  printf("k_gains:");
+  print_array_7(k_gains_);
+  printf("d_gains:");
+  print_array_7(d_gains_);
+}
+
+void Controller::setJointImpedance(const std::array<double, 7> &K_x, const std::array<double, 7> &D_x) noexcept
+{
+  k_gains_ = K_x;
+  d_gains_ = D_x;
+
+  auto print_array_7 = [](const std::array<double, 7> &array) {
+    for (auto i = 0; i < 7; ++i)
+    {
+      printf("%.0f ", array.at(i));
+    }
+    printf("\n");
+  };
 
   printf("k_gains:");
   print_array_7(k_gains_);
-  printf("d_gains_");
+  printf("d_gains:");
   print_array_7(d_gains_);
 }
 
@@ -398,12 +436,15 @@ Torques Controller::cartesianImpedanceController(const RobotState &state, Durati
 
 Torques Controller::jointImpedanceController(RobotState &state, Duration period)
 {
-  std::array<double, 7> coriolis = robot_model_->coriolis(state);
-  std::array<double, 7> tau_d_calculated;
+  std::array<double, 7> tau_d_calculated{0, 0, 0, 0, 0, 0, 0};
 
-  auto &data = controller_data.data_buffers[controller_data.current_data_buffer.load()];
-  state.q    = data.q;
-  state.dq   = data.dq;
+  std::array<double, 7> coriolis = robot_model_->coriolis(state);
+  auto &data                     = controller_data.data_buffers[controller_data.current_data_buffer.load()];
+  for (int i = 0; i < 7; ++i)
+  {
+    state.q[i]  = data.q[i];
+    state.dq[i] = data.dq[i];
+  }
   for (size_t i = 0; i < 7; i++)
   {
     state.q_d[i]        = controller_data.q_save.at(i).load();

@@ -1,0 +1,206 @@
+master:
+  id: 1 # 填写实际的主站ID（必须唯一）
+  cpu_set: 6 #指定ethercat的实时任务绑定到哪个核心
+  frequency: 1000
+
+slaves:
+  - position: 0
+    alias: 0
+    vendor_id: 0x00100000
+    product_code: 0x10f40931
+    name: "IF1100_6SW"
+
+  - position: 1
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 2
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 3
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 4
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 5
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 6
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 7
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+    
+  - position: 8
+    alias: 0
+    vendor_id: 0x000004d8
+    product_code: 0x00005002
+    name: "Device5002"
+    need_dc: true
+    
+  - position: 9
+    alias: 0
+    vendor_id: 0x00100000
+    product_code: 0x10f40932
+    name: "IF1100_6SW Sub-device"
+ 
+  - position: 10
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 11
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 12
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 13
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 14
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 15
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 16
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+    
+  - position: 17
+    alias: 0
+    vendor_id: 0x000004d8
+    product_code: 0x00005002
+    name: "Device5002"
+    need_dc: true
+  
+  - position: 18
+    alias: 0
+    vendor_id: 0x000004d8
+    product_code: 0x00005001
+    name: "ZDL-Robotics PowerA"
+
+  - position: 19
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+    
+  - position: 20
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+ 
+  # - position: 6
+  #   alias: 0
+  #   vendor_id: 0x000004d8
+  #   product_code: 0x00005002
+  #   name: "Device5002"
+  #   need_dc: true
+slaves: #架子单左臂
+  - position: 0
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 1
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 2
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 3
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 4
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 5
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true
+
+  - position: 6
+    alias: 0
+    vendor_id: 0x00522227
+    product_code: 0x00009253
+    name: "Ti5Robot_JointMotor"
+    need_dc: true

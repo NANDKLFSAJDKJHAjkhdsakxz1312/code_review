@@ -1,0 +1,32 @@
+log_level: 1
+left_arm:
+  enable: 1
+  begin_index: 0
+  links:
+  - link_id: 1
+    mass: 1
+    r_x: 1
+
+  - link_id: 2
+    mass: 1
+    r_x: 1
+
+  - link_id: 3
+    mass: 1
+    r_x: 1
+
+  - link_id: 4
+    mass: 1
+    r_x: 1
+
+  - link_id: 5
+    mass: 1
+    r_x: 1
+    
+  - link_id: 6
+    mass: 1
+    r_x: 1
+    
+  - link_id: 7
+    mass: 1
+    r_x: 1

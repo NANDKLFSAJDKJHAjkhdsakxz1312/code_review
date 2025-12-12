@@ -6,11 +6,11 @@
 #include <controller/my_robot_model.h>
 #include <controller/robot_state.h>
 
-#include <mutex>
 #include <memory>
+#include <mutex>
 
-#include "controller/my_control_types.h"
 #include "GlobalData.h"
+#include "controller/my_control_types.h"
 
 namespace controller {
 
@@ -29,6 +29,8 @@ class Controller {
 
   ~Controller();
 
+  void setModelParam(std::array<double, 7> m, std::array<double, 7> rx);
+
   void runCartesianPoseImpedance()
   {
     auto controller       = getCartesianImpedanceControllerCallback();
@@ -41,17 +43,17 @@ class Controller {
   {
     auto controller = getJointImpedanceControllerCallback();
 
-    std::function<JointVelocities(const RobotState &, Duration)> motion_generator = 
-      [this](const RobotState &, Duration period) -> JointVelocities {
-          runing_time_ += period.toSec();
-          if (!controller_data.impedance_enable.load())
-          {
-            JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
-            printf("\nrunJointImpedance finish\n");
-            return MotionFinished(j);
-          }
-          return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
-      };
+    std::function<JointVelocities(const RobotState &, Duration)> motion_generator =
+        [this](const RobotState &, Duration period) -> JointVelocities {
+      runing_time_ += period.toSec();
+      if (!controller_data.impedance_enable.load())
+      {
+        JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+        printf("\nrunJointImpedance finish\n");
+        return MotionFinished(j);
+      }
+      return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
+    };
 
     control(controller, motion_generator);
   };
@@ -69,26 +71,31 @@ class Controller {
   };
 
   // todo 笛卡尔外环位置控制函数，待完成
-  void control(std::function<Torques(RobotState &, Duration)>       control_callback,
-               std::function<CartesianPose(RobotState &, Duration)> motion_generator_callback,
-               bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
+  void control(std::function<Torques(RobotState &, Duration)> control_callback,
+               std::function<CartesianPose(RobotState &, Duration)> motion_generator_callback, bool limit_rate = false,
+               double cutoff_frequency = kDefaultCutoffFrequency);
 
   // todo 笛卡尔外环速度控制函数，待实现
-  void control(std::function<Torques(RobotState &, Duration)>             control_callback,
+  void control(std::function<Torques(RobotState &, Duration)> control_callback,
                std::function<CartesianVelocities(RobotState &, Duration)> motion_generator_callback,
                bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
 
-  void control(std::function<Torques(RobotState &, Duration)>             control_callback,
+  void control(std::function<Torques(RobotState &, Duration)> control_callback,
                std::function<JointVelocities(RobotState &, Duration)> motion_generator_callback,
                bool limit_rate = false, double cutoff_frequency = kDefaultCutoffFrequency);
 
   void setDefaultBehavior();
 
   void setJointImpedance(const std::array<double, 7> &K_x) noexcept;
+  void setJointImpedance(const std::array<double, 7> &K_x, const std::array<double, 7> &D_x) noexcept;
   // fan 903，阻抗参数设置，已实现
   void setCartesianImpedance(const std::array<double, 6> &K_x) noexcept;
 
   void setEndEffector(const std::array<double, 16> &F_T_EE) noexcept;
+
+  double getJointGravityTorque(int32_t joint_idx) noexcept { return robot_model_->getJointGravityTorque(joint_idx); }
+
+  void updateJoints(const std::array<double, 7> &q) { robot_model_->updateJoints(q); }
 
  private:
   // fan 笛卡尔位置控制器，已实现
@@ -118,8 +125,7 @@ class Controller {
 
   std::function<Torques(RobotState &, Duration)> getJointImpedanceControllerCallback()
   {
-    return
-        [this](RobotState &state, Duration period) { return this->jointImpedanceController(state, period); };
+    return [this](RobotState &state, Duration period) { return this->jointImpedanceController(state, period); };
   }
 
   // fan 903，笛卡尔阻抗控制器，已实现
@@ -150,8 +156,8 @@ class Controller {
 
   Eigen::Matrix<double, 6, 6> stiffness_;
   Eigen::Matrix<double, 6, 6> damping_;
-  std::array<double, 7>       k_gains_{};
-  std::array<double, 7>       d_gains_{};
+  std::array<double, 7> k_gains_{};
+  std::array<double, 7> d_gains_{};
 
   double runing_time_;
 

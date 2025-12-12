@@ -1,5 +1,6 @@
 #pragma once
 #include <Eigen/Dense>
+
 #include "controller/robot_state.h"
 
 namespace controller {
@@ -23,6 +24,16 @@ class SelfRobotModel {
   // Eigen::Matrix<double, 7, 3> getJointVelocityJacobian(int32_t joint_idx);
   double getJointGravityTorque(int32_t joint_idx);
 
+  const std::array<double, 7> gravity() noexcept
+  {
+    std::array<double, 7> output = {0.0};
+    for (auto i = 0; i < 7; ++i)
+    {
+      output.at(i) = getJointGravityTorque(i);
+    }
+    return output;
+  };  // fan gravity
+
   std::array<double, 7> gravity(RobotState &s, const std::array<double, 3> &gravity_earth = {{0., 0., -9.81}}) noexcept
   {
     std::array<double, 7> output = {0.0};
@@ -41,7 +52,9 @@ class SelfRobotModel {
 
   void zeroJacobian(const std::array<double, 7> &q, std::array<double, 42> &output) {};  // fan zeroJacobian
 
-  void updateEndEffectorPose(const RobotState &s){}; // fan updateEndEffectorPose
+  void updateEndEffectorPose(const RobotState &s) {};  // fan updateEndEffectorPose
+
+  const std::array<double, 7> getMass() const noexcept { return m_; }
 
  private:
   std::array<Eigen::Matrix4d, 7> T_;
@@ -57,8 +70,8 @@ class SelfRobotModel {
   Eigen::Matrix<double, 7, 3> XYZ_;
 
   // 动力学参数
-  std::array<double, 7>          m_;  // 质量
-  std::array<Eigen::Vector3d, 7> r_;  // 质心
+  std::array<double, 7> m_{0, 0, 0, 0, 0, 0, 0};  // 质量
+  std::array<Eigen::Vector3d, 7> r_;              // 质心
 };
 
 }  // namespace controller

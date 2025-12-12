@@ -1,11 +1,19 @@
 #include <QApplication>
 #include <QFontDatabase>
 #include <QScreen>
-
+#include <sys/mman.h>
 #include "mainwindow.h"
-
+void lockMemory()
+{
+    // 锁定当前和未来分配的所有内存
+    if (mlockall(MCL_CURRENT | MCL_FUTURE) == -1)
+    {
+        spdlog::error("锁定内存失败！需要 sudo 权限。");
+    }
+}
 int main(int argc, char *argv[])
 {
+     lockMemory();
   qputenv("QT_QPA_FONTDIR", "/usr/share/fonts/truetype");
   qputenv("XDG_RUNTIME_DIR", "/tmp/runtime-root");
 

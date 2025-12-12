@@ -75,6 +75,7 @@ add_executable(ws_ZDL_EC_MoveCapture
     src/humanoidrobot.cpp
     src/excute_motion_capture_data.cpp
     src/calculate.cpp
+    src/joint_manager.cpp
 
     ecmaster/ecmaster.cpp
     ecmaster/config_parser.cpp
@@ -89,6 +90,8 @@ add_executable(ws_ZDL_EC_MoveCapture
     controller/duration.cpp
     controller/robot_state.cpp
     controller/rate_limiting.cpp
+
+    communication/MotionCommunicator.cpp
 )
 
 # ==================== 4.目标包含目录 ====================

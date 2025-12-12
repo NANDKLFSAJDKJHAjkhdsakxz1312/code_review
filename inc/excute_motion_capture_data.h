@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "GlobalData.h"
+#include "communication/MotionProtocol.h"
 #include "spdlog/async.h"
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/spdlog.h"
@@ -25,7 +27,7 @@ struct JointSplineCoefficients {
   Eigen::VectorXd cubicCoeffs;
   // 五次样条系数 (6个系数: a, b, c, d, e, f for ax⁵ + bx⁴ + cx³ + dx² + ex + f)
   Eigen::VectorXd quinticCoeffs;
-  int             jointIndex;  // 关节索引
+  int jointIndex;  // 关节索引
 
   JointSplineCoefficients() : jointIndex(-1) {}
 };
@@ -33,10 +35,10 @@ struct JointSplineCoefficients {
 // 定义一段中所有关节的系数集合
 struct BatchSplineCoefficients {
   std::vector<JointSplineCoefficients> jointCoeffs;  // 所有关节的系数
-  int                                  batchIndex;   // 段索引
-  int                                  batchSize;    // 段大小
-  double                               startTime;    // 段开始时间
-  double                               endTime;      // 段结束时间
+  int batchIndex;                                    // 段索引
+  int batchSize;                                     // 段大小
+  double startTime;                                  // 段开始时间
+  double endTime;                                    // 段结束时间
   // bool isQuintic;   // 是否为五次样条
 
   BatchSplineCoefficients(int numJoints = 17)
@@ -47,16 +49,16 @@ struct BatchSplineCoefficients {
 // 环形缓冲区类实现
 class SplineCoefficientsRingBuffer {
  private:
-  static const size_t                  BUFFER_SIZE = 4;
+  static const size_t BUFFER_SIZE = 4;
   std::vector<BatchSplineCoefficients> buffer;
-  std::atomic<size_t>                  readIndex;
-  std::atomic<size_t>                  writeIndex;
-  std::atomic<bool>                    full;
-  mutable std::mutex                   mutex;
-  std::condition_variable              dataAvailable;
-  std::condition_variable              spaceAvailable;
-  std::atomic<bool>                    finished;
-  std::atomic<bool>                    m_cancelRequested{false};
+  std::atomic<size_t> readIndex;
+  std::atomic<size_t> writeIndex;
+  std::atomic<bool> full;
+  mutable std::mutex mutex;
+  std::condition_variable dataAvailable;
+  std::condition_variable spaceAvailable;
+  std::atomic<bool> finished;
+  std::atomic<bool> m_cancelRequested{false};
 
  public:
   SplineCoefficientsRingBuffer(int numJoints = 17)
@@ -162,16 +164,16 @@ class excute_motion_capture_data {
   std::vector<Eigen::MatrixXd> coefficientsOfCubicSplineSeriesExceptTheLastOne;
   std::vector<Eigen::VectorXd> coefficientsOfTheLastCubicSplineSerie;
   std::vector<Eigen::MatrixXd> temp_coefficentsOfFifthOrderSplineSeries;
-  int                          pointNum;
-  int                          cubicSplineSeriesNum;
+  int pointNum;
+  int cubicSplineSeriesNum;
 
  public:
   excute_motion_capture_data(std::string &_motion_captrue_data_path);
   ~excute_motion_capture_data();
 
   std::vector<Eigen::VectorXd> data;
-  int                          jointNum;
-  Eigen::VectorXd              timeStamp;
+  int jointNum;
+  Eigen::VectorXd timeStamp;
   std::vector<Eigen::VectorXd> viaPoints;
 
   // 三次、五次样条插值参数
@@ -179,7 +181,7 @@ class excute_motion_capture_data {
   std::vector<Eigen::VectorXd> coefficentsOfFifthOrderSplineSeries;
 
   // 1000Hz升采样得到的位置、速度、加速度
-  double                       k = 1.0;  // 设置速度系数k，k>1表示加速播放，k<1表示慢速播放
+  double k = 1.0;  // 设置速度系数k，k>1表示加速播放，k<1表示慢速播放
   std::vector<Eigen::VectorXd> position;
   std::vector<Eigen::VectorXd> velocity;
   std::vector<Eigen::VectorXd> acceleration;
@@ -191,18 +193,44 @@ class excute_motion_capture_data {
   // 添加获取环形缓冲区的方法
   SplineCoefficientsRingBuffer *getRingBuffer() { return ringBuffer; }
 
-  void            getJointDataFromTxt(std::string &_motion_captrue_data_path);
+  void getJointDataFromTxt(std::string &_motion_captrue_data_path);
   Eigen::VectorXd filter(const Eigen::VectorXd &input);
-  void mixtrueOfCubicAndFifthOrderPathInterporlation(Eigen::VectorXd timeStamp, Eigen::VectorXd filteredViaPoints);
+  // void mixtrueOfCubicAndFifthOrderPathInterporlation(Eigen::VectorXd timeStamp, Eigen::VectorXd filteredViaPoints);
   // void coefficentsCompute();
   void coefficentsCompute(const std::atomic<bool> &cancelRequested);
+
+  void coefficentsCompute_realtime(const std::atomic<bool> &cancelRequested);
+
   // void coefficentsCompute(Eigen::VectorXd timeStamp, Eigen::VectorXd dataForOneJoint);
   Eigen::VectorXd pathSegmentInterpolation_cubicSplines(const Eigen::VectorXd &viaPointSeries_position,
                                                         const Eigen::VectorXd &timeStampSeries,
                                                         double startPoint_velocity, double endPoint_velocity);
-  void            upSamplingToGetPVAwithK(Eigen::VectorXd timeStamp, const double k, int jointNum,
-                                          std::vector<Eigen::VectorXd> &position, std::vector<Eigen::VectorXd> &velocity,
-                                          std::vector<Eigen::VectorXd> &acceleration);
+  void upSamplingToGetPVAwithK(Eigen::VectorXd timeStamp, const double k, int jointNum,
+                               std::vector<Eigen::VectorXd> &position, std::vector<Eigen::VectorXd> &velocity,
+                               std::vector<Eigen::VectorXd> &acceleration);
+
+  // 新增：重置实时计算状态（当切换文件或重新开始时调用）
+  void resetRealtimeState();
+
+  // 新增：尝试从全局数据中处理一个Batch
+  // 返回值：true 表示成功处理了一批数据，false 表示数据不足
+  bool processRealtimeBatch(GlobalData &globalData);
+
+ private:
+  // --- 内部辅助函数 ---
+  Eigen::VectorXd flattenJointData(const BodyData &body, const HandData &hands);
+
+  // --- 实时计算的状态保持变量 ---
+  const int BATCH_SIZE     = 4;
+  const int BODY_JOINT_NUM = 22;  // 22 个body关节
+
+  bool isFirstBatch = true;
+
+  // 保存上一批次结束时的状态
+  std::vector<Eigen::VectorXd> prevCubicCoeffs;  // [JOINT_NUM],其实长度应当是固定的，但暂时先用动态的
+  Eigen::VectorXd prevBatchEndPos;               // [JOINT_NUM]
+  double prevBatchEndTime             = 0.0;
+  double prevBatchLastSegmentDuration = 0.01;
 };
 
 #endif  // excute_motion_capture_data_H

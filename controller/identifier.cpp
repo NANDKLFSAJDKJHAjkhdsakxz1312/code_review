@@ -6,6 +6,7 @@
 #include <string>
 
 #include "GlobalData.h"
+#include "controller/csv_saver.hpp"
 
 #define COLOR_RED    "\033[31m"
 #define COLOR_YELLOW "\033[33m"
@@ -13,7 +14,7 @@
 
 namespace controller {
 Identifier::Identifier(const std::array<bool, JOINT_COUNTS> joint_control_status, const bool csv_saving)
-    : joint_control_status_(joint_control_status), csv_saving_(csv_saving)
+    : joint_control_status_(joint_control_status), csv_saving_(csv_saving),m_globalData(GlobalData::getInstance())
 {
   int count = 0;
   for (const bool &i : joint_control_status)
@@ -28,11 +29,13 @@ Identifier::Identifier(const std::array<bool, JOINT_COUNTS> joint_control_status
 
 void Identifier::run()
 {
+  const int col_size = 5;
+  CsvSaver<col_size> csv_saver("/home/root/identify_data.csv");
   auto start_time = std::chrono::steady_clock::now();
   double elapsed_time;
 
   int count = 0;
-  for (auto &i : global_data_instance.low_freq.joint_control_status)
+  for (auto &i : m_globalData.low_freq.joint_control_status)
   {
     i = joint_control_status_.at(count);
     count++;
@@ -40,17 +43,19 @@ void Identifier::run()
 
   if (csv_saving_)
   {
-    file_.open(csv_saving_path);
-    if (!file_.is_open())
-    {
-      printf(COLOR_RED "\npath: %s open filed!\n" COLOR_RESET, csv_saving_path);
-      return;
-    }
-    else
-    {
-      file_ << "time_ms,q,dq,tau_sensor,tau_motor\n";
-      file_ << std::fixed << std::setprecision(4);
-    }
+    std::array<std::string, col_size> headers{"time_ms", "q", "dq", "tau_sensor", "tau_motor"};
+    csv_saver.writeHeaders(headers);
+    // file_.open(csv_saving_path);
+    // if (!file_.is_open())
+    // {
+    //   printf(COLOR_RED "\npath: %s open filed!\n" COLOR_RESET, csv_saving_path);
+    //   return;
+    // }
+    // else
+    // {
+    //   file_ << "time_ms,q,dq,tau_sensor,tau_motor\n";
+    //   file_ << std::fixed << std::setprecision(4);
+    // }
   }
 
   cycle_info_.clear();
@@ -74,7 +79,7 @@ void Identifier::run()
     double vel = computeVelocity(elapsed_time);
     // printf("vel:%.3f, elapsed_time%.3f\n",vel, elapsed_time);
 
-    global_data_instance.high_freq.target_vel_rad.at(joint_idx_) = vel;
+    m_globalData.high_freq.target_vel_rad.at(joint_idx_) = vel;
 
     bool has_data = g.data_buffers[g.current_data_buffer.load()].has_data;
     if (has_data)
@@ -93,13 +98,15 @@ void Identifier::run()
 
       if (csv_saving_)
       {
-        file_ << time_ms << "," << q << "," << dq << "," << tau << "," << tau_motor << "\n";
+        std::array<double, col_size> row_data = {static_cast<double>(time_ms), q, dq, tau, tau_motor};
+        csv_saver.writeRow(row_data);
+        // file_ << time_ms << "," << q << "," << dq << "," << tau << "," << tau_motor << "\n";
       }
     }
 
     if (elapsed_time > total_time_)
     {
-      global_data_instance.high_freq.target_vel_rad.at(joint_idx_) = 0;
+      m_globalData.high_freq.target_vel_rad.at(joint_idx_) = 0;
       break;
     }
 

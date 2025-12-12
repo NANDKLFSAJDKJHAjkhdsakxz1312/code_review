@@ -3,6 +3,8 @@
 
 #include <yaml-cpp/yaml.h>
 
+#include <yaml-cpp/yaml.h>
+
 #include "spdlog/async.h"
 #include "spdlog/sinks/basic_file_sink.h"
 
@@ -10,16 +12,14 @@
 static const size_t ACTIVE_MOTORS_COUNT = 1;
 // 实际上需要连接和读取的关节
 static const size_t NUM_OF_JOINTS = 7;
-static const size_t NUM_OF_HANDS  = 1;
+static const size_t NUM_OF_HANDS  = 2;
 
 // 总共有多少个关节(取决于轨迹规划算法用了多少个关节)
 static const size_t JOINTS_NUM = 17;
 
 // 编码器位数
-static constexpr double ANGLE_OFFSET      = 180.0;
-static constexpr double FULL_CIRCLE_DEG   = 360.0;
-static constexpr int HALF_ROTATION_OFFSET = 32768;
-static constexpr int FULL_ROTATION_PULSES = 65536;
+static constexpr double ANGLE_OFFSET    = 180.0;
+static constexpr double FULL_CIRCLE_DEG = 360.0;
 
 // 枚举表示当前电机的运行模式，增加可读性
 enum OP_MODE : int8_t { CST_Mode = 0x0A, CSP_Mode = 0x08, CSV_Mode = 0x09, Not_Init = 0x00 };
@@ -104,5 +104,5 @@ struct TaskInitParams {
   {}
 };
 
-
 #endif
+

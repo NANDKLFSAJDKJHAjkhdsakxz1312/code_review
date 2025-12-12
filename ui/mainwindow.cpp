@@ -7,8 +7,11 @@
 #include <QMessageBox>
 #include <QThread>
 #include <QtConcurrent/QtConcurrentRun>
-
+#include "spdlog/async.h"
+#include "spdlog/sinks/stdout_color_sinks.h"
+#include "spdlog/sinks/basic_file_sink.h"
 #include "./ui_mainwindow.h"
+#include "config/get_config.hpp"
 
 // mainwindow.cpp
 MainWindow::MainWindow(QWidget *parent)
@@ -19,16 +22,22 @@ MainWindow::MainWindow(QWidget *parent)
       myCalculate(std::make_unique<CalculateClass>())  // 创建智能指针
       ,
       zero_force_controller(std::make_unique<controller::ZeroForce>()),
-      m_globalData(global_data_instance),
+      m_globalData(GlobalData::getInstance()),
       statusUpdateTimer(new QTimer(this)),
-      sliderUpdateTimer(new QTimer(this))
+      sliderUpdateTimer(new QTimer(this)),
+      com_handler(GlobalData::getInstance())
 {
   ui->setupUi(this);
   // cur_PDO_file_path = QCoreApplication::applicationDirPath() + "/../joint_config/pdo_using.xml";
   // cur_motion_data_file_path = QCoreApplication::applicationDirPath() + "/../trajectory_data/copy.txt";
-  config_path = QCoreApplication::applicationDirPath() + "/../joint_config/config_device.yaml";
+  // config_path = QCoreApplication::applicationDirPath() + "/../config/config_device.yaml";
+  config_path_ = QString::fromStdString(config::getDeviceConfig());
+  loadFromYaml(config::getDeviceConfig());
+ 
   // 设置全局日志级别为 debug（输出所有级别）
-  spdlog::set_level(spdlog::level::info);
+  printf("spd_log_level_: %d\n",spd_log_level_);
+  spdlog::set_level(static_cast<spdlog::level::level_enum>(spd_log_level_));
+  spdlog::set_pattern("%^[%l]%$ %v");
 
   // 初始化状态表
   init_status_table();
@@ -44,10 +53,18 @@ MainWindow::MainWindow(QWidget *parent)
 
   // 填充轨迹文件下拉框
   populateTrajectoryFiles();
-
   ui->combo_trajectory_file->setEnabled(false);
   ui->serverAddressLineEdit->setVisible(false);
   ui->serverLabel->setVisible(false);
+  if (is_self_encoder_)
+  {
+    ui->btn_saving_zero->setEnabled(false);
+    ui->btn_return_to_zero->setEnabled(false);
+  }
+  else
+  {
+    ui->btn_saving_zero->setEnabled(false);
+  }
 }
 
 MainWindow::~MainWindow()
@@ -55,6 +72,7 @@ MainWindow::~MainWindow()
   // 当前已初始化，点击后销毁任务
   try
   {
+    spdlog::info("MainWindow::~MainWindow() start");
     myRobot->taskStop();
 
     // 设置按钮为红色表示未初始化
@@ -72,6 +90,7 @@ MainWindow::~MainWindow()
   }
 
   delete ui;
+  spdlog::info("MainWindow::~MainWindow() finished");
 }
 
 void MainWindow::init_status_table()
@@ -88,8 +107,9 @@ void MainWindow::init_status_table()
   // 设置表头标签
   QStringList headers;
   headers << "关节ID" << "从站ID" << "错误码" << "控制字" << "状态字" << "模式"
-          << "目标位置" << "实际位置" << "目标速度(rad/s)" << "实际速度(rad/s)" << "目标转矩" << "实际转矩"
-          << "motor_tau"
+          << "目标位置" << "实际位置" << "实际角度" << "目标速度(rad/s)" << "实际速度(rad/s)" << "目标转矩"
+          << "sensor转矩"
+          << "motor转矩"
           << "抱闸状态";
   statusTable->setHorizontalHeaderLabels(headers);
 
@@ -160,6 +180,8 @@ void MainWindow::update_status_table_row(int jointIndex, const GlobalData::MidFr
   statusTable->item(jointIndex, COL_TARGET_POSITION)->setText(QString::number(data.target_position));
 
   statusTable->item(jointIndex, COL_ACTUAL_POSITION)->setText(QString::number(data.position_actual_value));
+
+  statusTable->item(jointIndex, COL_ACTUAL_DEG)->setText(QString::number(data.position_actual_value_deg));
 
   // 将目标速度从脉冲数每秒转换为弧度每秒
   // 一圈 = 65536 脉冲 = 2π 弧度
@@ -319,19 +341,15 @@ void MainWindow::on_chk_task_status_stateChanged(int arg1)
     // 当前未初始化，点击后进行初始化
     try
     {
-      // QFileInfo fileInfo(cur_PDO_file_path);
-
-      // if (!fileInfo.exists())
-      // {
-      //     spdlog::error("配置文件不存在：{}", cur_PDO_file_path.toStdString().c_str());
-      //     return;
-      // }
-
-      myRobot->init_devicemanager(config_path.toStdString().c_str());
+      myRobot->init_devicemanager(config_path_.toStdString().c_str());
 
       // // 直接使用 TaskInitParams 加载配置
       // TaskInitParams params = loadTaskInitParamsFromYaml(config_path.toStdString());
       myRobot->taskInit();
+      if(!is_self_encoder_)
+      {
+        //TODO
+      }
 
       // 设置按钮为绿色表示已初始化
       ui->chk_task_status->setStyleSheet("QPushButton { background-color: green; color: white; font-weight: bold; }");
@@ -407,6 +425,13 @@ void MainWindow::on_chk_enable_status_stateChanged(int arg1)
     spdlog::info("Enable trigger activated");
 
     // 更新UI状态指示
+    if(is_self_encoder_ && !zero_is_set_)
+    {
+      ui->btn_saving_zero->setEnabled(true);
+    }
+    ui->radioButton_CSP->setEnabled(false);
+    ui->radioButton_CSV->setEnabled(false);
+    ui->radioButton_CST->setEnabled(false);
     ui->chk_enable_status->setText("已上使能");
     ui->chk_enable_status->setStyleSheet("background-color: yellow; color: black;");
   }
@@ -419,6 +444,9 @@ void MainWindow::on_chk_enable_status_stateChanged(int arg1)
     spdlog::info("Disable trigger activated");
 
     // 更新UI状态指示
+    ui->radioButton_CSP->setEnabled(true);
+    ui->radioButton_CSV->setEnabled(true);
+    ui->radioButton_CST->setEnabled(true);
     ui->chk_enable_status->setText("已下使能");
     ui->chk_enable_status->setStyleSheet("background-color: orange; color: black;");
   }
@@ -465,7 +493,7 @@ void MainWindow::on_chk_processing_status_stateChanged(int arg1)
     try
     {
       // 停止处理
-      m_globalData.low_freq.m_startProcessing.store(false);
+      m_globalData.low_freq.m_startProc_offline.store(false);
 
       // 更新UI状态
       isProcessing = false;
@@ -645,64 +673,6 @@ void MainWindow::on_speedFactorSlider_valueChanged(int value)
   spdlog::info("速度因子已设置为: {}", speedFactor);
 }
 
-// TaskInitParams MainWindow::loadTaskInitParamsFromYaml(const std::string &config_path)
-// {
-//   TaskInitParams params(0, 8000000, 99, 0, "xxx.xml");  // 使用默认值初始化
-
-//   try
-//   {
-//     YAML::Node yaml_config = YAML::LoadFile(config_path);
-
-//     if (yaml_config["task"] && yaml_config["task"].IsSequence() && yaml_config["task"].size() > 0)
-//     {
-//       const YAML::Node &task_node = yaml_config["task"][0];
-
-//       if (task_node["cpu_affinity"])
-//       {
-//         params.affinity = task_node["cpu_affinity"].as<int>(0);
-//       }
-
-//       if (task_node["cycle_time"])
-//       {
-//         params.cycle_time = task_node["cycle_time"].as<int64_t>(8000000);
-//       }
-
-//       if (task_node["priority"])
-//       {
-//         params.priority = task_node["priority"].as<int>(99);
-//       }
-
-//       if (task_node["master_id"])
-//       {
-//         params.master_id = task_node["master_id"].as<int>(0);
-//       }
-
-//       if (task_node["eni_file"])
-//       {
-//         params.eni_file = task_node["eni_file"].as<std::string>("../joint_config/pdo_using.xml");
-//       }
-//     }
-
-//     spdlog::info("任务配置加载成功: CPU亲和性={}, 周期={}ns, 优先级={}, 主站ID={}, ENI文件={}", params.affinity,
-//                  params.cycle_time, params.priority, params.master_id, params.eni_file);
-
-//     QFileInfo fileInfo(QString::fromStdString(params.eni_file));
-
-//     if (!fileInfo.exists())
-//     {
-//       spdlog::error("配置文件不存在：{}", params.eni_file);
-//     }
-//   } catch (const YAML::Exception &e)
-//   {
-//     spdlog::error("YAML解析错误: {}", e.what());
-//   } catch (const std::exception &e)
-//   {
-//     spdlog::error("加载任务配置时发生错误: {}", e.what());
-//   }
-
-//   return params;
-// }
-
 void MainWindow::on_comboBoxPoseChoose_currentIndexChanged(int index)
 {
   QComboBox *comboBox = qobject_cast<QComboBox *>(sender());
@@ -761,42 +731,83 @@ void MainWindow::on_sliderAmp_valueChanged(int value)
   spdlog::info("正弦波幅度已设置为: {}", amplitude);
 }
 
-void MainWindow::on_comboBoxModeChoose_currentIndexChanged(int index)
+// void MainWindow::on_comboBoxModeChoose_currentIndexChanged(int index)
+// {
+//   OP_MODE selectedMode;
+
+//   switch (index)
+//   {
+//     case 0:  // CSP_MODE
+//       selectedMode = OP_MODE::CSP_Mode;
+//       break;
+//     case 1:  // CSV_MODE
+//       selectedMode = OP_MODE::CSV_Mode;
+//       break;
+//     case 2:  // CST_MODE
+//       selectedMode = OP_MODE::CST_Mode;
+//       break;
+//     default:
+//       selectedMode = OP_MODE::Not_Init;
+//       break;
+//   }
+
+//   // 更新到全局数据区
+//   m_globalData.low_freq.m_mode.store(selectedMode);
+
+//   // 记录日志
+//   spdlog::info("模式已更改为: {}", index);
+// }
+
+void MainWindow::initLogger()
 {
-  OP_MODE selectedMode;
+  // 1. 设置异步模式：缓冲区大小 8192，满时丢弃旧日志（block=false）
+  // 如果设置为 true，缓冲区满了会阻塞实时线程，必须设为 false！
+  spdlog::init_thread_pool(8192, 1);
 
-  switch (index)
-  {
-    case 0:  // CSP_MODE
-      selectedMode = OP_MODE::CSP_Mode;
-      break;
-    case 1:  // CSV_MODE
-      selectedMode = OP_MODE::CSV_Mode;
-      break;
-    case 2:  // CST_MODE
-      selectedMode = OP_MODE::CST_Mode;
-      break;
-    default:
-      selectedMode = OP_MODE::Not_Init;
-      break;
-  }
+  // 2. 创建 logger
+  auto stdout_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+  auto file_sink   = std::make_shared<spdlog::sinks::basic_file_sink_mt>("logs/robot.log", true);
 
-  // 更新到全局数据区
-  m_globalData.low_freq.m_mode.store(selectedMode);
+  std::vector<spdlog::sink_ptr> sinks{stdout_sink, file_sink};
 
-  // 记录日志
-  spdlog::info("模式已更改为: {}", index);
+  // 关键：使用 async_factory
+  auto logger = std::make_shared<spdlog::async_logger>("multi_sink", sinks.begin(), sinks.end(), spdlog::thread_pool(),
+                                                       spdlog::async_overflow_policy::overrun_oldest);
+
+  spdlog::set_default_logger(logger);
+  spdlog::set_pattern("[%H:%M:%S.%f] [%^%l%$] %v");
 }
 
+void MainWindow::start_recv_data()
+{
+  com_handler.start();
+}
 // ******************** Zhang Fan Slot*******************************
+void MainWindow::on_radioButton_CSP_clicked()
+{
+  m_globalData.low_freq.m_mode.store(OP_MODE::CSP_Mode);
+  spdlog::info("模式已更改为: CSP");
+}
+
+void MainWindow::on_radioButton_CSV_clicked()
+{
+  m_globalData.low_freq.m_mode.store(OP_MODE::CSV_Mode);
+  spdlog::info("模式已更改为: CSV");
+}
+
+void MainWindow::on_radioButton_CST_clicked()
+{
+  m_globalData.low_freq.m_mode.store(OP_MODE::CST_Mode);
+  spdlog::info("模式已更改为: CST");
+}
+
 void MainWindow::on_checkBoxTorque_stateChanged(int state)
 {
-  auto &g = controller::controller_data;
-  if (g.zero_force_drag_enable.load())
+  // 当其他CST程序运行时，不允许使能
+  constexpr int this_cst_idx = 1;
+  if (!checkCstStatus(this_cst_idx))
   {
-    printf("\n\033[31mzero_force_drag_enable set to disable!\033[0m\n");
-    ui->id_drag_en->setChecked(false);
-    g.zero_force_drag_enable.store(false);
+    return;
   }
   // 获取当前测试状态
   bool currentState = m_globalData.low_freq.m_torqueTestEnabled.load();
@@ -853,20 +864,20 @@ void MainWindow::on_sliderTorque_7_valueChanged(int value)
 
 void MainWindow::on_id_update_clicked()
 {
-  printf("on_id_update_clicked\n");
+  // printf("on_id_update_clicked\n");
   updateControllerParam();
 }
 
 void MainWindow::on_id_drag_en_stateChanged(int arg1)
 {
-  auto &g = controller::controller_data;
-  if (m_globalData.low_freq.m_torqueTestEnabled.load())
+  // 当其他CST程序运行时，不允许使能
+  constexpr int this_cst_idx = 2;
+  if (!checkCstStatus(this_cst_idx))
   {
-    printf("\n\033[31mm_torqueTest set to disable!\033[0m\n");
-    ui->checkBoxTorque->setChecked(false);
-    m_globalData.low_freq.m_torqueTestEnabled.store(false);
+    return;
   }
 
+  auto &g    = controller::controller_data;
   bool state = ui->id_drag_en->isChecked();
   g.zero_force_drag_enable.store(state);
 
@@ -887,9 +898,29 @@ void MainWindow::on_id_drag_en_stateChanged(int arg1)
     g.current_control_cmd.store(write_idx);
   }
 
-  zero_force_controller->setController(state);
+  if (!zero_force_controller->enableController(state))
+  {
+    printf("\n\033[1;31mzero_force_controller->enableController返回false\033[0m\n");
+    throw;
+  }
 
   printf("零力拖动使能状态:%d\n", state);
+}
+
+void MainWindow::on_id_run_sin_clicked()
+{
+  // 当其他CST程序运行时，不允许使能
+  constexpr int this_cst_idx = 3;
+
+  if (!checkCstStatus(this_cst_idx))
+  {
+    return;
+  }
+  auto &g = controller::controller_data;
+  const double amp  = ui->id_input_amp->text().toDouble();
+  const double freq = ui->id_input_freq->text().toDouble();
+  g.cst_test_enable.store(true);
+  zero_force_controller->runSinTorque(amp, freq);
 }
 
 void MainWindow::on_id_gq_en_stateChanged(int arg1)
@@ -905,7 +936,7 @@ void MainWindow::on_id_gq_en_stateChanged(int arg1)
     changeGravityParamInputStauts(true);
   }
 
-  zero_force_controller->setGravityCompensator(state);
+  zero_force_controller->enableGravityCompensator(state);
   printf("重力补偿使能状态:%d\n", state);
 }
 
@@ -921,7 +952,7 @@ void MainWindow::on_id_tauf_en_stateChanged(int arg1)
     changeFcInputStatus(true);
   }
 
-  zero_force_controller->setFrictionCompensator(state);
+  zero_force_controller->enableFrictionCompensator(state);
 
   printf("摩擦力补偿使能状态:%d\n", state);
 }
@@ -930,7 +961,7 @@ void MainWindow::on_id_ic_en_stateChanged(int arg1)
 {
   bool state = ui->id_ic_en->isChecked();
 
-  zero_force_controller->setJointImpedance(state);
+  zero_force_controller->enableImpedanceController(state);
 
   printf("阻抗使能状态:%d\n", state);
 }
@@ -988,17 +1019,21 @@ void MainWindow::on_btn_saving_zero_clicked()
   auto &g     = controller::controller_data;
   auto q_zero = g.data_buffers[g.current_data_buffer.load()].q;
 
-  printf("\n");
+  printf("q_zero:");
   for (int i = 0; i < NUM_OF_JOINTS; ++i)
   {
     g.q_zero.at(i).store(q_zero.at(i));
-    printf("%.5f ", q_zero.at(i));
+    printf("%.3f ", q_zero.at(i));
   }
+  printf("\n");
 
+  myRobot->saveZeroPosition();
+  
   zero_is_set_ = true;
+  
+  spdlog::info("\033[1;33mq_zero saving sucess!\033[0m");
   ui->btn_saving_zero->setEnabled(false);
-
-  printf("\n\033[33mq_zero saving sucess!\033[0m\n");
+  ui->btn_return_to_zero->setEnabled(true);
 }
 
 void MainWindow::on_id_pos_save_clicked()
@@ -1009,8 +1044,8 @@ void MainWindow::on_id_pos_save_clicked()
     return;
   }
 
-  auto &g                      = controller::controller_data;
-  std::array<double, 7> q_save = g.data_buffers[g.current_data_buffer.load()].q;
+  auto &g     = controller::controller_data;
+  auto q_save = g.data_buffers[g.current_data_buffer.load()].q;
 
   ui->id_pos_save_show->setText(QString::number(q_save.at(0), 'f', 2));
   ui->id_pos_save_show_2->setText(QString::number(q_save.at(1), 'f', 2));
@@ -1037,22 +1072,26 @@ void MainWindow::closeEvent(QCloseEvent *event)
   }
   else
   {
-    QMessageBox::warning(this, "WARNING", "PLEASE RETURN TO ZERO POSE");
+    QMessageBox::warning(this, "WARNING", "请先返回零点");
     event->ignore();
   }
 }
 
 bool MainWindow::canClose()
 {
+  if(!is_self_encoder_)
+  {
+    return true;
+  }
   if (!zero_is_set_)
   {
-    return false;
+    return true;
   }
 
   bool is_return_to_zero = false;
   auto &g                = controller::controller_data;
 
-  std::array<double, 7> q_now = g.data_buffers[g.current_data_buffer.load()].q;
+  auto q_now = g.data_buffers[g.current_data_buffer.load()].q;
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
     auto q_zero_i = g.q_zero.at(i).load();
@@ -1068,6 +1107,7 @@ bool MainWindow::canClose()
 
 void MainWindow::init_ident()
 {
+  printf("\nMainWindow::init_ident()\n");
   ui->id_j5->setEnabled(false);
   ui->id_j6->setEnabled(false);
   ui->id_j7->setEnabled(false);
@@ -1077,10 +1117,8 @@ void MainWindow::init_ident()
 
   ui->id_fc->setValidator(new QDoubleValidator(this));
   ui->id_ag->setValidator(new QDoubleValidator(this));
-  ui->id_pg->setValidator(new QDoubleValidator(this));
   ui->id_pout->setValidator(new QDoubleValidator(this));
 
-  // ui->id_pg->setText(QString::number(1.0, 'f', 3));
   ui->id_pout->setText(QString::number(1.63, 'f', 3));
 
   ui->id_ag->setText(QString::number(0, 'f', 2));
@@ -1089,7 +1127,7 @@ void MainWindow::init_ident()
   ui->id_ag4->setText(QString::number(2.03, 'f', 2));
   ui->id_ag5->setText(QString::number(0, 'f', 2));
   ui->id_ag6->setText(QString::number(0.15, 'f', 2));
-  ui->id_ag7->setText(QString::number(0.78, 'f', 2));
+  ui->id_ag7->setText(QString::number(0.14, 'f', 2));  // with hand:0.78, without hand:0.14
 
   ui->id_rx->setText(QString::number(0, 'f', 2));
   ui->id_rx_2->setText(QString::number(0.04, 'f', 2));
@@ -1107,13 +1145,24 @@ void MainWindow::init_ident()
   ui->id_fc6->setText(QString::number(1.0, 'f', 1));
   ui->id_fc7->setText(QString::number(1.0, 'f', 1));
 
-  ui->id_41->setText(QString::number(1000));
-  ui->id_42->setText(QString::number(500));
-  ui->id_43->setText(QString::number(100));
-  ui->id_44->setText(QString::number(200));
-  ui->id_45->setText(QString::number(100));
-  ui->id_46->setText(QString::number(100));
-  ui->id_47->setText(QString::number(100));
+  ui->id_41->setText(QString::number(100));
+  ui->id_42->setText(QString::number(100));
+  ui->id_43->setText(QString::number(0));
+  ui->id_44->setText(QString::number(0));
+  ui->id_45->setText(QString::number(0));
+  ui->id_46->setText(QString::number(0));
+  ui->id_47->setText(QString::number(0));
+
+  ui->id_51->setText(QString::number(20));
+  ui->id_52->setText(QString::number(20));
+  ui->id_53->setText(QString::number(0));
+  ui->id_54->setText(QString::number(0));
+  ui->id_55->setText(QString::number(0));
+  ui->id_56->setText(QString::number(0));
+  ui->id_57->setText(QString::number(0));
+
+  ui->id_input_amp->setText(QString::number(5));
+  ui->id_input_freq->setText(QString::number(0.14, 'f', 2));
 
   updateControllerParam();
 }
@@ -1165,31 +1214,24 @@ void MainWindow::changeGravityParamInputStauts(bool status)
 {
   ui->id_ag->setEnabled(status);
   ui->id_rx->setEnabled(status);
-  ui->id_pg->setEnabled(status);
 
   ui->id_ag2->setEnabled(status);
   ui->id_rx_2->setEnabled(status);
-  ui->id_pg2->setEnabled(status);
 
   ui->id_ag3->setEnabled(status);
   ui->id_rx_3->setEnabled(status);
-  ui->id_pg3->setEnabled(status);
 
   ui->id_ag4->setEnabled(status);
   ui->id_rx_4->setEnabled(status);
-  ui->id_pg4->setEnabled(status);
 
   ui->id_ag5->setEnabled(status);
   ui->id_rx_5->setEnabled(status);
-  ui->id_pg5->setEnabled(status);
 
   ui->id_ag6->setEnabled(status);
   ui->id_rx_6->setEnabled(status);
-  ui->id_pg6->setEnabled(status);
 
   ui->id_ag7->setEnabled(status);
   ui->id_rx_7->setEnabled(status);
-  ui->id_pg7->setEnabled(status);
 }
 
 void MainWindow::updateSliderTorque(int32_t joint, int value)
@@ -1208,46 +1250,28 @@ void MainWindow::updateSliderTorque(int32_t joint, int value)
 
 void MainWindow::updateControllerParam()
 {
+  // printf("MainWindow::updateControllerParam()\n");
   if (!ui->id_drag_en->isChecked())
   {
     zero_force_controller->p_out_.at(0).store(ui->id_pout->text().toDouble());
   }
   if (!ui->id_gq_en->isChecked())
   {
-    zero_force_controller->a_g_.at(0).store(ui->id_ag->text().toDouble());
+    zero_force_controller->m_.at(0).store(ui->id_ag->text().toDouble());
+    zero_force_controller->m_.at(1).store(ui->id_ag2->text().toDouble());
+    zero_force_controller->m_.at(2).store(ui->id_ag3->text().toDouble());
+    zero_force_controller->m_.at(3).store(ui->id_ag4->text().toDouble());
+    zero_force_controller->m_.at(4).store(ui->id_ag5->text().toDouble());
+    zero_force_controller->m_.at(5).store(ui->id_ag6->text().toDouble());
+    zero_force_controller->m_.at(6).store(ui->id_ag7->text().toDouble());
+
     zero_force_controller->r_x_.at(0).store(ui->id_rx->text().toDouble());
-    // zero_force_controller->phi_g_.at(0).store(ui->id_phig->text().toDouble());
-    zero_force_controller->p_g_.at(0).store(ui->id_pg->text().toDouble());
-
-    zero_force_controller->a_g_.at(1).store(ui->id_ag2->text().toDouble());
     zero_force_controller->r_x_.at(1).store(ui->id_rx_2->text().toDouble());
-    // zero_force_controller->phi_g_.at(1).store(ui->id_phig2->text().toDouble());
-    zero_force_controller->p_g_.at(1).store(ui->id_pg2->text().toDouble());
-
-    zero_force_controller->a_g_.at(2).store(ui->id_ag3->text().toDouble());
     zero_force_controller->r_x_.at(2).store(ui->id_rx_3->text().toDouble());
-    // zero_force_controller->phi_g_.at(2).store(ui->id_phig3->text().toDouble());
-    zero_force_controller->p_g_.at(2).store(ui->id_pg3->text().toDouble());
-
-    zero_force_controller->a_g_.at(3).store(ui->id_ag4->text().toDouble());
     zero_force_controller->r_x_.at(3).store(ui->id_rx_4->text().toDouble());
-    // zero_force_controller->phi_g_.at(3).store(ui->id_phig4->text().toDouble());
-    zero_force_controller->p_g_.at(3).store(ui->id_pg4->text().toDouble());
-
-    zero_force_controller->a_g_.at(4).store(ui->id_ag5->text().toDouble());
     zero_force_controller->r_x_.at(4).store(ui->id_rx_5->text().toDouble());
-    // zero_force_controller->phi_g_.at(4).store(ui->id_phig5->text().toDouble());
-    zero_force_controller->p_g_.at(4).store(ui->id_pg5->text().toDouble());
-
-    zero_force_controller->a_g_.at(5).store(ui->id_ag6->text().toDouble());
     zero_force_controller->r_x_.at(5).store(ui->id_rx_6->text().toDouble());
-    // zero_force_controller->phi_g_.at(5).store(ui->id_phig6->text().toDouble());
-    zero_force_controller->p_g_.at(5).store(ui->id_pg6->text().toDouble());
-
-    zero_force_controller->a_g_.at(6).store(ui->id_ag7->text().toDouble());
     zero_force_controller->r_x_.at(6).store(ui->id_rx_7->text().toDouble());
-    // zero_force_controller->phi_g_.at(6).store(ui->id_phig7->text().toDouble());
-    zero_force_controller->p_g_.at(6).store(ui->id_pg7->text().toDouble());
   }
   if (!ui->id_tauf_en->isChecked())
   {
@@ -1267,5 +1291,33 @@ void MainWindow::updateControllerParam()
   zero_force_controller->k_gains_.at(5).store(ui->id_46->text().toDouble());
   zero_force_controller->k_gains_.at(6).store(ui->id_47->text().toDouble());
 
+  zero_force_controller->d_gains_.at(0).store(ui->id_51->text().toDouble());
+  zero_force_controller->d_gains_.at(1).store(ui->id_52->text().toDouble());
+  zero_force_controller->d_gains_.at(2).store(ui->id_53->text().toDouble());
+  zero_force_controller->d_gains_.at(3).store(ui->id_54->text().toDouble());
+  zero_force_controller->d_gains_.at(4).store(ui->id_55->text().toDouble());
+  zero_force_controller->d_gains_.at(5).store(ui->id_56->text().toDouble());
+  zero_force_controller->d_gains_.at(6).store(ui->id_57->text().toDouble());
+
   zero_force_controller->updateModelParam();
+}
+
+bool MainWindow::checkCstStatus(int this_idx)
+{
+  auto &g = controller::controller_data;
+  auto s  = g.cst_enable_status_.load();
+  if (s != 0 && s != this_idx)
+  {
+    printf("\n\033[1;31m无法使能, 当前CST程序(%d)运行中\033[0m\n", s);
+    return false;
+  }
+  else if (s == 0)
+  {
+    g.cst_enable_status_.store(this_idx);
+  }
+  else if (s == this_idx)
+  {
+    g.cst_enable_status_.store(0);
+  }
+  return true;
 }
