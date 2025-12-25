@@ -17,7 +17,7 @@ excute_motion_capture_data::excute_motion_capture_data(std::string &_motion_capt
   // 计算段数（假设所有关节具有相同的段数）
   pointNum             = filteredDataForAllJoints[0].size();
   cubicSplineSeriesNum = pointNum / pointNumOfOneCubicSplineSerie;
-  spdlog::info("point:{}, cubicSplineSeriesNum: {}", pointNum, cubicSplineSeriesNum);
+  spdlog::debug("point:{}, cubicSplineSeriesNum: {}", pointNum, cubicSplineSeriesNum);
 
   // 预先分配所有内存
   coefficentsOfCubicSplineSeries.resize(jointNum);

@@ -4,10 +4,11 @@
 #include <iostream>
 
 #include "controller/message.h"
+#include "controller/controller_data.h"
 
 namespace controller {
 // 构造函数
-SelfRobotModel::SelfRobotModel()
+SelfRobotModel::SelfRobotModel(ControllerData &data) : data_(data)
 {
   // clang-format off
         RPY_ << 1,-1, 0,

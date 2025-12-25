@@ -12,6 +12,7 @@
 #include "communication/MotionProtocol.h"
 #include "basic_struct.h"
 #include "device.h"
+#include "controller/controller_data.h"
 // 前向声明
 class HumanoidRobot;
 class CalculateClass;
@@ -536,47 +537,9 @@ inline GlobalData &global_data()
 }
 
 // ******************** Zhang Fan ******************************
-namespace controller {
-struct ControllerData {
-  std::array<std::atomic<double>, NUM_OF_JOINTS> q_zero;
-  std::array<std::atomic<double>, NUM_OF_JOINTS> q_save;
-
-  std::atomic<bool> zero_force_drag_enable;
-  std::atomic<bool> cst_test_enable;
-  std::atomic<bool> tau_g_enable;
-  std::atomic<bool> tau_f_enable;
-  std::atomic<bool> impedance_enable;
-  std::atomic<int> cst_enable_status_{0};
-
-  std::array<std::atomic<double>, 7> tau_impedance;
-
-  struct RealtimeData {
-    bool has_data     = false;
-    long long time_ms = 0;
-
-    std::array<double, NUM_OF_JOINTS> q;
-    std::array<double, NUM_OF_JOINTS> dq;
-    // std::array<double, 7> ddq;
-    std::array<double, NUM_OF_JOINTS> tau;
-    std::array<double, NUM_OF_JOINTS> tau_motor;
-
-    std::array<double, 16> O_T_EE;
-  };
-
-  std::array<RealtimeData, 2> data_buffers;
-  std::atomic<int> current_data_buffer = 0;
-
-  struct ControlCmd {
-    std::array<double, NUM_OF_JOINTS> tau_cmd;
-    std::array<double, NUM_OF_JOINTS> q_d;
-  };
-
-  std::array<ControlCmd, 2> control_cmd;
-  std::atomic<int> current_control_cmd;
-};
-
-extern ControllerData controller_data;
-
-}  // namespace controller
+namespace controller
+{
+  extern ControllerData controller_data;
+} // namespace controller
 
 #endif  // GLOBAL_DATA_H

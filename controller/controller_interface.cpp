@@ -1,0 +1,204 @@
+#include "controller/controller_interface.h"
+
+#include <spdlog/spdlog.h>
+
+#include <thread>
+
+#include "controller/message.h"
+
+namespace controller {
+ControllerThread::~ControllerThread()
+{
+  spdlog::info("控制器线程析构函数已执行");
+}
+
+void ControllerThread::run()
+{
+  const auto loop_period = std::chrono::milliseconds(1);  // 1ms周期
+  auto begin_time        = std::chrono::steady_clock::now();
+
+  while (true)
+  {
+    auto start_time = std::chrono::steady_clock::now();
+    int elapsed_ms  = std::chrono::duration_cast<std::chrono::milliseconds>(start_time - begin_time).count();
+
+    if (checkSignal()) { break; }
+
+    MODE current_mode = static_cast<MODE>(data_.current_mode.load());
+
+    if (current_mode != MODE::IDEL) { update(); }
+
+    // CST 模式功能：补偿/阻抗
+    if (current_mode == MODE::CST)
+    {
+      if (data_.cst_test_enable.load()) { zero_force_->startSinTorque(); }
+
+      const bool impedance_enabled = data_.impedance_enable.load();
+      const bool gravity_enabled   = data_.gravity_compensator_enable.load();
+      const bool friction_enabled  = data_.friction_compensator_enable.load();
+
+      auto reset_impendance_controller = [this]() {
+        controller_.reset();
+        data_.impedance_enable.store(false);
+        for (auto i = 0; i < 7; ++i)
+        {
+          data_.tau_impedance.at(i).store(0.0);
+        }
+      };
+
+      // 阻抗控制
+      if (impedance_enabled)
+      {
+        if (!controller_) { controller_ = std::make_unique<Controller>(data_); }
+        if (!controller_->runJointImpedanceOnce())
+        {
+          reset_impendance_controller();
+          spdlog::info("runJointImpedance ENDED by motion_cbk");
+        }
+        // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
+      }
+      else
+      {
+        if (controller_)
+        {
+          reset_impendance_controller();
+          spdlog::info("runJointImpedance ENDED by user");
+        }
+      }
+
+      // 重力补偿
+      robot_model_->updateGravity(gravity_enabled);
+
+      // 摩擦力补偿
+      if (friction_enabled && !impedance_enabled)
+      {
+        if (impedance_enabled)
+        {
+          // zero_force_->frictionCompensatorForImpedance();
+          printf("TODO: controller_interface.cpp:66");
+        }
+        else
+        {
+          zero_force_->computeFriction();
+          const double f1 = data_.tau_friction.at(0).load();
+          const double f2 = data_.tau_friction.at(1).load();
+          const double f3 = data_.tau_friction.at(2).load();
+          const double f4 = data_.tau_friction.at(3).load();
+          if (fabs(f1 + f2 + f3 + f4) > 0.1) printf("tau_friction: %.3f  %.3f  %.3f  %.3f\n", f1, f2, f3, f4);
+        }
+      }
+      else
+      {
+        for (auto i = 0; i < 7; ++i)
+        {
+          data_.tau_friction.at(i).store(0.0);
+        }
+      }
+
+      // 发送控制命令
+      std::array<double, 7> tau_out;
+      for (auto i = 0; i < 7; ++i)
+      {
+        if (!data_.cst_test_is_runing.load())
+        {
+          const double tau_gravity_i    = data_.tau_gravity.at(i).load();
+          const double tau_friction_i   = data_.tau_friction.at(i).load();
+          const double tau_impendance_i = data_.tau_impedance.at(i).load();
+
+          tau_out.at(i) = tau_gravity_i + tau_friction_i + tau_impendance_i;
+        }
+        else
+        {
+          const double tau_test_i = data_.tau_test.at(i).load();
+          tau_out.at(i)           = tau_test_i;
+        }
+      }
+      sendControlCmd(tau_out);
+    }
+
+    // CSV模式功能: 辨识
+    if (current_mode == MODE::CSV) {}
+
+    // 控制循环频率
+    auto end_time = std::chrono::steady_clock::now();
+    auto elapsed  = end_time - start_time;
+
+    if (elapsed < loop_period) { std::this_thread::sleep_for(loop_period - elapsed); }
+    else
+    {
+      // spdlog::warn("控制循环超时: {}us", std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count());
+    }
+  }
+  // spdlog::trace("ControllerThread::run() end");
+}
+
+inline bool ControllerThread::checkSignal()
+{
+  // 发生错误退出
+  if (data_.controller_error_flg.load())
+  {
+    spdlog::warn("发生错误，控制器线程自动结束");
+    return true;
+  }
+
+  // 任务结束退出
+  if (data_.controller_end_flg.load())
+  {
+    spdlog::debug("收到结束信号，控制器线程自动结束");
+    return true;
+  }
+
+  return false;
+}
+
+inline void ControllerThread::update()
+{
+  if (!data_.model_parameter_is_up_to_data.load())
+  {
+    std::array<double, 7> m, rx;
+    for (auto i = 0; i < 7; ++i)
+    {
+      m.at(i)  = data_.m.at(i).load();
+      rx.at(i) = data_.r_x.at(i).load();
+    }
+    robot_model_->setModelParam(m, rx);
+    data_.model_parameter_is_up_to_data.store(true);
+    spdlog::info("model_parameter_is_up_to_data");
+  }
+  updateModelPosition();
+
+  updateRobotState();
+}
+
+inline void ControllerThread::sendControlCmd(std::array<double, 7> tau_cmd)
+{
+  int write_idx = 1 - data_.current_control_cmd.load();
+
+  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  {
+    data_.control_cmd[write_idx].tau_cmd.at(i) = tau_cmd.at(i);
+  }
+
+  data_.current_control_cmd.store(write_idx);
+}
+
+// 更新RobotState
+void ControllerThread::updateRobotState() {}
+
+void ControllerThread::updateModelPosition()
+{
+  auto q = controller_data.data_buffers[controller_data.current_data_buffer.load()].q;
+  std::array<double, NUM_OF_JOINTS> q_out;
+
+  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  {
+    q_out.at(i) = q.at(i) - controller_data.q_zero.at(i).load();
+  }
+
+  // printf("ControllerThread::updateModelPosition  q_zero0:%.3f, q_out0:%.3f\n", controller_data.q_zero.at(0).load(),
+  // q_out.at(0));
+
+  robot_model_->updateJoints(q_out);
+}
+
+}  // namespace controller

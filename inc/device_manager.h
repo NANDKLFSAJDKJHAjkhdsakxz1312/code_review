@@ -33,7 +33,16 @@ class JointManager {
 
   bool loadFromYaml(const std::string &config_path);
   void debugJointStatus() const;
-  bool saveZeroPosition();
+  bool saveZeroPosition(); //fan
+  const std::array<double, NUM_OF_JOINTS> getZeroPositionRAD()
+  {
+    std::array<double, NUM_OF_JOINTS> zero;
+    for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+    {
+      zero.at(i) = joints_.at(i).params.zero_position_deg / 180 * M_PI; 
+    }
+    return zero;
+  } // fan
 
   /*
    * @brief 加载关节参数到实例
@@ -318,7 +327,7 @@ class HandManager {
       }
       else
       {
-        spdlog::trace("跳过无效手部: 索引 {}", i);
+        // spdlog::trace("跳过无效手部: 索引 {}", i);
       }
     }
   }
@@ -334,7 +343,7 @@ class HandManager {
       }
       else
       {
-        spdlog::trace("跳过无效手部: 索引 {}", i);
+        // spdlog::trace("跳过无效手部: 索引 {}", i);
       }
     }
   }
@@ -361,6 +370,10 @@ class DeviceManager {
   DeviceManager() : initialized_(false) {}
 
   void saveZeroPosition(){jointManager_.saveZeroPosition();} // fan
+  const std::array<double, NUM_OF_JOINTS> getZeroPositionRAD()
+  {
+    return jointManager_.getZeroPositionRAD();
+  }
 
   /**
    * @brief 从YAML配置文件加载所有设备配置

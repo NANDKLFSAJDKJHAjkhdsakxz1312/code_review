@@ -2,12 +2,13 @@
 #include <Eigen/Dense>
 
 #include "controller/robot_state.h"
+#include "controller/controller_data.h"
 
 namespace controller {
 
 class SelfRobotModel {
  public:
-  SelfRobotModel();
+  explicit SelfRobotModel(ControllerData &data);
   ~SelfRobotModel() = default;
 
   void setModelParam(std::array<double, 7> m, std::array<double, 7> rx);
@@ -24,14 +25,16 @@ class SelfRobotModel {
   // Eigen::Matrix<double, 7, 3> getJointVelocityJacobian(int32_t joint_idx);
   double getJointGravityTorque(int32_t joint_idx);
 
-  const std::array<double, 7> gravity() noexcept
+  void updateGravity(const bool cmd) noexcept
   {
-    std::array<double, 7> output = {0.0};
     for (auto i = 0; i < 7; ++i)
     {
-      output.at(i) = getJointGravityTorque(i);
+      if (cmd) { data_.tau_gravity.at(i) = getJointGravityTorque(i); }
+      else
+      {
+        data_.tau_gravity.at(i) = 0.0;
+      }
     }
-    return output;
   };  // fan gravity
 
   std::array<double, 7> gravity(RobotState &s, const std::array<double, 3> &gravity_earth = {{0., 0., -9.81}}) noexcept
@@ -55,8 +58,10 @@ class SelfRobotModel {
   void updateEndEffectorPose(const RobotState &s) {};  // fan updateEndEffectorPose
 
   const std::array<double, 7> getMass() const noexcept { return m_; }
+  const std::array<double, 7> getPosition() const noexcept { return q_; }
 
  private:
+  ControllerData &data_;
   std::array<Eigen::Matrix4d, 7> T_;
 
   std::array<Eigen::Matrix4d, 7> T_base_to_joint_origin_;

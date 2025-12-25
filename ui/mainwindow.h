@@ -14,8 +14,9 @@
 
 #include "GlobalData.h"
 #include "calculate.h"
-#include "controller/identifier.h"
-#include "controller/zero_force_drag.h"
+#include "controller/identifier.h"// TODO 统一替换为controller_interface后移除
+#include "controller/zero_force_drag.h" // TODO 统一替换为controller_interface后移除
+#include "controller/controller_interface.h"
 #include "humanoidrobot.h"
 #include "communication/MotionCommunicator.h"
 QT_BEGIN_NAMESPACE
@@ -33,15 +34,10 @@ class MainWindow : public QMainWindow {
 
  private slots:
   void on_chk_enable_status_stateChanged(int arg1);
-
   void on_chk_task_status_stateChanged(int arg1);
-
   void on_combo_trajectory_file_currentIndexChanged(int index);
-
   void on_speedFactorSlider_valueChanged(int value);
-
   void on_chk_processing_status_stateChanged(int arg1);
-
   void on_btn_return_to_zero_clicked();
 
   // 正弦波测试相关槽函数
@@ -52,13 +48,9 @@ class MainWindow : public QMainWindow {
   // void on_comboBoxModeChoose_currentIndexChanged(int index);
 
   void initLogger();
-
   void start_recv_data();
-
   void on_comboBoxPoseChoose_currentIndexChanged(int index);
-
   void on_checkBoxTorque_stateChanged(int state);
-
   void on_radioButton_CSP_clicked();
   void on_radioButton_CSV_clicked();
   void on_radioButton_CST_clicked();
@@ -68,6 +60,7 @@ class MainWindow : public QMainWindow {
   std::unique_ptr<HumanoidRobot> myRobot;       // 智能指针
   std::unique_ptr<CalculateClass> myCalculate;  // 智能指针
   GlobalData &m_globalData;
+  controller::ControllerData &controller_data_;
   MotionCommunicator com_handler;
   // TaskInitParams *taskParams = nullptr;
 
@@ -159,10 +152,12 @@ class MainWindow : public QMainWindow {
     }
   }
 
-  std::unique_ptr<controller::ZeroForce> zero_force_controller;
+  std::unique_ptr<controller::ControllerInterface> controller_interface_;
+  // std::unique_ptr<controller::ZeroForce> zero_force_controller; // TODO 统一替换为controller_interface后移除
 
   int identify_joint_idx_ = 0;
   bool zero_is_set_       = false;
+  bool zero_is_read_      = false;
   bool is_self_encoder_   = false;
   int spd_log_level_      = 2;
 

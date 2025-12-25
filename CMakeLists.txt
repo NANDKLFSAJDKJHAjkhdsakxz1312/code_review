@@ -80,6 +80,7 @@ add_executable(ws_ZDL_EC_MoveCapture
     ecmaster/ecmaster.cpp
     ecmaster/config_parser.cpp
 
+    controller/controller_interface.cpp
     controller/identifier.cpp
     controller/zero_force_drag.cpp
     controller/my_robot_model.cpp

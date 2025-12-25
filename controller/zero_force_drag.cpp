@@ -1,37 +1,20 @@
 #include "controller/zero_force_drag.h"
 
-#include <GlobalData.h>
+#include <spdlog/spdlog.h>
 
+#include <iostream>
 #include <thread>
 
-#include "controller/message.h"
+#include "controller/controller_data.h"
 #include "controller/csv_saver.hpp"
+#include "controller/message.h"
 
 namespace controller {
-
-ZeroForce::ZeroForce()
-{
-  // model_      = std::make_unique<SelfRobotModel>();
-  controller_ = std::make_unique<Controller>();
-  // controller_->setDefaultBehavior();
-  // controller_->runCartesianPoseImpedance();
-  // controller_->runJointImpedance();
-  // model_->m_.at(1) = 7.28;
-  // model_->r_.at(1) = {0.16, 0, 0};
-  // model_->m_.at(3) = 2.03;
-  // model_->r_.at(3) = {0.18, 0, 0};
-  // model_->m_.at(6) = 0.78;
-  // model_->r_.at(6) = {0.24, 0, 0};
-  // std::array<double, 7> m = {0, 7.28, 0, 2.03, 0, 0, 0.78};
-  // std::array<double, 7> r = {0, 0.16, 0, 0.18, 0, 0, 0.24};
-  // model_->setModelParam(m, r);
-}
-
 void ZeroForce::loadParameters() {}
 
 void ZeroForce::setGravity(int value)
 {
-  for (auto &g : gravity_value_)
+  for (auto& g : gravity_value_)
   {
     g.store(value);
   }
@@ -47,7 +30,7 @@ void ZeroForce::setGravity(std::array<double, NUM_OF_JOINTS> values)
 
 void ZeroForce::setFriction(int value)
 {
-  for (auto &f : friction_value_)
+  for (auto& f : friction_value_)
   {
     f.store(value);
   }
@@ -63,22 +46,16 @@ void ZeroForce::setFriction(std::array<double, NUM_OF_JOINTS> values)
 
 bool ZeroForce::enableController(bool cmd)
 {
-  printf("enableController cmd:%d\n",cmd);
+  printf("enableController cmd:%d\n", cmd);
   zero_force_drag_enable_.store(cmd);
   bool res = true;
-  if(cmd)
-  {
-   res = startThread();
-  }
+  if (cmd) { res = startThread(); }
   return res;
 }
 
 void ZeroForce::enableImpedanceController(bool cmd)
 {
-  if (cmd)
-  {
-    startJointImpedanceThread();
-  }
+  if (cmd) { startJointImpedanceThread(); }
 
   controller_data.impedance_enable.store(cmd);
   impedance_controller_enable_.store(cmd);
@@ -128,7 +105,6 @@ void ZeroForce::run()
       printf("ZeroForce::run() return 1\n");
       return;
     }
-      
 
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
@@ -183,13 +159,10 @@ void ZeroForce::updateModelParam()
 
 void ZeroForce::runGravityCompensator()
 {
-  if (gravity_compensator_enable_)
-  {
-    gravityCompensator();
-  }
+  if (gravity_compensator_enable_) { gravityCompensator(); }
   else
   {
-    for (auto &v : gravity_value_)
+    for (auto& v : gravity_value_)
     {
       v.store(0.0);
     }
@@ -200,10 +173,7 @@ void ZeroForce::runFrictionCompensator()
 {
   if (friction_compensator_enable_)
   {
-    if (impedance_controller_enable_.load())
-    {
-      frictionCompensatorForImpedance();
-    }
+    if (impedance_controller_enable_.load()) { frictionCompensatorForImpedance(); }
     else
     {
       frictionCompensator();
@@ -211,7 +181,7 @@ void ZeroForce::runFrictionCompensator()
   }
   else
   {
-    for (auto &f : friction_value_)
+    for (auto& f : friction_value_)
     {
       f.store(0.0);
     }
@@ -245,10 +215,7 @@ inline void ZeroForce::sendControlCmd()
 
     double tau_out = tau_friction + tau_grvaity;
 
-    if (impedance_controller_enable_.load())
-    {
-      tau_out += controller_data.tau_impedance.at(i).load();
-    }
+    if (impedance_controller_enable_.load()) { tau_out += controller_data.tau_impedance.at(i).load(); }
     // if (i == 0)
     // {
     //   printf("joint%d: tau_offset%.3f\n", i, tau_out - controller_data.control_cmd[1 - write_idx].tau_cmd.at(i));
@@ -276,10 +243,64 @@ void ZeroForce::gravityCompensator()
   }
 }
 
+void ZeroForce::computeFriction()
+{
+  const auto tau = data_.data_buffers[controller_data.current_data_buffer.load()].tau;
+  const auto dq  = data_.data_buffers[controller_data.current_data_buffer.load()].dq;
+  const auto& fc = data_.fc;
+  const auto& g  = data_.tau_gravity;
+  auto& f_out    = data_.tau_friction;
+
+  std::array<double, 7> tau_f;
+
+  // TODO tau_filted
+  std::array<double, 7> tau_filted;
+
+  for (auto i = 0; i < 7; ++i)
+  {
+    const double taui       = tau.at(i) / 1.63 - data_.tau_friction.at(i).load();
+    const double gi         = g.at(i);
+    const double tau_offset = gi - taui;  // if move positive, than tau_offset > 0.
+    const double dqi        = dq.at(i);
+    double tau_threshold;
+    if (i == 2 || i == 5 || i == 6) { tau_threshold = 1.0; }
+    else
+    {
+      tau_threshold = 3.0;
+    }
+
+    if (tau_offset > tau_threshold)
+    {
+      tau_f.at(i) = fc.at(i).load();
+
+      // if (i == 5)
+      // {
+      //   spdlog::info("+++joint:{}, tau_sensor:{:.3f}, tau_offset:{:.3f}, tau_f: {:.3f}", i, tau.at(0), tau_offset,
+      //   tau_f.at(0));
+      // }
+    }
+    else if (tau_offset < -tau_threshold) { tau_f.at(i) = -fc.at(i).load(); }
+    else if (std::abs(dqi) < 0.1) { tau_f.at(i) = 0.0; }
+
+    f_out.at(i).store(tau_f.at(i));
+  }
+}
+
 void ZeroForce::frictionCompensator()
 {
   auto tau = controller_data.data_buffers[controller_data.current_data_buffer.load()].tau;
   auto dq  = controller_data.data_buffers[controller_data.current_data_buffer.load()].dq;
+
+  std::array<double, NUM_OF_JOINTS> tau_filted;
+
+  // if (cutoff_frequency_ < kMaxCutoffFrequency)
+  // {
+  //   for (size_t i = 0; i < 7; i++)
+  //   {
+  //     tau_filted[i] = lowpassFilter(kDeltaT, tau[i], previous_joint_position[i], cutoff_frequency_);
+  //   }
+  // }
+
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
     double taui       = tau.at(i) / p_out_.at(0) - friction_value_.at(i).load();
@@ -287,33 +308,27 @@ void ZeroForce::frictionCompensator()
     double tau_offset = gi - taui;  // if move positive, than tau_offset > 0.
     double dqi        = dq.at(i);
     double tau_threshold;
-    if (i == 5 & i == 6)
-    {
-      tau_threshold = 1.0;
-    }
+    if (i == 5 & i == 6) { tau_threshold = 1.0; }
     else
     {
       tau_threshold = 3.0;
     }
 
-    if (tau_offset > 3.0)
+    if (tau_offset > tau_threshold)
     {
       if (i == 2)
-        printf(YELLOW "\n+++   , joint:%d, tau:%.3f, g:%.3f, tau_offset:%.3f, fc:%.3f" RESET, i, taui, gi,
-               tau_offset, fc_.at(i).load());
+        printf(YELLOW "\n+++   , joint:%d, tau:%.3f, g:%.3f, tau_offset:%.3f, fc:%.3f" RESET, i, taui, gi, tau_offset,
+               fc_.at(i).load());
       friction_value_.at(i).store(fc_.at(i).load());
     }
-    else if (tau_offset < -3.0)
+    else if (tau_offset < -tau_threshold)
     {
       if (i == 2)
-        printf(BLUE "\n---   , joint:%d, tau:%.3f, g:%.3f, tau_offset:%.3f, fc:%.3f" RESET, i, taui, gi,
-               tau_offset, fc_.at(i).load());
+        printf(BLUE "\n---   , joint:%d, tau:%.3f, g:%.3f, tau_offset:%.3f, fc:%.3f" RESET, i, taui, gi, tau_offset,
+               fc_.at(i).load());
       friction_value_.at(i).store(-fc_.at(i).load());
     }
-    else if (std::abs(dqi) < 0.1)
-    {
-      friction_value_.at(i).store(0.0);
-    }
+    else if (std::abs(dqi) < 0.1) { friction_value_.at(i).store(0.0); }
   }
 }
 
@@ -323,14 +338,8 @@ void ZeroForce::frictionCompensatorForImpedance()
   {
     double tau_imp = controller_data.tau_impedance.at(i).load();
     double fc      = fc_.at(i).load();
-    if (tau_imp > 2.0)
-    {
-      friction_value_.at(i).store(fc);
-    }
-    else if (tau_imp < -2.0)
-    {
-      friction_value_.at(i).store(-fc);
-    }
+    if (tau_imp > 2.0) { friction_value_.at(i).store(fc); }
+    else if (tau_imp < -2.0) { friction_value_.at(i).store(-fc); }
     else if (tau_imp > 1.0 || tau_imp < -1.0)
     {
       double t     = std::abs(tau_imp) - 1.0;  // 在 [0, 1] 范围内
@@ -345,6 +354,22 @@ void ZeroForce::frictionCompensatorForImpedance()
   }
 }
 
+void ZeroForce::startSinTorque()
+{
+  if (!cst_test_is_runing_)
+  {
+    cst_test_is_runing_ = true;
+    data_.cst_test_is_runing.store(true);
+    const double amp  = data_.cst_test_amp.load();
+    const double freq = data_.cst_test_freq.load();
+    runSinTorque(amp, freq);
+  }
+  // else
+  // {
+  // spdlog::warn("cst_test_is_runing");
+  // }
+}
+
 void ZeroForce::runSinTorque(const double amp, const double freq) noexcept
 {
   if (zero_force_drag_enable_.load())
@@ -355,52 +380,53 @@ void ZeroForce::runSinTorque(const double amp, const double freq) noexcept
 
   auto sin_cycle = [this, amp, freq]() {
     const int col_size = 6;
-    constexpr int JOINT_USING = 0;
+    int joint_idx      = data_.cst_test_joint.load();
     CsvSaver<col_size> csv_saver("/home/root/cst_test_data.csv");
     std::array<std::string, col_size> headers{"time_ms", "q", "dq", "tau_sensor", "tau_motor", "tau_send"};
     csv_saver.writeHeaders(headers);
 
-    auto start_time = std::chrono::steady_clock::now();
-    auto &g         = controller::controller_data;
-
-    std::array<double, 7> torque_zero{0.0};
-    controller_data.control_cmd[0].tau_cmd = torque_zero;
-    controller_data.control_cmd[1].tau_cmd = torque_zero;
+    auto start_time          = std::chrono::steady_clock::now();
+    long long time_ms_beging = data_.data_buffers[data_.current_data_buffer.load()].time_ms;
 
     while (std::chrono::steady_clock::now() - start_time < std::chrono::seconds(10))
     {
       double t      = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_time).count();
       double torque = amp * std::sin(2 * M_PI * freq * t);
       // 设置力矩
-      int write_idx = 1 - controller_data.current_control_cmd.load();
-
-      controller_data.control_cmd[write_idx].tau_cmd.at(JOINT_USING) = torque;
-      controller_data.current_control_cmd.store(write_idx);
-      printf("sin_tau:%.3f\n", torque);
+      data_.tau_test.at(joint_idx).store(torque);
+      // printf("sin_tau:%.3f\n", torque);
 
       // save as csv
-      bool has_data = g.data_buffers[g.current_data_buffer.load()].has_data;
+      bool has_data = data_.data_buffers[data_.current_data_buffer.load()].has_data;
       if (has_data)
       {
-        long long time_ms = g.data_buffers[g.current_data_buffer.load()].time_ms;
-        double q          = g.data_buffers[g.current_data_buffer.load()].q.at(JOINT_USING);
-        double dq         = g.data_buffers[g.current_data_buffer.load()].dq.at(JOINT_USING);
-        double tau        = g.data_buffers[g.current_data_buffer.load()].tau.at(JOINT_USING);
-        double tau_motor  = g.data_buffers[g.current_data_buffer.load()].tau_motor.at(JOINT_USING);
-        double tau_send   = g.control_cmd[g.current_control_cmd.load()].tau_cmd.at(JOINT_USING);
-        g.data_buffers[g.current_data_buffer.load()].has_data = false;
+        long long time_ms = data_.data_buffers[data_.current_data_buffer.load()].time_ms;
+        double q          = data_.data_buffers[data_.current_data_buffer.load()].q.at(joint_idx);
+        double dq         = data_.data_buffers[data_.current_data_buffer.load()].dq.at(joint_idx);
+        double tau        = data_.data_buffers[data_.current_data_buffer.load()].tau.at(joint_idx);
+        double tau_motor  = data_.data_buffers[data_.current_data_buffer.load()].tau_motor.at(joint_idx);
+        double tau_send   = data_.control_cmd[data_.current_control_cmd.load()].tau_cmd.at(joint_idx);
+        data_.data_buffers[data_.current_data_buffer.load()].has_data = false;
 
-        std::array<double, col_size> row_data = {static_cast<double>(time_ms), q, dq, tau, tau_motor, tau_send};
+        std::cout << time_ms << " " << static_cast<double>(time_ms - time_ms_beging) << "\n";
+
+        std::array<double, col_size> row_data = {
+            static_cast<double>(time_ms - time_ms_beging), q, dq, tau, tau_motor, tau_send};
         csv_saver.writeRow(row_data);
       }
 
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 
-    controller_data.control_cmd[0].tau_cmd = torque_zero;
-    controller_data.control_cmd[1].tau_cmd = torque_zero;
-    g.cst_enable_status_.store(0);
-    g.cst_test_enable.store(false);
+    for (auto i = 0; i < 7; ++i)
+    {
+      data_.tau_test.at(i).store(0.0);
+    }
+
+    data_.cst_enable_status_.store(false);
+    data_.cst_test_enable.store(false);
+    data_.cst_test_is_runing.store(false);
+    cst_test_is_runing_ = false;
     printf(YELLOW "runSinTorque finished\n" RESET);
   };
   std::thread t(sin_cycle);

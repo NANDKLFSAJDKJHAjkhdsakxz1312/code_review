@@ -11,8 +11,9 @@
 #include <exception>
 #include <fstream>
 
-#include "GlobalData.h"
+#include "controller/controller_data.h"
 #include "controller/message.h"
+#include <spdlog/spdlog.h>
 
 namespace controller {
 
@@ -46,15 +47,15 @@ try
   // todo 908 这里 update robot_state,franka是从机械臂接收的state,同一函数实现控制命令发送
   // 需要给一个初值
 
-  info_message("ControlLoop<T>::run()");
-  robot_state_->O_T_EE[0]  = 1.0;
-  robot_state_->O_T_EE[5]  = 1.0;
-  robot_state_->O_T_EE[10] = 1.0;
-  robot_state_->O_T_EE[15] = 1.0;
+  // info_message("ControlLoop<T>::run()");
+  // robot_state_->O_T_EE[0]  = 1.0;
+  // robot_state_->O_T_EE[5]  = 1.0;
+  // robot_state_->O_T_EE[10] = 1.0;
+  // robot_state_->O_T_EE[15] = 1.0;
 
-  robot_state_->O_T_EE[12] = 1.1;
-  robot_state_->O_T_EE[13] = 1.2;
-  robot_state_->O_T_EE[14] = 1.3;
+  // robot_state_->O_T_EE[12] = 1.1;
+  // robot_state_->O_T_EE[13] = 1.2;
+  // robot_state_->O_T_EE[14] = 1.3;
 
   Duration previous_time{};
 
@@ -79,10 +80,11 @@ try
 
       bool b = spinControl(*robot_state_, robot_state_->time - previous_time);
 
+      // printf("time_offset:%.3f\n", robot_state_->time - previous_time);
       // todo 这里发送信号到PDO
       cycle_flg     = a && b;
       previous_time = robot_state_->time;
-      // printf("previous_time:%.3f\n", previous_time);
+
       // todo 905 update robot_state
     }
 
@@ -99,14 +101,43 @@ try
     // robot_.finishMotion(motion_id_, &motion_command, nullptr);
   }
 
-} catch (...)
+} catch (...) { throw; }
+
+template <typename T>
+bool ControlLoop<T>::spinOnce()
 {
-  throw;
+  // spdlog::trace("spinOnce()");
+  if(!is_inited_)
+  {
+    start_time_ = std::chrono::steady_clock::now();
+    is_inited_ = true;
+  }
+  bool cycle_flg = true;
+
+  if (control_callback_)
+  {
+    robot_state_->time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
+        std::chrono::steady_clock::now() - start_time_);
+
+    bool a = spinMotion(*robot_state_, robot_state_->time - previous_time_);
+
+    bool b = spinControl(*robot_state_, robot_state_->time - previous_time_);
+
+
+    cycle_flg = a && b;
+
+    previous_time_ = robot_state_->time;
+  }
+  else
+  {
+  }
+  return cycle_flg;
 }
 
 template <typename T>
 bool ControlLoop<T>::spinControl(RobotState &robot_state, Duration time_step)
 {
+  // spdlog::trace("spinControl");
   Torques control_output = control_callback_(robot_state, time_step);
   if (cutoff_frequency_ < kMaxCutoffFrequency)
   {
@@ -116,10 +147,7 @@ bool ControlLoop<T>::spinControl(RobotState &robot_state, Duration time_step)
           lowpassFilter(kDeltaT, control_output.tau_J[i], robot_state.tau_J_d[i], cutoff_frequency_);
     }
   }
-  if (limit_rate_)
-  {
-    control_output.tau_J = limitRate(kMaxTorqueRate, control_output.tau_J, robot_state.tau_J_d);
-  }
+  if (limit_rate_) { control_output.tau_J = limitRate(kMaxTorqueRate, control_output.tau_J, robot_state.tau_J_d); }
 
   checkFinite(control_output.tau_J);
 
@@ -127,7 +155,7 @@ bool ControlLoop<T>::spinControl(RobotState &robot_state, Duration time_step)
   // send tau_J to controller_data
   for (size_t i = 0; i < 7; ++i)
   {
-    controller_data.tau_impedance.at(i).store(control_output.tau_J.at(i));
+    robot_state.tau_J_d = control_output.tau_J;
   }
 
   return !control_output.motion_finished;
@@ -204,19 +232,13 @@ void ControlLoop<CartesianPose>::convertMotion(const CartesianPose &motion, Robo
   if (!initialized_filter_)
   {
     previous_cartesian_pose = O_T_EE_c;
-    if (motion.hasElbow())
-    {
-      previous_elbow_pose = motion.elbow;
-    }
+    if (motion.hasElbow()) { previous_elbow_pose = motion.elbow; }
     initialized_filter_ = true;
   }
   else
   {
     previous_cartesian_pose = robot_state.O_T_EE_c;
-    if (motion.hasElbow())
-    {
-      previous_elbow_pose = robot_state.elbow_c;
-    }
+    if (motion.hasElbow()) { previous_elbow_pose = robot_state.elbow_c; }
   }
 
   if (cutoff_frequency_ < kMaxCutoffFrequency)

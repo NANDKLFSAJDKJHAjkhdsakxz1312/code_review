@@ -87,7 +87,9 @@ class HumanoidRobot {
 
   // *********** Zhang Fan *************
  public:
-  void saveZeroPosition(){m_deviceManager.saveZeroPosition();};
+  void saveZeroPosition(){m_deviceManager.saveZeroPosition();}
+  [[nodiscard]] const std::array<double, NUM_OF_JOINTS> getZeroPositionRAD() 
+  {return m_deviceManager.getZeroPositionRAD(); }
 
  private:
   bool cstDefaultOutput();

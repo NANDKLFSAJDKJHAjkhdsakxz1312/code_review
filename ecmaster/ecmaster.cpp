@@ -163,7 +163,7 @@ bool ecmaster::start()
         // 调用配置回调函数（如果已设置）
         if (config_callback_)
         {
-            spdlog::info("Calling config callback function");
+            spdlog::debug("Calling config callback function");
             config_callback_();
         }
 
@@ -197,14 +197,14 @@ bool ecmaster::start()
         // 这一步几乎没有延迟，保证了从站立刻收到数据，防止 DC 超时
         send_frames_ = true;
 
-        spdlog::info("Master activated, Sync frames started. Mapping addresses...");
+        spdlog::debug("Master activated, Sync frames started. Mapping addresses...");
 
         // 5. 执行耗时的地址绑定 (此时依然在发全 0 数据)
         // 这里的耗时不再会影响 DC 同步了！
         process_data_size_ = ecrt_domain_size(domain1);
         updatePdoEntryAddresses();
 
-        spdlog::info("Address mapping done. Enabling logic.");
+        spdlog::debug("Address mapping done. Enabling logic.");
 
         // 6. 最后开启用户逻辑
         // 此时 domain1_pd 和 程序变量的映射已建立，可以安全读写了
@@ -362,7 +362,7 @@ ec_slave_config_t *ecmaster::configureSlave(const SlaveConfig &slave_config)
         }
         else
         {
-            spdlog::info("从站 {} 配置DC, 偏移值设为: {}ns",
+            spdlog::debug("从站 {} 配置DC, 偏移值设为: {}ns",
                          slave_config.position, config_->cycle_time_ns / 3);
         }
 

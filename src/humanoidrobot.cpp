@@ -105,8 +105,8 @@ void HumanoidRobot::taskInfo_Set()
   try
   {
     // 0. 绑定退出信号处理函数
-    std::signal(SIGINT, &stop);
-    std::signal(SIGTERM, &stop);
+    // std::signal(SIGINT, &stop);
+    // std::signal(SIGTERM, &stop);
 
         // 1. 加载配置
         // auto config = ConfigParser::loadMasterConfigFromFile("../config/config_master.yaml");
@@ -136,7 +136,7 @@ void HumanoidRobot::taskInfo_Set()
 
 void HumanoidRobot::taskConfigCallback_set()
 {
-  spdlog::info("set_config_callback!!!");
+  spdlog::debug("set_config_callback!!!");
   // 注册Config回调
   mainTask->set_config_callback([this]() {
     m_deviceManager.getJointManager().forEachJoint([&](Joint &joint, size_t index) {
@@ -194,11 +194,11 @@ void HumanoidRobot::taskConfigCallback_set()
       {
         success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value, joint.card_slave_id,
                                                     {static_cast<uint16_t>(joint.torque_addr), 0});
-        spdlog::info("torque_addr PDO for : 0x{:04x}", joint.torque_addr);
+        spdlog::debug("torque_addr PDO for : 0x{:04x}", joint.torque_addr);
 
         success &= mainTask->try_register_pdo_entry(joint.data.brake_ctrl, joint.card_slave_id,
                                                     {static_cast<uint16_t>(joint.brake_addr), 0});
-        spdlog::info("brake_addr PDO for : 0x{:04x}", joint.brake_addr);
+        spdlog::debug("brake_addr PDO for : 0x{:04x}", joint.brake_addr);
       }
       else if (joint.brand == JointBrand::TI5)
       {
@@ -212,7 +212,7 @@ void HumanoidRobot::taskConfigCallback_set()
       }
       else
       {
-        spdlog::info("PDO注册成功 for 关节: {}-从站 ID: {}", joint.getId(), joint.getSlaveId());
+        spdlog::debug("PDO注册成功 for 关节: {}-从站 ID: {}", joint.getId(), joint.getSlaveId());
       }
     });
 
@@ -268,7 +268,7 @@ void HumanoidRobot::taskConfigCallback_set()
 
 void HumanoidRobot::taskReceiveCallback_set()
 {
-  spdlog::info("set_receive_callback!!!");
+  spdlog::debug("set_receive_callback!!!");
   static int stopSig_count = 0;
   // 读取状态字状态，如果有错误码，则打印，并进行急停
   mainTask->set_receive_callback([this]() {
@@ -284,7 +284,7 @@ void HumanoidRobot::taskReceiveCallback_set()
 
 void HumanoidRobot::taskCycleCallback_set()
 {
-  spdlog::info("set_cycle_callback!!!");
+  spdlog::debug("set_cycle_callback!!!");
 
   mainTask->set_cycle_callback([this]() {
     // spdlog::info("in cycle call back");
@@ -364,7 +364,7 @@ void HumanoidRobot::taskCycleCallback_set()
 void HumanoidRobot::taskTestCallback_set()
 {
   // 暂未使用
-  spdlog::info("set_send_callback!!!");
+  spdlog::debug("set_send_callback!!!");
   mainTask->set_test_callback([this]() {
 
   });
@@ -983,7 +983,7 @@ void HumanoidRobot::updateJointParamsToGlobal()
         static_cast<int>(index), joint.zero_position_CNT, joint.params.ratio, joint.params.round_flag
 
     );
-    spdlog::info("更新关节 {} 参数到共享数据区: offset={}, ratio={}, round_flag={}", index, joint.zero_position_CNT,
+    spdlog::debug("更新关节 {} 参数到共享数据区: offset={}, ratio={}, round_flag={}", index, joint.zero_position_CNT,
                  joint.params.ratio, joint.params.round_flag);
   });
 }
@@ -1023,6 +1023,10 @@ void HumanoidRobot::updateControllerData()
     // spdlog::info("posRad");
     g.data_buffers[write_idx].dq.at(i) = m_deviceManager.getJointManager().getJointVelRad(i);
     // spdlog::info("velrad");
+    // if(i == 0)
+    // {
+    //   printf("%.3f\n",g.data_buffers[write_idx].dq.at(i));
+    // }
     g.data_buffers[write_idx].tau.at(i) = m_deviceManager.getJointManager().getJointTau(i);
     // spdlog::info("jointtau");
     g.data_buffers[write_idx].tau_motor.at(i) = m_deviceManager.getJointManager().getJointTauMotor(i);

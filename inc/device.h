@@ -23,7 +23,7 @@ class Device {
   int getAlias() const { return alias_; }
   void setValid(bool status) { is_valid_ = status; }
 
-  protected: // TODO
+  protected:
   int id_;
   int slave_id_;
   bool is_valid_;

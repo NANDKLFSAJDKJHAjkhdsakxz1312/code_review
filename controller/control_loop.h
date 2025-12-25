@@ -11,8 +11,15 @@
 
 namespace controller {
 
+// ControlLoop 基类
+class BaseControlLoop {
+public:
+    virtual ~BaseControlLoop() = default;
+    virtual bool spinOnce() = 0;
+};
+
 template <typename T>
-class ControlLoop {
+class ControlLoop : public BaseControlLoop{
  public:
   using ControlCallback         = std::function<Torques(RobotState &, Duration)>;
   using MotionGeneratorCallback = std::function<T(RobotState &, Duration)>;
@@ -21,6 +28,8 @@ class ControlLoop {
               std::shared_ptr<RobotState> robot_state, bool limit_rate, double cutoff_frequency);
 
   void run();
+
+  bool spinOnce() override;
 
  protected:
   bool spinControl(RobotState &robot_state, Duration time_step);
@@ -36,6 +45,9 @@ class ControlLoop {
   const bool   limit_rate_       = false;
   const double cutoff_frequency_ = 100.0;
   uint32_t     motion_id_        = 0;
+  bool is_inited_{false};
+  std::chrono::steady_clock::time_point start_time_;
+  Duration previous_time_{};
 
   void convertMotion(const T &motion, RobotState &robot_state);
 

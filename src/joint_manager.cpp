@@ -502,17 +502,17 @@ void JointManager::setTargetTorque_NM(int joint_id, double target_torque)
   }
 
   // 检查实际位置是否超出限位范围
-  if (joints_[joint_id].data.position_actual_value)
-  {
-    int32_t actual_position = *joints_[joint_id].data.position_actual_value;
+  // if (joints_[joint_id].data.position_actual_value)
+  // {
+  //   int32_t actual_position = *joints_[joint_id].data.position_actual_value;
 
-    if (isPositionExceedingLimits(joint_id, actual_position))
-    {
-      spdlog::warn("关节 {} 实际位置 {} 超出限位范围，目标力矩归零", joint_id, actual_position);
-      *joints_[joint_id].data.target_torque = 0;
-      return;
-    }
-  }
+  //   if (isPositionExceedingLimits(joint_id, actual_position))
+  //   {
+  //     spdlog::warn("关节 {} 实际位置 {} 超出限位范围，目标力矩归零", joint_id, actual_position);
+  //     *joints_[joint_id].data.target_torque = 0;
+  //     return;
+  //   }
+  // }
 
   if (joint_id == 0)
   {
@@ -592,7 +592,7 @@ const double JointManager::getJointVelRad(size_t index) const
   const auto &roundNum = joint->roundNum_CNT;
 
   auto dqi = static_cast<double>(*joint->data.velocity_actual_value);
-  return (dqi / roundNum) * 2.0 * M_PI;
+  return (dqi / roundNum / joint->params.ratio) * 2.0 * M_PI; // TODO
 }
 
 const double JointManager::getJointTau(size_t index) const

@@ -15,17 +15,17 @@ BreakBeforeBraces: Custom
 BraceWrapping:
   AfterControlStatement: Always
   AfterFunction: true               # 函数后换行
-  SplitEmptyFunction: false         # 空函数不换行
+  SplitEmptyFunction: true          # 空函数不换行
   BeforeElse: true                  # else前换行
 
 # 对齐
-PointerAlignment: Right              # 指针对齐 int* p; 而不是 int *p;
+PointerAlignment: Left               # 指针对齐 int* p
 AlignConsecutiveMacros: true         # 宏对齐
 AlignAfterOpenBracket: Align         # 括号对齐
-AlignEscapedNewlines: Left           # 用于在使用反斜杠换行中对齐反斜杠的选项
+AlignEscapedNewlines: Left           # 在使用反斜杠换行中对齐反斜杠的选项
 AlignTrailingComments: true          # 对齐连续的尾随的注释
 AlignConsecutiveAssignments: true    # 连续赋值时，对齐所有等号
-AlignConsecutiveDeclarations: false   # 连续声明时，对齐所有声明的变量名
+AlignConsecutiveDeclarations: false  # 连续声明时，对齐所有声明的变量名
 
 #空格和空行优化
 SpacesInContainerLiterals: true
@@ -33,7 +33,7 @@ SpaceInEmptyParentheses: false
 MaxEmptyLinesToKeep: 1
 
 # 单行代码块控制
+AllowShortBlocksOnASingleLine: true        # 允许短的块放在同一行
+AllowShortIfStatementsOnASingleLine: true  # 禁止单行 if
 AllowShortLoopsOnASingleLine: false        # 禁止单行 for
-AllowShortIfStatementsOnASingleLine: false # 禁止单行 if
-AllowShortBlocksOnASingleLine: Empty       # 允许短的块放在同一行
 AllowShortFunctionsOnASingleLine: Inline   # 允许短的函数放在同一行 inline
