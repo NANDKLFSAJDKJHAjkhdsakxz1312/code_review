@@ -17,11 +17,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # 用户只需修改这里的路径即可适应自己的环境
 set(LOCAL_LIBRARY_BASE "/home/root/software")  # 修改为您的基础路径
 
-set(EIGEN3_PATH "${LOCAL_LIBRARY_BASE}/eigen340_install")
-set(QT5_PATH "${LOCAL_LIBRARY_BASE}/qtbase5.15.7_install")
-set(ETHERCAT_PATH "${LOCAL_LIBRARY_BASE}/ethercat_igh_1.6_install")
-set(YAML_CPP_PATH "${LOCAL_LIBRARY_BASE}/yaml-cpp_0.70_install")
-set(SPDLOG_PATH "${LOCAL_LIBRARY_BASE}/spdlog_1.16_install")
+set(EIGEN3_PATH "${LOCAL_LIBRARY_BASE}/eigen3.4.0_install")
+set(QT5_PATH "${LOCAL_LIBRARY_BASE}/qt5.15.18_install")
+set(ETHERCAT_PATH "${LOCAL_LIBRARY_BASE}/ethercat_igh1.6_install")
+set(YAML_CPP_PATH "${LOCAL_LIBRARY_BASE}/yaml-cpp0.8.0_install")
+set(SPDLOG_PATH "${LOCAL_LIBRARY_BASE}/spdlog1.16.0_install")
 
 list(APPEND CMAKE_PREFIX_PATH 
     ${QT5_PATH}
@@ -80,7 +80,7 @@ add_executable(ws_ZDL_EC_MoveCapture
     ecmaster/ecmaster.cpp
     ecmaster/config_parser.cpp
 
-    controller/controller_interface.cpp
+    controller/controller_thread.cpp
     controller/identifier.cpp
     controller/zero_force_drag.cpp
     controller/my_robot_model.cpp

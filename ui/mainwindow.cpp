@@ -24,7 +24,7 @@ MainWindow::MainWindow(QWidget* parent)
       statusUpdateTimer(new QTimer(this)),
       sliderUpdateTimer(new QTimer(this)),
       com_handler(GlobalData::getInstance()),
-      controller_interface_(std::make_unique<controller::ControllerInterface>(controller::controller_data)),
+      controller_interface_(std::make_unique<controller::Controller>(controller::controller_data)),
       controller_data_(controller::controller_data)
 {
   ui->setupUi(this);
@@ -910,7 +910,16 @@ void MainWindow::on_id_ic_en_stateChanged(int arg1)
 
   controller_data_.impedance_enable.store(state);
 
-  spdlog::info("阻抗使能状态:{}", state);
+  spdlog::info("关节阻抗使能状态:{}", state);
+}
+
+void MainWindow::on_id_cic_en_stateChanged(int arg1)
+{
+  bool state = ui->id_cic_en->isChecked();
+
+  controller_data_.cartesian_impedance_enable.store(state);
+
+  spdlog::info("笛卡尔阻抗使能状态:{}", state);
 }
 
 void MainWindow::on_id_run_clicked()

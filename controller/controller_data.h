@@ -31,6 +31,7 @@ struct ControllerData {
 
   std::atomic<bool> zero_force_drag_enable{false};
   std::atomic<bool> impedance_enable{false};
+  std::atomic<bool> cartesian_impedance_enable{false};
   std::atomic<bool> tau_g_enable{false};
   std::atomic<bool> tau_f_enable{false};
 

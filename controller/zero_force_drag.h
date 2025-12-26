@@ -49,7 +49,7 @@ class ZeroForce {
 
   const double cutoff_frequency_ = 100.0;
   // std::unique_ptr<SelfRobotModel> model_;
-  std::unique_ptr<Controller> controller_;
+  std::unique_ptr<Robot> controller_;
 
   ControllerData &data_;
 

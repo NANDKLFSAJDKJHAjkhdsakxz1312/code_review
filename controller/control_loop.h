@@ -25,7 +25,7 @@ class ControlLoop : public BaseControlLoop{
   using MotionGeneratorCallback = std::function<T(RobotState &, Duration)>;
 
   ControlLoop(ControlCallback control_callback, MotionGeneratorCallback motion_callback,
-              std::shared_ptr<RobotState> robot_state, bool limit_rate, double cutoff_frequency);
+              RobotState& robot_state, bool limit_rate, double cutoff_frequency);
 
   void run();
 
@@ -38,7 +38,7 @@ class ControlLoop : public BaseControlLoop{
  private:
   // RobotControl& robot_;
   ControlPDOs       *pdos_ = nullptr;
-  std::shared_ptr<RobotState> robot_state_;
+  RobotState& robot_state_;
   const MotionGeneratorCallback motion_callback_;
   const ControlCallback         control_callback_;
 

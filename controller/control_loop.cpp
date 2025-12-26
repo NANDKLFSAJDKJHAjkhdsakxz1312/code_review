@@ -20,13 +20,13 @@ namespace controller {
 // public
 template <typename T>
 ControlLoop<T>::ControlLoop(ControlCallback control_callback, MotionGeneratorCallback motion_callback,
-                            std::shared_ptr<RobotState> robot_state, bool limit_rate, double cutoff_frequency)
+                            RobotState& robot_state, bool limit_rate, double cutoff_frequency)
     : motion_callback_(std::move(motion_callback)),
       control_callback_(std::move(control_callback)),
+      robot_state_(robot_state),
       limit_rate_(limit_rate),
       cutoff_frequency_(cutoff_frequency)
 {
-  robot_state_ = robot_state;
   if (!control_callback_)
   {
     error_message("ControlLoop : Invalid control callback given.");
@@ -48,14 +48,14 @@ try
   // 需要给一个初值
 
   // info_message("ControlLoop<T>::run()");
-  // robot_state_->O_T_EE[0]  = 1.0;
-  // robot_state_->O_T_EE[5]  = 1.0;
-  // robot_state_->O_T_EE[10] = 1.0;
-  // robot_state_->O_T_EE[15] = 1.0;
+  // robot_state_.O_T_EE[0]  = 1.0;
+  // robot_state_.O_T_EE[5]  = 1.0;
+  // robot_state_.O_T_EE[10] = 1.0;
+  // robot_state_.O_T_EE[15] = 1.0;
 
-  // robot_state_->O_T_EE[12] = 1.1;
-  // robot_state_->O_T_EE[13] = 1.2;
-  // robot_state_->O_T_EE[14] = 1.3;
+  // robot_state_.O_T_EE[12] = 1.1;
+  // robot_state_.O_T_EE[13] = 1.2;
+  // robot_state_.O_T_EE[14] = 1.3;
 
   Duration previous_time{};
 
@@ -70,20 +70,20 @@ try
     while (cycle_flg)
     {
       // fan 设置Duration time
-      robot_state_->time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
+      robot_state_.time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
           std::chrono::steady_clock::now() - start_time);
 
-      // if (robot_state_->time == previous_time)
+      // if (robot_state_.time == previous_time)
       //   continue;
 
-      bool a = spinMotion(*robot_state_, robot_state_->time - previous_time);
+      bool a = spinMotion(robot_state_, robot_state_.time - previous_time);
 
-      bool b = spinControl(*robot_state_, robot_state_->time - previous_time);
+      bool b = spinControl(robot_state_, robot_state_.time - previous_time);
 
-      // printf("time_offset:%.3f\n", robot_state_->time - previous_time);
+      // printf("time_offset:%.3f\n", robot_state_.time - previous_time);
       // todo 这里发送信号到PDO
       cycle_flg     = a && b;
-      previous_time = robot_state_->time;
+      previous_time = robot_state_.time;
 
       // todo 905 update robot_state
     }
@@ -116,17 +116,17 @@ bool ControlLoop<T>::spinOnce()
 
   if (control_callback_)
   {
-    robot_state_->time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
+    robot_state_.time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
         std::chrono::steady_clock::now() - start_time_);
 
-    bool a = spinMotion(*robot_state_, robot_state_->time - previous_time_);
+    bool a = spinMotion(robot_state_, robot_state_.time - previous_time_);
 
-    bool b = spinControl(*robot_state_, robot_state_->time - previous_time_);
+    bool b = spinControl(robot_state_, robot_state_.time - previous_time_);
 
 
     cycle_flg = a && b;
 
-    previous_time_ = robot_state_->time;
+    previous_time_ = robot_state_.time;
   }
   else
   {

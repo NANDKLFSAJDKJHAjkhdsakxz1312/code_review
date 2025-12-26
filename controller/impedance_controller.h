@@ -16,21 +16,21 @@
 
 namespace controller {
 
-class Controller {
+class Robot {
  public:
-  explicit Controller(ControllerData& data);
+  explicit Robot(ControllerData& data, RobotState& state, std::unique_ptr<SelfRobotModel>& robot);
 
   // fan 904，内部控制构造，已完成
-  // [[deprecated]]  explicit Controller(std::array<int32_t *, 7> tau, std::array<int32_t *, 7> q, std::array<int32_t *,
+  // [[deprecated]]  explicit Robot(std::array<int32_t *, 7> tau, std::array<int32_t *, 7> q, std::array<int32_t *,
   // 7> dq,
   //                     std::array<int32_t *, 7> tau_d);
 
-  // [[deprecated]]  explicit Controller(ControlPDOs *pdos);
+  // [[deprecated]]  explicit Robot(ControlPDOs *pdos);
 
-  Controller(const Controller&)            = delete;
-  Controller& operator=(const Controller&) = delete;
+  Robot(const Robot&)            = delete;
+  Robot& operator=(const Robot&) = delete;
 
-  ~Controller() { spdlog::info("~Controller()"); }
+  ~Robot() { spdlog::info("~Robot()"); }
 
   void setModelParam(std::array<double, 7> m, std::array<double, 7> rx);
 
@@ -61,38 +61,10 @@ class Controller {
     control(controller, motion_generator);
   };
 
-  [[nodiscard]] bool runJointImpedanceOnce()
-  {
-    if (!current_loop_ptr_)
-    {
-      auto control_cbk = getJointImpedanceControllerCallback();
-      std::function<JointVelocities(const RobotState&, Duration)> motion_cbk =
-          [this](const RobotState&, Duration period) -> JointVelocities {
-        runing_time_ += period.toSec();
-        if (!controller_data.impedance_enable.load())
-        {
-          JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
-          printf("\nrunJointImpedance finish\n");
-          return MotionFinished(j);
-        }
-        return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
-      };
+  [[nodiscard]] bool runJointImpedanceOnce();
 
-      bool limit_rate         = false;
-      double cutoff_frequency = kDefaultCutoffFrequency;
-      current_loop_ptr_       = std::make_unique<ControlLoop<JointVelocities>>(control_cbk, motion_cbk, robot_state_,
-                                                                               limit_rate, cutoff_frequency);
-      spdlog::info("current_loop_ptr_ set as JointVelocities");
-    }
-    // spdlog::trace("runJointImpedanceOnce");
-    bool cycle_end = current_loop_ptr_->spinOnce();
-    // spdlog::trace(robot_state_->tau_J_d.at(0));
-    for (auto i = 0; i < 7; ++i)
-    {
-      data_.tau_impedance.at(i).store(robot_state_->tau_J_d.at(i)); 
-    }
-    return cycle_end;
-  }
+  [[nodiscard]] bool runCartesianImpedanceOnce();
+
 
   // fan 903，笛卡尔位置控制函数接口，已实现
   void control(std::function<CartesianPose(RobotState&, Duration)> motion_generator_callback)
@@ -179,7 +151,7 @@ class Controller {
                                       const std::array<double, 16>& EE_T_K) const;
 
   // fan 903，末端位置计算，已实现
-  void updateEndEffectorPose() { robot_model_->updateEndEffectorPose(*robot_state_); };
+  void updateEndEffectorPose() { robot_model_->updateEndEffectorPose(robot_state_); };
 
   // todo send command
   void sendCommand();
@@ -187,11 +159,10 @@ class Controller {
   // RobotModel     *robot_model_      = nullptr;  // fan 预留pinicchio模型
   ControlPDOs* pdos_ = nullptr;
   ControllerData& data_;
+  RobotState& robot_state_;
+  std::unique_ptr<SelfRobotModel>& robot_model_;
 
   std::unique_ptr<BaseControlLoop> current_loop_ptr_;
-
-  std::unique_ptr<SelfRobotModel> robot_model_;
-  std::shared_ptr<RobotState> robot_state_;
 
   Eigen::Matrix<double, 6, 6> stiffness_;
   Eigen::Matrix<double, 6, 6> damping_;

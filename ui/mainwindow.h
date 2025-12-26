@@ -16,7 +16,7 @@
 #include "calculate.h"
 #include "controller/identifier.h"// TODO 统一替换为controller_interface后移除
 #include "controller/zero_force_drag.h" // TODO 统一替换为controller_interface后移除
-#include "controller/controller_interface.h"
+#include "controller/controller.hpp"
 #include "humanoidrobot.h"
 #include "communication/MotionCommunicator.h"
 QT_BEGIN_NAMESPACE
@@ -152,7 +152,7 @@ class MainWindow : public QMainWindow {
     }
   }
 
-  std::unique_ptr<controller::ControllerInterface> controller_interface_;
+  std::unique_ptr<controller::Controller> controller_interface_;
   // std::unique_ptr<controller::ZeroForce> zero_force_controller; // TODO 统一替换为controller_interface后移除
 
   int identify_joint_idx_ = 0;
@@ -172,6 +172,7 @@ class MainWindow : public QMainWindow {
   void on_id_gq_en_stateChanged(int arg1);
   void on_id_tauf_en_stateChanged(int arg1);
   void on_id_ic_en_stateChanged(int arg1);
+  void on_id_cic_en_stateChanged(int arg1);
 
   void on_sliderTorque_valueChanged(int value);
   void on_sliderTorque_2_valueChanged(int value);

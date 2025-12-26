@@ -1,8 +1,6 @@
-#include "controller/controller_interface.h"
+#include "controller/controller_thread.h"
 
 #include <spdlog/spdlog.h>
-
-#include <thread>
 
 #include "controller/message.h"
 
@@ -33,36 +31,60 @@ void ControllerThread::run()
     {
       if (data_.cst_test_enable.load()) { zero_force_->startSinTorque(); }
 
-      const bool impedance_enabled = data_.impedance_enable.load();
-      const bool gravity_enabled   = data_.gravity_compensator_enable.load();
-      const bool friction_enabled  = data_.friction_compensator_enable.load();
+      const bool impedance_enabled    = data_.impedance_enable.load();
+      const bool ca_impedance_enabled = data_.cartesian_impedance_enable.load();
+      const bool gravity_enabled      = data_.gravity_compensator_enable.load();
+      const bool friction_enabled     = data_.friction_compensator_enable.load();
 
       auto reset_impendance_controller = [this]() {
-        controller_.reset();
-        data_.impedance_enable.store(false);
+        robot_.reset();
         for (auto i = 0; i < 7; ++i)
         {
           data_.tau_impedance.at(i).store(0.0);
         }
       };
 
-      // 阻抗控制
+      // 关节阻抗控制
       if (impedance_enabled)
       {
-        if (!controller_) { controller_ = std::make_unique<Controller>(data_); }
-        if (!controller_->runJointImpedanceOnce())
+        if (!robot_)
         {
+          robot_ = std::make_unique<Robot>(data_, robot_state_, robot_model_);
+          robot_->setDefaultBehavior();
+        }
+        if (!robot_->runJointImpedanceOnce())
+        {
+          data_.impedance_enable.store(false);
           reset_impendance_controller();
           spdlog::info("runJointImpedance ENDED by motion_cbk");
         }
         // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
       }
-      else
+
+      // 笛卡尔阻抗控制
+      if (ca_impedance_enabled)
       {
-        if (controller_)
+        if (!robot_)
+        {
+          robot_ = std::make_unique<Robot>(data_, robot_state_, robot_model_);
+          robot_->setDefaultBehavior();
+          robot_state_.O_T_EE_c = robot_model_->getOTEE_ColumnMajor();
+        }
+        if (!robot_->runCartesianImpedanceOnce())
+        {
+          data_.cartesian_impedance_enable.store(false);
+          reset_impendance_controller();
+          spdlog::info("runCartesianImpedance ENDED by motion_cbk");
+        }
+        // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
+      }
+
+      if (!impedance_enabled && !ca_impedance_enabled)
+      {
+        if (robot_)
         {
           reset_impendance_controller();
-          spdlog::info("runJointImpedance ENDED by user");
+          spdlog::info("Impedance ENDED by user");
         }
       }
 
@@ -174,16 +196,39 @@ inline void ControllerThread::sendControlCmd(std::array<double, 7> tau_cmd)
 {
   int write_idx = 1 - data_.current_control_cmd.load();
 
+  // using namespace std;
+  // cout << fixed << setprecision(3);
+  // cout << "sendControlCmd: ";
   for (auto i = 0; i < NUM_OF_JOINTS; ++i)
   {
+    if (tau_cmd.at(i) > TAU_LIMIT.at(i))
+    {
+      spdlog::info("tau {} limit from:{:.3f} -> max:{}", i, tau_cmd.at(i), TAU_LIMIT.at(i));
+      tau_cmd.at(i) = TAU_LIMIT.at(i);
+    }
+    else if (tau_cmd.at(i) < -TAU_LIMIT.at(i))
+    {
+      spdlog::info("tau {} limit from:{:.3f} -> max:{}", i, tau_cmd.at(i), -TAU_LIMIT.at(i));
+      tau_cmd.at(i) = -TAU_LIMIT.at(i);
+    }
+    // cout << tau_cmd.at(i) << " ";
+
     data_.control_cmd[write_idx].tau_cmd.at(i) = tau_cmd.at(i);
   }
+
+  // cout << endl;
 
   data_.current_control_cmd.store(write_idx);
 }
 
-// 更新RobotState
-void ControllerThread::updateRobotState() {}
+// TODO 更新RobotState
+void ControllerThread::updateRobotState()
+{
+  const auto buffer   = data_.data_buffers[data_.current_data_buffer.load()];
+  robot_state_.q      = buffer.q;
+  robot_state_.dq     = buffer.dq;
+  robot_state_.O_T_EE = robot_model_->getOTEE_ColumnMajor();
+}
 
 void ControllerThread::updateModelPosition()
 {

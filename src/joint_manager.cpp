@@ -592,7 +592,7 @@ const double JointManager::getJointVelRad(size_t index) const
   const auto &roundNum = joint->roundNum_CNT;
 
   auto dqi = static_cast<double>(*joint->data.velocity_actual_value);
-  return (dqi / roundNum / joint->params.ratio) * 2.0 * M_PI; // TODO
+  return (dqi / roundNum) * 2.0 * M_PI;
 }
 
 const double JointManager::getJointTau(size_t index) const

@@ -18,11 +18,11 @@ int main(int argc, char *argv[])
   qputenv("XDG_RUNTIME_DIR", "/tmp/runtime-root");
 
   // 1. 启用自动DPI缩放
-  // QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-  // QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
+  QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+  QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
 
   // 2. 设置环境变量
-  // qputenv("QT_AUTO_SCREEN_SCALE_FACTOR", "1");
+  qputenv("QT_AUTO_SCREEN_SCALE_FACTOR", "1");
 
   QApplication a(argc, argv);
 
