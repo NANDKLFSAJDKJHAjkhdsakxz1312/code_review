@@ -1,5 +1,5 @@
 is_self_encoder: false
-spd_log_level: 0 # trace=0, debug=1, info=2, warn=3
+spd_log_level: 2 # trace=0, debug=1, info=2, warn=3
 joints:
   - joint_id: 0
     slave_id: 0       # 填写实际的从站ID
@@ -12,7 +12,7 @@ joints:
       encoder_type: 0 #编码器类型 双编=0，单编=1, self=2
       bits: 16      #编码器位数
       ratio: 101      #减速比
-      zero_position_deg: 290.358   #零位的关节角
+      zero_position_deg: 180   #零位的关节角
       upper_limit_deg: 360   #关节角上限
       lower_limit_deg: -360  #关节角下限
       round_flag: false  # 方向标志（true/false）
@@ -28,10 +28,10 @@ joints:
       encoder_type: 0 #编码器类型 双编=0，单编=1, self=2
       bits: 16      #编码器位数
       ratio: 101      #减速比
-      zero_position_deg: 60.567   #零位的关节角
+      zero_position_deg: 180  #零位的关节角
       upper_limit_deg: 360   #关节角上限
       lower_limit_deg: -360  #关节角下限
-      round_flag: false  # 方向标志（true/false）
+      round_flag: true  # 方向标志（true/false）
 
   - joint_id: 2
     slave_id: 2
@@ -44,7 +44,7 @@ joints:
       encoder_type: 0 #编码器类型 双编=0，单编=1, self=2
       bits: 16      #编码器位数
       ratio: 101      #减速比
-      zero_position_deg: 88.1873   #零位的关节角
+      zero_position_deg: 180   #零位的关节角
       upper_limit_deg: 360   #关节角上限
       lower_limit_deg: -360  #关节角下限
       round_flag: false  # 方向标志（true/false）
@@ -60,10 +60,10 @@ joints:
       encoder_type: 0 #编码器类型 双编=0，单编=1, self=2
       bits: 16      #编码器位数
       ratio: 101      #减速比
-      zero_position_deg: 268.984   #零位的关节角
+      zero_position_deg: 180  #零位的关节角
       upper_limit_deg: 360   #关节角上限
       lower_limit_deg: -360  #关节角下限
-      round_flag: false  # 方向标志（true/false）
+      round_flag: true  # 方向标志（true/false）
       
   - joint_id: 4 
     slave_id: 4
@@ -76,7 +76,7 @@ joints:
       encoder_type: 0 #编码器类型 双编=0，单编=1, self=2
       bits: 16      #编码器位数
       ratio: 101      #减速比
-      zero_position_deg: 92.4115   #零位的关节角
+      zero_position_deg: 180   #零位的关节角
       upper_limit_deg: 360   #关节角上限
       lower_limit_deg: -360  #关节角下限
       round_flag: false  # 方向标志（true/false）
@@ -92,10 +92,10 @@ joints:
       encoder_type: 0 #编码器类型 双编=0，单编=1, self=2
       bits: 16      #编码器位数
       ratio: 101      #减速比
-      zero_position_deg: 92.049   #零位的关节角
+      zero_position_deg: 180   #零位的关节角
       upper_limit_deg: 360   #关节角上限
       lower_limit_deg: -360  #关节角下限
-      round_flag: false  # 方向标志（true/false）
+      round_flag: true  # 方向标志（true/false）
 
   - joint_id: 6
     slave_id: 4
@@ -108,7 +108,7 @@ joints:
       encoder_type: 0 #编码器类型 双编=0，单编=1, self=2
       bits: 16      #编码器位数
       ratio: 101      #减速比
-      zero_position_deg: 32.607   #零位的关节角
+      zero_position_deg: 180   #零位的关节角
       upper_limit_deg: 360   #关节角上限
       lower_limit_deg: -360  #关节角下限
       round_flag: false  # 方向标志（true/false）

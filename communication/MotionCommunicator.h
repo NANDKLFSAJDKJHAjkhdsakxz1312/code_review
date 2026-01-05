@@ -1,29 +1,70 @@
 #pragma once
-#include <thread>
+
 #include <atomic>
-#include <netinet/in.h>
-#include "GlobalData.h"
+#include <mutex>
+#include <thread>
+
+#include "GlobalData.h"  // 包含你的数据结构定义
 #include "communication/MotionProtocol.h"
+// 通信模式枚举
+enum class CommMode { None, TCP, UDP };
 
 class MotionCommunicator {
-public:
-    // 构造函数传入全局数据引用
-    MotionCommunicator(GlobalData& globalDataRef);
-    ~MotionCommunicator();
+ public:
+  explicit MotionCommunicator(GlobalData &globalDataRef);
+  ~MotionCommunicator();
 
-    void start(); // 启动接收线程
-    void stop();  // 停止接收
-    void receiveLoop(); // 线程主循环
-    void initServer();  // 初始化Socket
-    int recvExact(int fd, char* buf, int len); // 辅助读取函数
+  // ==========================================
+  // 界面按键对应的接口
+  // ==========================================
+  void startTCP();  // 对应界面 "Start TCP" 按钮
+  void startUDP();  // 对应界面 "Start UDP" 按钮
+  void stop();      // 对应界面 "Stop" 按钮
 
-private:
-    GlobalData& m_globalData; // 引用全局数据
-    
-    std::atomic<bool> m_running{false};
-    std::thread m_recvThread;
+  bool isRunning() const { return m_com_running.load(); }
+  CommMode getCurrentMode() const { return m_currentMode; }
 
-    int m_serverFd = -1;
-    int m_clientFd = -1;
-    struct sockaddr_in m_serverAddr;
+ private:
+  // 通用辅助
+  int setupTCPServerSocket(int port);
+  int setupUDPSocket(int port);
+  int recvExact(int fd, char *buf, int len);
+
+  // ==========================================
+  // 线程执行体 - TCP 版本
+  // ==========================================
+  void receiveLoopBody_TCP();
+  void receiveLoopHand_TCP();
+
+  // ==========================================
+  // 线程执行体 - UDP 版本
+  // ==========================================
+  void receiveLoopBody_UDP();
+  void receiveLoopHand_UDP();
+
+ private:
+  GlobalData &m_globalData;
+  std::atomic<bool> m_com_running{false};
+  CommMode m_currentMode{CommMode::None};
+
+  // 线程句柄
+  std::thread m_threadBody;
+  std::thread m_threadHand;
+
+  // 管道用于中断 select (通用)
+  int m_shutdownPipe[2];
+
+  // ==========================================
+  // TCP 相关资源
+  // ==========================================
+  int m_tcpServerFdBody = -1;
+  int m_tcpClientFdBody = -1;
+  int m_tcpServerFdHand = -1;
+  int m_tcpClientFdHand = -1;
+
+  // ==========================================
+  // UDP 相关资源
+  // ==========================================
+  int m_udpFdBody = -1;
+  int m_udpFdHand = -1;
 };

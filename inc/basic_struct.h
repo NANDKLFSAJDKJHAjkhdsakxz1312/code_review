@@ -3,26 +3,25 @@
 
 #include <yaml-cpp/yaml.h>
 
-#include <yaml-cpp/yaml.h>
-
 #include "spdlog/async.h"
 #include "spdlog/sinks/basic_file_sink.h"
 
-// TestOnly--需要控制运动的关节
-static const size_t ACTIVE_MOTORS_COUNT = 1;
-// 实际上需要连接和读取的关节
+// 实际上需要连接和读取的关节(与UI和配置文件中保持一致)
 static const size_t NUM_OF_JOINTS = 7;
 static const size_t NUM_OF_HANDS  = 2;
 
 // 总共有多少个关节(取决于轨迹规划算法用了多少个关节)
-static const size_t JOINTS_NUM = 17;
+static const size_t BODY_JOINTS_NUM = 16;  // 取决于文件数据或在线数据有多少关节
+static const size_t HAND_JOINTS_NUM = 7;   // 每只手7自由度
+
+typedef double HAND_DATA_TYPE;
 
 // 编码器位数
 static constexpr double ANGLE_OFFSET    = 180.0;
 static constexpr double FULL_CIRCLE_DEG = 360.0;
 
 // 枚举表示当前电机的运行模式，增加可读性
-enum OP_MODE : int8_t { CST_Mode = 0x0A, CSP_Mode = 0x08, CSV_Mode = 0x09, Not_Init = 0x00 };
+enum OP_MODE : int8_t { CST_Mode = 0x0A, CSP_Mode = 0x08, CSV_Mode = 0x09, Homing = 0x06, Not_Init = 0x00 };
 
 // 映射关节与从站ID
 enum jointMap {
@@ -99,10 +98,10 @@ struct TaskInitParams {
   TaskInitParams() : affinity(0), cycle_time(0), priority(0), master_id(0) {}
 
   // 带参数的构造函数
-  TaskInitParams(int aff, int64_t cycle, int prio, int master, const std::string &eni)
+  TaskInitParams(int aff, int64_t cycle, int prio, int master, const std::string& eni)
       : affinity(aff), cycle_time(cycle), priority(prio), master_id(master), eni_file(eni)
-  {}
+  {
+  }
 };
 
 #endif
-

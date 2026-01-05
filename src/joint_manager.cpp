@@ -9,15 +9,12 @@
 #include "device.h"
 #include "device_manager.h"
 
-const std::array<uint16_t, NUM_OF_JOINTS> &JointManager::getStatusWords()
+const std::array<uint16_t, NUM_OF_JOINTS>& JointManager::getStatusWords()
 {
   // 从实际关节数据中读取状态字
   for (size_t i = 0; i < NUM_OF_JOINTS; ++i)
   {
-    if (joints_[i].isValid() && joints_[i].data.status_word)
-    {
-      statusWords_[i] = *(joints_[i].data.status_word);
-    }
+    if (joints_[i].isValid() && joints_[i].data.status_word) { statusWords_[i] = *(joints_[i].data.status_word); }
     else
     {
       statusWords_[i] = 0;  // 无效关节或空指针时设为0
@@ -26,27 +23,21 @@ const std::array<uint16_t, NUM_OF_JOINTS> &JointManager::getStatusWords()
   return statusWords_;
 }
 
-void JointManager::setControlWord(const uint16_t &newControlWords)
+void JointManager::setControlWord(const uint16_t& newControlWords)
 {
   controlWords_ = newControlWords;
   for (size_t i = 0; i < jointCount_; ++i)
   {
-    if (joints_[i].isValid())
-    {
-      *joints_[i].data.control_word = controlWords_;
-    }
+    if (joints_[i].isValid()) { *joints_[i].data.control_word = controlWords_; }
   }
 }
 
-void JointManager::setOperationWord(const int8_t &newMode)
+void JointManager::setOperationWord(const int8_t& newMode)
 {
   mode_ = newMode;
   for (size_t i = 0; i < jointCount_; ++i)
   {
-    if (!joints_[i].isValid())
-    {
-      return;
-    }
+    if (!joints_[i].isValid()) { return; }
 
     if (mode_ != CST_Mode)  // 非CST模式
     {
@@ -63,7 +54,7 @@ void JointManager::setOperationWord(const int8_t &newMode)
   }
 }
 
-bool JointManager::loadFromYaml(const std::string &config_path)
+bool JointManager::loadFromYaml(const std::string& config_path)
 {
   try
   {
@@ -78,7 +69,7 @@ bool JointManager::loadFromYaml(const std::string &config_path)
     clearJoints();
     spdlog::debug("清理完成,jointCount_={}", jointCount_);
 
-    const YAML::Node &joints_node = config["joints"];
+    const YAML::Node& joints_node = config["joints"];
 
     if (joints_node.size() > NUM_OF_JOINTS)
     {
@@ -88,7 +79,7 @@ bool JointManager::loadFromYaml(const std::string &config_path)
 
     for (size_t i = 0; i < joints_node.size(); ++i)
     {
-      const YAML::Node &joint_node = joints_node[i];
+      const YAML::Node& joint_node = joints_node[i];
 
       int expected_joint_id = static_cast<int>(i);
       int actual_joint_id   = joint_node["joint_id"].as<int>(-1);
@@ -108,7 +99,7 @@ bool JointManager::loadFromYaml(const std::string &config_path)
       int brand           = joint_node["brand"].as<int>(0);             // 电机品牌
       int16_t torque_addr = joint_node["torque_addr"].as<int16_t>(-1);  // 刹车PDO在控制卡的地址
       // 直接使用实例而非指针
-      Joint &joint        = joints_[i];
+      Joint& joint        = joints_[i];
       joint               = Joint(actual_joint_id, slave_id);  // 重新构造
       joint.sub_id        = sub_id;                            // 保存子ID
       joint.card_slave_id = card_slave_id;                     // 保存控制卡ID
@@ -197,9 +188,9 @@ bool JointManager::loadFromYaml(const std::string &config_path)
       if (joints_[i].isValid())
       {
         validCount++;
-        spdlog::info("关节{}: ID={}, SlID={}, SbID={}, CdID={}, Brak={}, Brad={}", i,
-                     joints_[i].getId(), joints_[i].getSlaveId(), joints_[i].sub_id, joints_[i].card_slave_id,
-                     joints_[i].brake_addr, static_cast<int>(joints_[i].brand));
+        spdlog::info("关节{}: ID={}, SlID={}, SbID={}, CdID={}, Brak={}, Brad={}", i, joints_[i].getId(),
+                     joints_[i].getSlaveId(), joints_[i].sub_id, joints_[i].card_slave_id, joints_[i].brake_addr,
+                     static_cast<int>(joints_[i].brand));
       }
       else
       {
@@ -211,53 +202,38 @@ bool JointManager::loadFromYaml(const std::string &config_path)
 
     initialized_ = true;
     return true;
-  } catch (const YAML::Exception &e)
+  } catch (const YAML::Exception& e)
   {
     spdlog::error("YAML解析错误: {}", e.what());
     return false;
-  } catch (const std::exception &e)
+  } catch (const std::exception& e)
   {
     spdlog::error("加载关节时发生未知错误: {}", e.what());
     return false;
   }
 }
 
-bool JointManager::loadJointParams(const YAML::Node &params_node, JointParam &jointParams)
+bool JointManager::loadJointParams(const YAML::Node& params_node, JointParam& jointParams)
 {
   if (params_node["zero_position_deg"])
   {
     jointParams.zero_position_deg = params_node["zero_position_deg"].as<double>(0.0);
   }
-  if (params_node["round_flag"])
-  {
-    jointParams.round_flag = params_node["round_flag"].as<bool>(false);
-  }
-  if (params_node["upper_limit_deg"])
-  {
-    jointParams.upper_limit_deg = params_node["upper_limit_deg"].as<int>(999999);
-  }
-  if (params_node["lower_limit_deg"])
-  {
-    jointParams.lower_limit_deg = params_node["lower_limit_deg"].as<int>(-999999);
-  }
+  if (params_node["round_flag"]) { jointParams.round_flag = params_node["round_flag"].as<bool>(false); }
+  if (params_node["upper_limit_deg"]) { jointParams.upper_limit_deg = params_node["upper_limit_deg"].as<int>(999999); }
+  if (params_node["lower_limit_deg"]) { jointParams.lower_limit_deg = params_node["lower_limit_deg"].as<int>(-999999); }
 
   // 安全相关参数，必须存在，否则返回错误
   bool success = true;
 
-  if (params_node["ratio"])
-  {
-    jointParams.ratio = params_node["ratio"].as<int>(1);
-  }
+  if (params_node["ratio"]) { jointParams.ratio = params_node["ratio"].as<int>(1); }
   else
   {
     spdlog::error("关节参数缺少 ratio 设置，这是一个安全关键参数");
     success = false;
   }
 
-  if (params_node["bits"])
-  {
-    jointParams.bits = params_node["bits"].as<int8_t>(16);
-  }
+  if (params_node["bits"]) { jointParams.bits = params_node["bits"].as<int8_t>(16); }
   else
   {
     spdlog::error("关节参数缺少 bits 设置，这是一个安全关键参数");
@@ -571,16 +547,6 @@ const double JointManager::getZeroPosition_DEG(int joint_id) const
   return joints_[joint_id].params.zero_position_deg;
 }
 
-const std::array<double, NUM_OF_JOINTS> JointManager::getZeroPositionRAD() const
-{
-  std::array<double, NUM_OF_JOINTS> zero_pos;
-  for (size_t i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    zero_pos.at(i) = joints_.at(i).params.zero_position_deg * M_PI / 180;
-  }
-  return zero_pos;
-}
-
 const double JointManager::getJointPosRad(size_t index) const
 {
   return (getJointById(index)->getActualDeg() / FULL_CIRCLE_DEG) * 2.0 * M_PI;
@@ -588,8 +554,8 @@ const double JointManager::getJointPosRad(size_t index) const
 
 const double JointManager::getJointVelRad(size_t index) const
 {
-  const Joint *joint   = getJointById(index);
-  const auto &roundNum = joint->roundNum_CNT;
+  const Joint* joint   = getJointById(index);
+  const auto& roundNum = joint->roundNum_CNT;
 
   auto dqi = static_cast<double>(*joint->data.velocity_actual_value);
   return (dqi / roundNum) * 2.0 * M_PI;
@@ -597,7 +563,7 @@ const double JointManager::getJointVelRad(size_t index) const
 
 const double JointManager::getJointTau(size_t index) const
 {
-  const auto &data = getJointById(index)->data;
+  const auto& data = getJointById(index)->data;
   if (!data.torque_actual_value)
   {
     printf("[ERROR] joint %ld torque_actual_value = nullptr!!\n", index);
@@ -615,7 +581,7 @@ const double JointManager::getJointTau(size_t index) const
 
 const double JointManager::getJointTauMotor(size_t index) const
 {
-  const auto &data = getJointById(index)->data;
+  const auto& data = getJointById(index)->data;
   auto taui        = static_cast<double>(*data.torque_motor_value);
   return taui / TORQUE_SCALE_SENSOR;
 }
@@ -658,32 +624,4 @@ int32_t JointManager::limitTargetPosition_CNT(int joint_id, int32_t target_posit
   }
 
   return limited_position;
-}
-
-bool JointManager::saveZeroPosition()
-{
-  for (size_t i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    if (joints_[i].params.encode_type == EncodeType::SELF_SINGLE)
-    {
-      joints_[i].zero_position_CNT = *joints_[i].data.position_actual_value;
-
-      // 对于多圈编码器: 角度转脉冲 = (角度 / 360°) * 每圈脉冲数
-      joints_[i].lower_limit_CNT =
-          static_cast<int32_t>(joints_[i].zero_position_CNT +
-                               (joints_[i].params.lower_limit_deg / FULL_CIRCLE_DEG) * joints_[i].roundNum_CNT);
-      joints_[i].upper_limit_CNT =
-          static_cast<int32_t>(joints_[i].zero_position_CNT +
-                               (joints_[i].params.upper_limit_deg / FULL_CIRCLE_DEG) * joints_[i].roundNum_CNT);
-    }
-    else
-    {
-      spdlog::warn("only self single encoder could use this func");
-      return false;
-    }
-  }
-
-  spdlog::info("JointManager::saveZeroPosition() OK");
-  setIsZeroPositionSaved(true);
-  return true;
 }

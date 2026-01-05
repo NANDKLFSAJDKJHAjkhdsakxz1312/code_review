@@ -3,6 +3,8 @@
 
 #include <cstdint>
 
+#include "ecmaster/ec_sdo_api.h"  // 引用你提供的库接口
+
 // 抽象设备基类
 class Device {
  public:
@@ -23,7 +25,7 @@ class Device {
   int getAlias() const { return alias_; }
   void setValid(bool status) { is_valid_ = status; }
 
-  protected:
+  // protected: // TODO
   int id_;
   int slave_id_;
   bool is_valid_;
@@ -32,7 +34,7 @@ class Device {
 
 // 关节品牌枚举
 enum class JointBrand { SELF = 0, TI5 = 1 };
-enum class EncodeType { DUAL = 0, SINGLE = 1, SELF_SINGLE = 2};
+enum class EncodeType { DUAL = 0, SINGLE = 1, SELF_SINGLE = 2 };
 // 关节参数结构
 struct JointParam {
   bool round_flag;
@@ -73,6 +75,18 @@ struct MotorDatagram {
   volatile const int16_t *torque_motor_value    = nullptr;
 
   volatile uint16_t *brake_ctrl = nullptr;
+
+};
+struct SdoHandles {
+  EcApi::Sdo<uint32_t> error_code;
+  EcApi::Sdo<uint16_t> control_word;
+  EcApi::Sdo<uint16_t> status_word;
+  EcApi::Sdo<int8_t> mode_of_operation;
+  EcApi::Sdo<int8_t> mode_of_operation_display;
+  EcApi::Sdo<int32_t> target_position;
+  EcApi::Sdo<uint16_t> max_torque;
+  EcApi::Sdo<uint8_t> homing_method;
+  
 };
 
 // 关节类
@@ -86,6 +100,7 @@ class Joint : public Device {
   JointBrand brand;  // 关节品牌
   JointParam params;
   MotorDatagram data;
+  SdoHandles sdo;
 
   int32_t roundNum_CNT;
   int32_t upper_limit_CNT;
@@ -93,8 +108,17 @@ class Joint : public Device {
   int32_t zero_position_CNT;
 
   bool is_enabled;
+
   Joint(int id = -1, int slave_id = -1)
-      : Device(id, slave_id), sub_id(-1), card_slave_id(-1), brake_addr(-1), brand(JointBrand::SELF), params(), data(), is_enabled(false)
+      : Device(id, slave_id),
+        sub_id(-1),
+        card_slave_id(-1),
+        brake_addr(-1),
+        brand(JointBrand::SELF),
+        params(),
+        data(),
+        sdo(),
+        is_enabled(false)
   {}
 
   double getActualDeg() const

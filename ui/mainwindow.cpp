@@ -7,6 +7,7 @@
 #include <QMessageBox>
 #include <QThread>
 #include <QtConcurrent/QtConcurrentRun>
+#include <csignal>
 
 #include "./ui_mainwindow.h"
 #include "config/get_config.hpp"
@@ -14,12 +15,28 @@
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/stdout_color_sinks.h"
 
+static std::atomic<HumanoidRobot*> robot_stop_ptr{nullptr};
+static std::atomic_flag signal_processed = ATOMIC_FLAG_INIT;
+
+static void stop(int sig)
+{
+  // 使用原子标志避免重复处理同一信号
+  if (signal_processed.test_and_set()) { return; }
+
+  // 尽量只使用异步信号安全的函数
+  // 这里我们只是设置标志，在主循环中处理实际的清理工作
+  HumanoidRobot* robot = robot_stop_ptr.load();
+  if (robot) { robot->taskStop(); }
+  spdlog::info("已停止任务");
+  // 对于致命信号，直接退出
+  if (sig == SIGSEGV || sig == SIGABRT || sig == SIGFPE || sig == SIGBUS || sig == SIGILL) { _exit(EXIT_FAILURE); }
+}
+
 // mainwindow.cpp
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent),
       ui(new Ui::MainWindow),
-      myRobot(std::make_unique<HumanoidRobot>()),
-      myCalculate(std::make_unique<CalculateClass>()),
+      myRobot(std::make_unique<HumanoidRobot>()),  // 创建智能指针
       m_globalData(GlobalData::getInstance()),
       statusUpdateTimer(new QTimer(this)),
       sliderUpdateTimer(new QTimer(this)),
@@ -28,14 +45,10 @@ MainWindow::MainWindow(QWidget* parent)
       controller_data_(controller::controller_data)
 {
   ui->setupUi(this);
-  // cur_PDO_file_path = QCoreApplication::applicationDirPath() + "/../joint_config/pdo_using.xml";
-  // cur_motion_data_file_path = QCoreApplication::applicationDirPath() + "/../trajectory_data/copy.txt";
-  // config_path = QCoreApplication::applicationDirPath() + "/../config/config_device.yaml";
-  config_path_ = QString::fromStdString(config::getDeviceConfig());
+  // config_path_ = QString::fromStdString(config::getDeviceConfig());
   loadFromYaml(config::getDeviceConfig());
 
   // 设置全局日志级别为 debug（输出所有级别）
-  printf("spd_log_level_: %d\n", spd_log_level_);
   spdlog::set_level(static_cast<spdlog::level::level_enum>(spd_log_level_));
   spdlog::set_pattern("%^[%l]%$ %v");
 
@@ -54,8 +67,6 @@ MainWindow::MainWindow(QWidget* parent)
   // 填充轨迹文件下拉框
   populateTrajectoryFiles();
   ui->combo_trajectory_file->setEnabled(false);
-  ui->serverAddressLineEdit->setVisible(false);
-  ui->serverLabel->setVisible(false);
   if (is_self_encoder_)
   {
     ui->btn_saving_zero->setEnabled(false);
@@ -65,6 +76,25 @@ MainWindow::MainWindow(QWidget* parent)
   {
     ui->btn_saving_zero->setVisible(false);
   }
+
+  // --- 1. 连接 RadioButtons ---
+  // 将三个按钮的 toggled 信号连接到同一个槽函数，方便管理
+  // connect(ui->on_filter_none, &QRadioButton::toggled, this, &MainWindow::on_filter_type_toggled);
+  // connect(ui->on_filter_low_pass, &QRadioButton::toggled, this, &MainWindow::on_filter_type_toggled);
+  // connect(ui->on_filter_one_euro, &QRadioButton::toggled, this, &MainWindow::on_filter_type_toggled);
+
+  // --- 2. 连接 SpinBoxes ---
+  // 使用 QDoubleSpinBox::valueChanged(double) 重载版本
+  // connect(ui->filter_param_cutoff, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
+  //         &MainWindow::on_filter_params_changed);
+  // connect(ui->filter_param_beta, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this,
+  //         &MainWindow::on_filter_params_changed);
+
+  // --- 3. 初始化 UI 状态 ---
+  // 默认选中低通 (与 GlobalData 默认值一致)
+  // ui->on_filter_low_pass->setChecked(true);
+  // 触发一次逻辑以设置 SpinBox 的禁用状态
+  on_filter_type_toggled(true);
 }
 
 MainWindow::~MainWindow()
@@ -72,10 +102,7 @@ MainWindow::~MainWindow()
   // 当前已初始化，点击后销毁任务
   try
   {
-    spdlog::info("MainWindow::~MainWindow() start");
     myRobot->taskStop();
-
-    controller_data_.controller_end_flg = true;
 
     // 设置按钮为红色表示未初始化
     ui->chk_task_status->setStyleSheet("QPushButton { background-color: red; color: white; font-weight: bold; }");
@@ -311,7 +338,6 @@ void MainWindow::on_slider_moved(int jointId, int value)
   }
 }
 
-// 任务启动
 void MainWindow::on_chk_task_status_stateChanged(int arg1)
 {
   // spdlog::info("configPath is {}", cur_PDO_file_path.toStdString().c_str());
@@ -323,15 +349,12 @@ void MainWindow::on_chk_task_status_stateChanged(int arg1)
     // 当前未初始化，点击后进行初始化
     try
     {
-      myRobot->init_devicemanager(config_path_.toStdString().c_str());
+      // myRobot->init_devicemanager(config_path.toStdString().c_str());
+      myRobot->init_devicemanager(config::getDeviceConfig());
 
       // // 直接使用 TaskInitParams 加载配置
       // TaskInitParams params = loadTaskInitParamsFromYaml(config_path.toStdString());
       myRobot->taskInit();
-      if (!is_self_encoder_)
-      {
-        // TODO fan 读取yaml零点
-      }
 
       // 设置按钮为绿色表示已初始化
       ui->chk_task_status->setStyleSheet("QPushButton { background-color: green; color: white; font-weight: bold; }");
@@ -449,133 +472,227 @@ void MainWindow::on_chk_enable_status_stateChanged(int arg1)
     ui->chk_enable_status->setStyleSheet("background-color: orange; color: black;");
   }
 }
-
-void MainWindow::on_chk_processing_status_stateChanged(int arg1)
+// ------------------------------------------------------------------------------------------------
+// 1. 离线模式 (Offline)
+// ------------------------------------------------------------------------------------------------
+void MainWindow::on_chk_processing_status_offline_stateChanged(int arg1)
 {
-  // 检查 myCalculate 是否已初始化
-  if (!myCalculate)
+  if (arg1 == Qt::Checked)
   {
-    spdlog::error("Calculate module not initialized");
-    ui->chk_processing_status->setCheckState(Qt::Unchecked);
-    return;
-  }
+    // === A. 互斥处理 (取消其他两个在线勾选) ===
+    ui->chk_processing_status_online->blockSignals(true);
+    ui->chk_processing_status_online->setChecked(false);
+    ui->chk_processing_status_online->setText("在线模式(旧)");  // 恢复原始文本
+    ui->chk_processing_status_online->setStyleSheet("");
+    ui->chk_processing_status_online->blockSignals(false);
 
-  // 检查当前计算状态
-  static bool isProcessing = false;
+    ui->chk_processing_status_online_sw->blockSignals(true);
+    ui->chk_processing_status_online_sw->setChecked(false);
+    ui->chk_processing_status_online_sw->setText("在线模式(新)");
+    ui->chk_processing_status_online_sw->setStyleSheet("");
+    ui->chk_processing_status_online_sw->blockSignals(false);
 
-  if (!isProcessing)
-  {
-    // 当前未在计算，开始计算处理
-    try
+    // === B. 资源重置 ===
+    m_calculate.reset();  // 停止旧线程并释放内存
+
+    // === C. 参数检查 ===
+    std::string filePath = cur_motion_data_file_path.toStdString();
+    if (filePath.empty())
     {
-      myCalculate->startComputation();
-
-      // 更新UI状态
-      isProcessing = true;
-      ui->chk_processing_status->setText("已启动处理");
-      ui->chk_processing_status->setStyleSheet("background-color: green; color: white;");
-      spdlog::info("计算处理已开始");
-    } catch (const std::exception& e)
-    {
-      // 发生异常，重置UI状态
-      isProcessing = false;
-      ui->chk_processing_status->setCheckState(Qt::Unchecked);
-      ui->chk_processing_status->setText("无法启动处理");
-      ui->chk_processing_status->setStyleSheet("");
-      spdlog::error("启动计算处理时发生异常: {}", e.what());
+      spdlog::warn("离线模式启动失败：文件路径为空！");
+      // 恢复勾选状态
+      ui->chk_processing_status_offline->blockSignals(true);
+      ui->chk_processing_status_offline->setChecked(false);
+      ui->chk_processing_status_offline->blockSignals(false);
+      return;
     }
+
+    // === D. 启动新任务 (Mode 0) ===
+    m_calculate = std::make_unique<CalculateClass>();
+    m_calculate->startOffline(filePath);
+
+    // === E. UI 状态更新 ===
+    ui->chk_processing_status_offline->setText("离线运行中...");
+    ui->chk_processing_status_offline->setStyleSheet("background-color: green; color: white;");
+    spdlog::info("模式启动: [离线文件回放]");
   }
   else
   {
-    // 当前正在计算，暂停计算处理
-    try
-    {
-      // 停止处理
-      m_globalData.low_freq.m_startProc_offline.store(false);
+    // === 停止任务 ===
+    m_calculate.reset();
+    m_globalData.clearBodyBatchData();
+    ui->chk_processing_status_offline->setText("离线模式");
+    ui->chk_processing_status_offline->setStyleSheet("");
+    spdlog::info("模式停止: [离线文件回放]");
+  }
+}
 
-      // 更新UI状态
-      isProcessing = false;
-      ui->chk_processing_status->setCheckState(Qt::Unchecked);
-      ui->chk_processing_status->setText("计算处理已终止");
-      ui->chk_processing_status->setStyleSheet("");
-      spdlog::info("计算处理已终止");
-      // 重新创建计算对象以确保完全清理所有线程资源
-      spdlog::info("重新创建计算对象");
-      myCalculate.reset();  // 先释放旧对象
-      myCalculate = std::make_unique<CalculateClass>();
+// ------------------------------------------------------------------------------------------------
+// 2. 在线模式 - 旧版 (Online Legacy, Batch=4)
+// ------------------------------------------------------------------------------------------------
+void MainWindow::on_chk_processing_status_online_stateChanged(int arg1)
+{
+  if (arg1 == Qt::Checked)
+  {
+    // === A. 互斥处理 ===
+    ui->chk_processing_status_offline->blockSignals(true);
+    ui->chk_processing_status_offline->setChecked(false);
+    ui->chk_processing_status_offline->setText("离线模式");
+    ui->chk_processing_status_offline->setStyleSheet("");
+    ui->chk_processing_status_offline->blockSignals(false);
 
-      // 获取选中的文件路径
-      QString selectedFilePath = ui->combo_trajectory_file->itemData(0).toString();
-      QString selectedFileName = ui->combo_trajectory_file->itemText(0);
-      // 使用新文件创建计算线程（但不开始计算）
-      std::string trajectoryFilePath = cur_motion_data_file_path.toStdString();
-      if (myCalculate->creatThreads(trajectoryFilePath))
-      {
-        spdlog::info("已为文件 {} 创建计算线程", selectedFileName.toStdString());
-      }
-      else
-      {
-        spdlog::error("创建计算线程失败");
-      }
-    } catch (const std::exception& e) { spdlog::error("暂停计算处理时发生异常: {}", e.what()); }
+    ui->chk_processing_status_online_sw->blockSignals(true);
+    ui->chk_processing_status_online_sw->setChecked(false);
+    ui->chk_processing_status_online_sw->setText("在线模式(新)");
+    ui->chk_processing_status_online_sw->setStyleSheet("");
+    ui->chk_processing_status_online_sw->blockSignals(false);
+
+    // === B. 资源重置 ===
+    m_calculate.reset();
+
+    // === C. 启动新任务 (Mode 1) ===
+    m_calculate = std::make_unique<CalculateClass>();
+    // 假设 startOnline() 默认启动旧版，或者你可以传入参数 m_calculate->startOnline(1);
+    m_calculate->startOnline();
+
+    // === D. UI 更新 ===
+    ui->chk_processing_status_online->setText("在线运行(旧)...");
+    ui->chk_processing_status_online->setStyleSheet("background-color: #8B8000; color: white;");  // 暗黄色区分
+    spdlog::info("模式启动: [在线-Batch模式]");
+  }
+  else
+  {
+    m_calculate.reset();
+    m_globalData.clearBodyBatchData();
+    ui->chk_processing_status_online->setText("在线模式(旧)");
+    ui->chk_processing_status_online->setStyleSheet("");
+    spdlog::info("模式停止: [在线-Batch模式]");
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// 3. 在线模式 - 滑动窗口版 (Online Sliding Window, Batch=1)
+// ------------------------------------------------------------------------------------------------
+void MainWindow::on_chk_processing_status_online_sw_stateChanged(int arg1)
+{
+  if (arg1 == Qt::Checked)
+  {
+    // === A. 互斥处理 ===
+    ui->chk_processing_status_offline->blockSignals(true);
+    ui->chk_processing_status_offline->setChecked(false);
+    ui->chk_processing_status_offline->setText("离线模式");
+    ui->chk_processing_status_offline->setStyleSheet("");
+    ui->chk_processing_status_offline->blockSignals(false);
+
+    ui->chk_processing_status_online->blockSignals(true);
+    ui->chk_processing_status_online->setChecked(false);
+    ui->chk_processing_status_online->setText("在线模式(旧)");
+    ui->chk_processing_status_online->setStyleSheet("");
+    ui->chk_processing_status_online->blockSignals(false);
+
+    // === B. 资源重置 ===
+    m_calculate.reset();
+
+    // === C. 启动新任务 (Mode 2) ===
+    m_calculate = std::make_unique<CalculateClass>();
+
+    m_calculate->startOnline_sw();
+
+    // === D. UI 更新 ===
+    ui->chk_processing_status_online_sw->setText("在线运行(新)...");
+    ui->chk_processing_status_online_sw->setStyleSheet("background-color: green; color: white;");
+    spdlog::info("模式启动: [在线-滑动窗口模式]");
+  }
+  else
+  {
+    m_calculate.reset();
+    m_globalData.clearBodyBatchData();
+    ui->chk_processing_status_online_sw->setText("在线模式(新)");
+    ui->chk_processing_status_online_sw->setStyleSheet("");
+    spdlog::info("模式停止: [在线-滑动窗口模式]");
   }
 }
 
 void MainWindow::on_combo_trajectory_file_currentIndexChanged(int index)
 {
-  // 检查索引有效性
-  if (index < 0 || index >= ui->combo_trajectory_file->count()) { return; }
+  if (index < 0 || index >= ui->combo_trajectory_file->count()) return;
 
-  // 获取选中的文件路径
   QString selectedFilePath = ui->combo_trajectory_file->itemData(index).toString();
   QString selectedFileName = ui->combo_trajectory_file->itemText(index);
 
-  // 更新当前轨迹文件路径
   cur_motion_data_file_path = selectedFilePath;
+  spdlog::info("UI选择了新轨迹文件: {}", selectedFileName.toStdString());
 
-  spdlog::info("选择轨迹文件: {}", selectedFileName.toStdString());
-
-  // 停止当前计算
-  if (myCalculate)
+  // 动态处理：如果当前正在运行"离线模式"
+  // 智能指针可以直接用 if(m_calculate) 判空
+  if (m_calculate && ui->chk_processing_status_offline->isChecked())
   {
-    spdlog::info("停止当前计算任务");
+    spdlog::info("检测到在离线运行中更换文件，正在重启计算任务...");
 
-    // 在UI线程中处理事件，避免界面卡死
-    QApplication::processEvents();
+    // 1. 销毁当前运行的实例 (停止旧线程)
+    m_calculate.reset();
 
-    myCalculate->stopComputation();
+    // 2. 使用新路径创建新实例
+    m_calculate = std::make_unique<CalculateClass>();
 
-    // 等待一段时间确保线程完全停止（最多等待3秒）
-    QElapsedTimer timer;
-    timer.start();
-    while (timer.elapsed() < 3000 && myCalculate->isComputing())
-    {
-      QApplication::processEvents();  // 处理UI事件，避免界面卡死
-      QThread::msleep(10);
-    }
+    // 3. 启动
+    m_calculate->startOffline(selectedFilePath.toStdString());
+  }
+}
+void MainWindow::on_filter_type_toggled(bool checked)
+{
+  // RadioButton 互斥时，前一个变为 false，新一个变为 true。
+  // 我们只关心变为 true 的那个。
+  if (!checked) return;
 
-    if (myCalculate->isComputing())
-    {
-      spdlog::warn("计算线程未能及时停止，强制清理");
-      // 不再等待，直接重新创建对象
-    }
+  int selectedType = GlobalData::FILTER_UI_NONE;
+
+  // 根据发送信号的对象或 UI 状态判断
+  if (ui->on_filter_none->isChecked())
+  {
+    selectedType = GlobalData::FILTER_UI_NONE;
+
+    // UI 交互优化: 无滤波时禁用参数调整
+    ui->filter_param_cutoff->setEnabled(false);
+    ui->filter_param_beta->setEnabled(false);
+  }
+  else if (ui->on_filter_low_pass->isChecked())
+  {
+    selectedType = GlobalData::FILTER_UI_LOW_PASS;
+
+    // UI 交互优化: 低通只需要 Cutoff
+    ui->filter_param_cutoff->setEnabled(true);
+    ui->filter_param_beta->setEnabled(false);  // Beta 对低通无效
+  }
+  else if (ui->on_filter_one_euro->isChecked())
+  {
+    selectedType = GlobalData::FILTER_UI_ONE_EURO;
+
+    // UI 交互优化: OneEuro 需要两个参数
+    ui->filter_param_cutoff->setEnabled(true);
+    ui->filter_param_beta->setEnabled(true);
   }
 
-  // 重新创建计算对象以确保完全清理所有线程资源
-  spdlog::info("重新创建计算对象");
-  myCalculate.reset();  // 先释放旧对象
-  myCalculate = std::make_unique<CalculateClass>();
+  // 更新全局数据 (原子操作)
+  m_globalData.filter_params.type.store(selectedType);
 
-  // 使用新文件创建计算线程（但不开始计算）
-  std::string trajectoryFilePath = cur_motion_data_file_path.toStdString();
-  if (myCalculate->creatThreads(trajectoryFilePath))
-  {
-    spdlog::info("已为文件 {} 创建计算线程", selectedFileName.toStdString());
-  }
-  else
-  {
-    spdlog::error("创建计算线程失败");
-  }
+  // 可选：立即更新一下参数，防止切换类型时参数还是旧的
+  on_filter_params_changed(0.0);
+}
+
+void MainWindow::on_filter_params_changed(double val)
+{
+  Q_UNUSED(val);  // 我们直接从 UI 控件读取，忽略信号参数
+
+  // 获取 UI 上的数值
+  double cutoff = ui->filter_param_cutoff->value();
+  double beta   = ui->filter_param_beta->value();
+
+  // 更新全局数据 (原子操作)
+  m_globalData.filter_params.min_cutoff.store(cutoff);
+  m_globalData.filter_params.beta.store(beta);
+
+  // 注意：Producer 线程会在下一次循环中读取这些值并应用
 }
 
 void MainWindow::on_btn_return_to_zero_clicked()
@@ -591,13 +708,13 @@ void MainWindow::on_btn_return_to_zero_clicked()
   m_globalData.low_freq.requestReturnToZero();
   spdlog::info("回零操作已请求");
 
-  // 禁用 chk_processing_status 复选框，防止在回零过程中被点击
-  ui->chk_processing_status->setEnabled(false);
+  // 禁用 chk_processing_status_offline 复选框，防止在回零过程中被点击
+  // ui->chk_processing_status_offline->setEnabled(false);
 
-  // 启动一个定时器，在5秒后重新启用 chk_processing_status
+  // 启动一个定时器，在5秒后重新启用 chk_processing_status_offline
   QTimer::singleShot(5000, [this]() {
-    ui->chk_processing_status->setEnabled(true);
-    spdlog::info("chk_processing_status 已重新启用");
+    // ui->chk_processing_status_offline->setEnabled(true);
+    spdlog::info("chk_processing_status_offline 已重新启用");
     m_globalData.low_freq.resetReturnToZero();
   });
 }
@@ -608,7 +725,7 @@ void MainWindow::populateTrajectoryFiles()
   ui->combo_trajectory_file->clear();
 
   // 获取轨迹数据文件夹路径
-  QString trajectoryDirPath = QCoreApplication::applicationDirPath() + "/../data";
+  QString trajectoryDirPath = QCoreApplication::applicationDirPath() + "/../trajectory_data";
   QDir trajectoryDir(trajectoryDirPath);
 
   // 检查目录是否存在
@@ -717,6 +834,20 @@ void MainWindow::on_sliderAmp_valueChanged(int value)
   spdlog::info("正弦波幅度已设置为: {}", amplitude);
 }
 
+void MainWindow::on_btn_homing_method_clicked()
+{
+  if (m_globalData.low_freq.m_mode.load() == OP_MODE::Homing)
+  {
+    // 设置全局数据区的m_homeing_trig标志
+    m_globalData.low_freq.setHomingTrigger(true);
+    spdlog::info("已设置回原触发标志");
+  }
+  else
+  {
+    spdlog::info("需先进入回原模式归位");
+  }
+}
+
 void MainWindow::initLogger()
 {
   // 1. 设置异步模式：缓冲区大小 8192，满时丢弃旧日志（block=false）
@@ -737,11 +868,59 @@ void MainWindow::initLogger()
   spdlog::set_pattern("[%H:%M:%S.%f] [%^%l%$] %v");
 }
 
-void MainWindow::start_recv_data()
+// ==========================================================
+// TCP CheckBox 的槽函数
+// ==========================================================
+void MainWindow::on_chk_StartTCP_stateChanged(int arg1)
 {
-  com_handler.start();
+  Q_UNUSED(arg1);  // 防止未使用参数的警告
+
+  if (ui->chk_StartTCP->isChecked())
+  {
+    // 1. 开启 TCP
+    // 先禁用另一个按钮，防止在启动过程中用户乱点
+    ui->chk_StartUDP->setEnabled(false);
+
+    spdlog::info("用户操作：开启 TCP 模式...");
+    com_handler.startTCP();
+  }
+  else
+  {
+    // 2. 关闭 TCP
+    spdlog::info("用户操作：停止 TCP 模式...");
+    com_handler.stop();
+
+    // 只有在停止后，才解锁另一个按钮
+    ui->chk_StartUDP->setEnabled(true);
+  }
 }
 
+// ==========================================================
+// UDP CheckBox 的槽函数
+// ==========================================================
+void MainWindow::on_chk_StartUDP_stateChanged(int arg1)
+{
+  Q_UNUSED(arg1);
+
+  if (ui->chk_StartUDP->isChecked())
+  {
+    // 1. 开启 UDP
+    // 禁用 TCP 按钮
+    ui->chk_StartTCP->setEnabled(false);
+
+    spdlog::info("用户操作：开启 UDP 模式...");
+    com_handler.startUDP();
+  }
+  else
+  {
+    // 2. 关闭 UDP
+    spdlog::info("用户操作：停止 UDP 模式...");
+    com_handler.stop();
+
+    // 解锁 TCP 按钮
+    ui->chk_StartTCP->setEnabled(true);
+  }
+}
 // ******************** Zhang Fan Slot*******************************
 void MainWindow::on_radioButton_CSP_clicked()
 {
@@ -760,7 +939,11 @@ void MainWindow::on_radioButton_CST_clicked()
   m_globalData.low_freq.m_mode.store(OP_MODE::CST_Mode);
   spdlog::info("模式已更改为: CST");
 }
-
+void MainWindow::on_radioButton_Homing_clicked()
+{
+  m_globalData.low_freq.m_mode.store(OP_MODE::Homing);
+  spdlog::info("模式已更改为: Homing");
+}
 void MainWindow::on_checkBoxTorque_stateChanged(int state)
 {
   // 当其他CST程序运行时，不允许使能
@@ -865,8 +1048,8 @@ void MainWindow::on_id_run_sin_clicked()
   // 当其他CST程序运行时，不允许使能
   constexpr int this_cst_idx = 3;
   if (!checkCstStatus(this_cst_idx)) { return; }
-  const double amp  = ui->id_input_amp->text().toDouble();
-  const double freq = ui->id_input_freq->text().toDouble();
+  const double amp    = ui->id_input_amp->text().toDouble();
+  const double freq   = ui->id_input_freq->text().toDouble();
   const int joint_idx = ui->id_input_test_joint->text().toInt();
 
   controller_data_.cst_test_joint.store(joint_idx);

@@ -11,7 +11,7 @@ namespace controller {
 /**
  * @class ControllerInterface
  * @brief 机器人控制器接口类
- * 
+ *
  * 定义机器人控制的各种运动和控制模式的纯虚函数接口。
  * 所有具体控制器实现应继承此接口。
  */
@@ -125,7 +125,15 @@ class ControllerInterface {
    * @note 参数维度标注为7维，可能与实际6维笛卡尔空间不符，需确认实现
    */
   virtual void setCartesianImpedance(const std::array<double, 7>& K_x, const std::array<double, 7>& D_x) = 0;
+
+  /**
+   * @brief 设置机械臂间的距离
+   * @param dis 要设置的机械臂间距值
+   * @note 此为纯虚函数，需在派生类中实现
+   */
+  virtual void setDistanceBetweenArm(const double dis) = 0;
 };
+
 // const bool isThreadRunning() const { return controller_->isThreadRunning(); }
 
 // const MODE currentControlMode() const { return controller_->currentControlMode(); }

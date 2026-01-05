@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.10)
 set(CMAKE_BUILD_TYPE Debug)
 project(ws_ZDL_EC_MoveCapture LANGUAGES CXX)
 
+set(CMAKE_CXX_VISIBILITY_PRESET hidden) # 默认隐藏所有符号
+set(CMAKE_VISIBILITY_INLINES_HIDDEN 1)
+
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
@@ -22,6 +25,12 @@ set(QT5_PATH "${LOCAL_LIBRARY_BASE}/qt5.15.18_install")
 set(ETHERCAT_PATH "${LOCAL_LIBRARY_BASE}/ethercat_igh1.6_install")
 set(YAML_CPP_PATH "${LOCAL_LIBRARY_BASE}/yaml-cpp0.8.0_install")
 set(SPDLOG_PATH "${LOCAL_LIBRARY_BASE}/spdlog1.16.0_install")
+
+# set(EIGEN3_PATH "${LOCAL_LIBRARY_BASE}/eigen340_install")
+# set(QT5_PATH "${LOCAL_LIBRARY_BASE}/qtbase5.15.7_install")
+# set(ETHERCAT_PATH "${LOCAL_LIBRARY_BASE}/ethercat_install")
+# set(YAML_CPP_PATH "${LOCAL_LIBRARY_BASE}/yaml-cpp_0.70_install")
+# set(SPDLOG_PATH "${LOCAL_LIBRARY_BASE}/spdlog_install")
 
 list(APPEND CMAKE_PREFIX_PATH 
     ${QT5_PATH}
@@ -73,11 +82,12 @@ add_executable(ws_ZDL_EC_MoveCapture
 
     src/GlobalData.cpp
     src/humanoidrobot.cpp
-    src/excute_motion_capture_data.cpp
-    src/calculate.cpp
-    src/joint_manager.cpp
+
+    motionCapture/excute_motion_capture_data.cpp
+    motionCapture/calculate.cpp
 
     ecmaster/ecmaster.cpp
+    ecmaster/ec_sdo_api.cpp
     ecmaster/config_parser.cpp
 
     controller/controller_thread.cpp
@@ -93,6 +103,7 @@ add_executable(ws_ZDL_EC_MoveCapture
     controller/rate_limiting.cpp
 
     communication/MotionCommunicator.cpp
+    device/joint_manager.cpp
 )
 
 # ==================== 4.目标包含目录 ====================
@@ -100,6 +111,7 @@ target_include_directories(ws_ZDL_EC_MoveCapture
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/device
     # ${CMAKE_CURRENT_SOURCE_DIR}/ethercat/include # if head only
     # ${CMAKE_CURRENT_SOURCE_DIR}/ethercat/lib # if head only
     # ${EIGEN3_PATH}/include/eigen3 # if head only
