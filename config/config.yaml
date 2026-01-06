@@ -1,4 +1,4 @@
-current_config: 2
+current_config: 4
 
 config:
  - idx: 1
@@ -8,3 +8,11 @@ config:
  - idx: 2
    config_master_dir: config_industry_master.yaml
    config_device_dir: config_industry_device.yaml
+
+ - idx: 3
+   config_master_dir: config_industry_master.yaml
+   config_device_dir: config_industry_device_new.yaml
+   
+ - idx: 4
+   config_master_dir: config_master_upper_body.yaml
+   config_device_dir: config_device_upper_body.yaml

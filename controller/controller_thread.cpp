@@ -2,12 +2,26 @@
 
 #include <spdlog/spdlog.h>
 
+#include "config/get_config.hpp"
 #include "controller/message.h"
 
 namespace controller {
+
+ControllerThread::ControllerThread(ControllerData& data, RobotState& state)
+    : data_(data),
+      robot_state_(state),
+      zero_force_(std::make_unique<ZeroForce>(data)),
+      robot_model_(std::make_unique<SelfRobotModel>(data)),
+      humanoid_robot_(std::make_unique<HumanoidRobot>())
+{
+  spdlog::info("控制器已创建");
+  run();
+}
+
 ControllerThread::~ControllerThread()
 {
-  spdlog::info("控制器线程析构函数已执行");
+  humanoid_robot_->taskStop();
+  spdlog::info("控制器已安全退出");
 }
 
 void ControllerThread::run()
@@ -15,6 +29,7 @@ void ControllerThread::run()
   const auto loop_period = std::chrono::milliseconds(1);  // 1ms周期
   auto begin_time        = std::chrono::steady_clock::now();
 
+  // 主循环
   while (true)
   {
     auto start_time = std::chrono::steady_clock::now();
@@ -24,134 +39,181 @@ void ControllerThread::run()
 
     MODE current_mode = static_cast<MODE>(data_.current_mode.load());
 
-    if (current_mode != MODE::IDEL) { update(); }
-
-    // CST 模式功能：补偿/阻抗
-    if (current_mode == MODE::CST)
+    switch (current_mode)
     {
-      if (data_.cst_test_enable.load()) { zero_force_->startSinTorque(); }
-
-      const bool impedance_enabled    = data_.impedance_enable.load();
-      const bool ca_impedance_enabled = data_.cartesian_impedance_enable.load();
-      const bool gravity_enabled      = data_.gravity_compensator_enable.load();
-      const bool friction_enabled     = data_.friction_compensator_enable.load();
-
-      auto reset_impendance_controller = [this]() {
-        robot_.reset();
-        for (auto i = 0; i < 7; ++i)
-        {
-          data_.tau_impedance.at(i).store(0.0);
-        }
-      };
-
-      // 关节阻抗控制
-      if (impedance_enabled)
-      {
-        if (!robot_)
-        {
-          robot_ = std::make_unique<Robot>(data_, robot_state_, robot_model_);
-          robot_->setDefaultBehavior();
-        }
-        if (!robot_->runJointImpedanceOnce())
-        {
-          data_.impedance_enable.store(false);
-          reset_impendance_controller();
-          spdlog::info("runJointImpedance ENDED by motion_cbk");
-        }
-        // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
+      case MODE::NOT_READY: {
+        not_ready_case();
+        break;
       }
-
-      // 笛卡尔阻抗控制
-      if (ca_impedance_enabled)
-      {
-        if (!robot_)
-        {
-          robot_ = std::make_unique<Robot>(data_, robot_state_, robot_model_);
-          robot_->setDefaultBehavior();
-          robot_state_.O_T_EE_c = robot_model_->getOTEE_ColumnMajor();
-        }
-        if (!robot_->runCartesianImpedanceOnce())
-        {
-          data_.cartesian_impedance_enable.store(false);
-          reset_impendance_controller();
-          spdlog::info("runCartesianImpedance ENDED by motion_cbk");
-        }
-        // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
+      case MODE::NOT_ENABLE: {
+        not_enable_case();
+        
+        break;
       }
-
-      if (!impedance_enabled && !ca_impedance_enabled)
-      {
-        if (robot_)
-        {
-          reset_impendance_controller();
-          spdlog::info("Impedance ENDED by user");
-        }
+      case MODE::CSP: {
+        CSP_case();
+        break;
       }
-
-      // 重力补偿
-      robot_model_->updateGravity(gravity_enabled);
-
-      // 摩擦力补偿
-      if (friction_enabled && !impedance_enabled)
-      {
-        if (impedance_enabled)
-        {
-          // zero_force_->frictionCompensatorForImpedance();
-          printf("TODO: controller_interface.cpp:66");
-        }
-        else
-        {
-          zero_force_->computeFriction();
-          const double f1 = data_.tau_friction.at(0).load();
-          const double f2 = data_.tau_friction.at(1).load();
-          const double f3 = data_.tau_friction.at(2).load();
-          const double f4 = data_.tau_friction.at(3).load();
-          if (fabs(f1 + f2 + f3 + f4) > 0.1) printf("tau_friction: %.3f  %.3f  %.3f  %.3f\n", f1, f2, f3, f4);
-        }
+      case MODE::CST: {
+        CST_case();
+        break;
       }
-      else
-      {
-        for (auto i = 0; i < 7; ++i)
-        {
-          data_.tau_friction.at(i).store(0.0);
-        }
-      }
-
-      // 发送控制命令
-      std::array<double, 7> tau_out;
-      for (auto i = 0; i < 7; ++i)
-      {
-        if (!data_.cst_test_is_runing.load())
-        {
-          const double tau_gravity_i    = data_.tau_gravity.at(i).load();
-          const double tau_friction_i   = data_.tau_friction.at(i).load();
-          const double tau_impendance_i = data_.tau_impedance.at(i).load();
-
-          tau_out.at(i) = tau_gravity_i + tau_friction_i + tau_impendance_i;
-        }
-        else
-        {
-          const double tau_test_i = data_.tau_test.at(i).load();
-          tau_out.at(i)           = tau_test_i;
-        }
-      }
-      sendControlCmd(tau_out);
     }
-
-    // CSV模式功能: 辨识
-    if (current_mode == MODE::CSV) {}
 
     // 控制循环频率
     auto end_time = std::chrono::steady_clock::now();
     auto elapsed  = end_time - start_time;
 
     if (elapsed < loop_period) { std::this_thread::sleep_for(loop_period - elapsed); }
-    else
-    {
+    // else
+    // {
       // spdlog::warn("控制循环超时: {}us", std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count());
+    // }
+  }
+}
+
+void ControllerThread::not_ready_case()
+{
+  // TODO
+  if (!data_.start_sig.load()) return;
+
+  humanoid_robot_->init_devicemanager(config::getDeviceConfig());
+  humanoid_robot_->taskInit();
+
+  data_.current_mode.store(static_cast<int>(MODE::NOT_ENABLE));
+  data_.start_sig.store(false);
+}
+
+void ControllerThread::not_enable_case()
+{
+  if (data_.stop_sig.load())
+  {
+    humanoid_robot_->taskStop();
+
+    data_.current_mode.store(static_cast<int>(MODE::NOT_READY));
+    data_.stop_sig.store(false);
+  }
+}
+
+void ControllerThread::idel_case()
+{
+  update();
+}
+
+void ControllerThread::CSP_case() {}
+
+void ControllerThread::CSV_case() {}
+
+// CST 模式功能：补偿/阻抗
+void ControllerThread::CST_case()
+{
+  if (data_.cst_test_enable.load()) { zero_force_->startSinTorque(); }
+
+  const bool impedance_enabled    = data_.impedance_enable.load();
+  const bool ca_impedance_enabled = data_.cartesian_impedance_enable.load();
+  const bool gravity_enabled      = data_.gravity_compensator_enable.load();
+  const bool friction_enabled     = data_.friction_compensator_enable.load();
+
+  auto reset_impendance_controller = [this]() {
+    robot_.reset();
+    for (auto i = 0; i < 7; ++i)
+    {
+      data_.tau_impedance.at(i).store(0.0);
+    }
+  };
+
+  // 关节阻抗控制
+  if (impedance_enabled)
+  {
+    if (!robot_)
+    {
+      robot_ = std::make_unique<Robot>(data_, robot_state_, robot_model_);
+      robot_->setDefaultBehavior();
+    }
+    if (!robot_->runJointImpedanceOnce())
+    {
+      data_.impedance_enable.store(false);
+      reset_impendance_controller();
+      spdlog::info("runJointImpedance ENDED by motion_cbk");
+    }
+    // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
+  }
+
+  // 笛卡尔阻抗控制
+  if (ca_impedance_enabled)
+  {
+    if (!robot_)
+    {
+      robot_ = std::make_unique<Robot>(data_, robot_state_, robot_model_);
+      robot_->setDefaultBehavior();
+      robot_state_.O_T_EE_c = robot_model_->getOTEE_ColumnMajor();
+    }
+    if (!robot_->runCartesianImpedanceOnce())
+    {
+      data_.cartesian_impedance_enable.store(false);
+      reset_impendance_controller();
+      spdlog::info("runCartesianImpedance ENDED by motion_cbk");
+    }
+    // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
+  }
+
+  if (!impedance_enabled && !ca_impedance_enabled)
+  {
+    if (robot_)
+    {
+      reset_impendance_controller();
+      spdlog::info("Impedance ENDED by user");
     }
   }
-  // spdlog::trace("ControllerThread::run() end");
+
+  // 重力补偿
+  robot_model_->updateGravity(gravity_enabled);
+
+  // 摩擦力补偿
+  if (friction_enabled && !impedance_enabled)
+  {
+    if (impedance_enabled)
+    {
+      // zero_force_->frictionCompensatorForImpedance();
+      printf("TODO: controller_interface.cpp:66");
+    }
+    else
+    {
+      zero_force_->computeFriction();
+      const double f1 = data_.tau_friction.at(0).load();
+      const double f2 = data_.tau_friction.at(1).load();
+      const double f3 = data_.tau_friction.at(2).load();
+      const double f4 = data_.tau_friction.at(3).load();
+      if (fabs(f1 + f2 + f3 + f4) > 0.1) printf("tau_friction: %.3f  %.3f  %.3f  %.3f\n", f1, f2, f3, f4);
+    }
+  }
+  else
+  {
+    for (auto i = 0; i < 7; ++i)
+    {
+      data_.tau_friction.at(i).store(0.0);
+    }
+  }
+
+  // 发送控制命令
+  std::array<double, 7> tau_out;
+  for (auto i = 0; i < 7; ++i)
+  {
+    if (!data_.cst_test_is_runing.load())
+    {
+      const double tau_gravity_i    = data_.tau_gravity.at(i).load();
+      const double tau_friction_i   = data_.tau_friction.at(i).load();
+      const double tau_impendance_i = data_.tau_impedance.at(i).load();
+
+      tau_out.at(i) = tau_gravity_i + tau_friction_i + tau_impendance_i;
+    }
+    else
+    {
+      const double tau_test_i = data_.tau_test.at(i).load();
+      tau_out.at(i)           = tau_test_i;
+    }
+  }
+  sendControlCmd(tau_out);
 }
 
 inline bool ControllerThread::checkSignal()

@@ -16,7 +16,7 @@
 #include "communication/MotionCommunicator.h"
 #include "controller/identifier.h"
 #include "controller/zero_force_drag.h"
-#include "controller/controller.hpp"
+#include "controller/controller_impl.h"
 #include "inc/GlobalData.h"
 #include "inc/humanoidrobot.h"
 #include "motionCapture/calculate.h"

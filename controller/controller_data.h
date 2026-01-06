@@ -1,19 +1,33 @@
 #pragma once
 
-#include <atomic>
 #include <array>
+#include <array>
+#include <atomic>
 
 #include "inc/basic_struct.h"
 
 namespace controller {
-enum MODE{
-    IDEL = 0,
-    CSP  = 1,
-    CSV  = 2,
-    CST  = 3
+enum MODE { NOT_READY = 0, NOT_ENABLE = 1, IDEL = 2, CSP = 3, CSV = 4, CST = 5 };
+  enum class CurrentState {IDEL=0, ENABLED=1, DISABLED=2};
+struct ControllerData {
+  struct ArmData {
+    std::array<std::atomic<double>, 7> q_zero;
+    std::array<std::atomic<double>, 7> q_save;
+    std::array<std::atomic<double>, 7> m;                  // 质量
+    std::array<std::atomic<double>, 7> r_x;                // 质心(x方向)
+    std::array<std::atomic<double>, 7> fc;                 // 库仑摩擦力
+    std::array<std::atomic<double>, 7> joint_k_gains;      // 关节刚度
+    std::array<std::atomic<double>, 7> joint_d_gains;      // 关节阻尼
+    std::array<std::atomic<double>, 7> cartesian_k_gains;  // 关节刚度
+    std::array<std::atomic<double>, 7> cartesian_d_gains;  // 关节阻尼
   };
 
-struct ControllerData {
+  ArmData left_arm;
+  ArmData right_arm;
+
+
+  std::atomic<CurrentState> current_state{CurrentState::IDEL};
+
   std::array<std::atomic<double>, NUM_OF_JOINTS> q_zero;
   std::array<std::atomic<double>, NUM_OF_JOINTS> q_save;
   std::array<std::atomic<double>, NUM_OF_JOINTS> m;        // 质量
@@ -23,6 +37,9 @@ struct ControllerData {
   std::array<std::atomic<double>, NUM_OF_JOINTS> d_gains;  // 阻尼
   std::atomic<bool> model_parameter_is_up_to_data{false};
 
+  std::atomic<bool> start_sig{false};
+  std::atomic<bool> stop_sig{false};
+  std::atomic<bool> is_ready_for_enable{false};
   std::atomic<int> current_mode{0};
   std::atomic<bool> controller_error_flg{false};
   std::atomic<bool> controller_end_flg{false};
@@ -34,6 +51,7 @@ struct ControllerData {
   std::atomic<bool> cartesian_impedance_enable{false};
   std::atomic<bool> tau_g_enable{false};
   std::atomic<bool> tau_f_enable{false};
+  std::atomic<bool> return_to_zero_flg{false};
 
   std::atomic<bool> cst_test_enable{false};
   std::atomic<bool> cst_test_is_runing{false};

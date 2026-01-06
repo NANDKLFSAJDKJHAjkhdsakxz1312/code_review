@@ -107,9 +107,6 @@ constexpr double kMaxElbowVelocity = 1.5000 - kLimitEps - kTolNumberPacketsLost 
 /**
  * Computes the maximum joint velocity based on joint position
  *
- * @note The implementation is based on
- * https://frankaemika.github.io/docs/control_parameters.html#limits-for-franka-research-3.
- *
  * @param[in] q joint position.
  *
  * @return Upper limits of joint velocity at the given joint position.
@@ -136,9 +133,6 @@ inline std::array<double, 7> computeUpperLimitsJointVelocity(const std::array<do
 
 /**
  * Computes the minimum joint velocity based on joint position
- *
- * @note The implementation is based on
- * https://frankaemika.github.io/docs/control_parameters.html#limits-for-franka-research-3.
  *
  * @param[in] q joint position.
  *

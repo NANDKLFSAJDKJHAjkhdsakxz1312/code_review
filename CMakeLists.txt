@@ -74,6 +74,16 @@ if(spdlog_FOUND)
 endif()
 
 # ==================== 3.添加目标 ====================
+
+set(SDK_DIR "/home/root/software/zdl-ecmaster")
+include_directories(${SDK_DIR})
+link_directories(${SDK_DIR})
+
+
+set(SDK_DIR "/home/root/software/zdl-ecmaster")
+include_directories(${SDK_DIR})
+link_directories(${SDK_DIR})
+
 add_executable(ws_ZDL_EC_MoveCapture
     ui/mainwindow.ui
     ui/mainwindow.h
@@ -86,9 +96,34 @@ add_executable(ws_ZDL_EC_MoveCapture
     motionCapture/excute_motion_capture_data.cpp
     motionCapture/calculate.cpp
 
-    ecmaster/ecmaster.cpp
-    ecmaster/ec_sdo_api.cpp
-    ecmaster/config_parser.cpp
+    controller/controller_thread.cpp
+    controller/identifier.cpp
+    controller/zero_force_drag.cpp
+    controller/my_robot_model.cpp
+    controller/impedance_controller.cpp
+    controller/lowpass_filter.cpp
+    controller/control_loop.cpp
+    controller/control_types.cpp
+    controller/duration.cpp
+    # controller/robot_state.cpp
+    controller/rate_limiting.cpp
+    controller/controller_impl.cpp
+
+    communication/MotionCommunicator.cpp
+    device/joint_manager.cpp
+)
+
+add_executable(demo
+    demo/mainwindow.ui
+    demo/mainwindow.h
+    demo/mainwindow.cpp
+    demo/main.cpp
+
+    src/GlobalData.cpp
+    src/humanoidrobot.cpp
+
+    motionCapture/excute_motion_capture_data.cpp
+    motionCapture/calculate.cpp
 
     controller/controller_thread.cpp
     controller/identifier.cpp
@@ -99,8 +134,10 @@ add_executable(ws_ZDL_EC_MoveCapture
     controller/control_loop.cpp
     controller/control_types.cpp
     controller/duration.cpp
-    controller/robot_state.cpp
+    # controller/robot_state.cpp
     controller/rate_limiting.cpp
+    controller/controller_impl.cpp
+    controller/controller_impl.cpp
 
     communication/MotionCommunicator.cpp
     device/joint_manager.cpp
@@ -108,6 +145,28 @@ add_executable(ws_ZDL_EC_MoveCapture
 
 # ==================== 4.目标包含目录 ====================
 target_include_directories(ws_ZDL_EC_MoveCapture
+  PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/device
+    # ${CMAKE_CURRENT_SOURCE_DIR}/ethercat/include # if head only
+    # ${CMAKE_CURRENT_SOURCE_DIR}/ethercat/lib # if head only
+    # ${EIGEN3_PATH}/include/eigen3 # if head only
+    # ${SPDLOG_PATH}/include #  if head only
+)
+
+target_include_directories(demo
+  PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/device
+    # ${CMAKE_CURRENT_SOURCE_DIR}/ethercat/include # if head only
+    # ${CMAKE_CURRENT_SOURCE_DIR}/ethercat/lib # if head only
+    # ${EIGEN3_PATH}/include/eigen3 # if head only
+    # ${SPDLOG_PATH}/include #  if head only
+)
+
+target_include_directories(demo
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -128,4 +187,30 @@ target_link_libraries(ws_ZDL_EC_MoveCapture
     yaml-cpp::yaml-cpp
     spdlog::spdlog
     Eigen3::Eigen
+    zdl_ecmaster
+)
+
+target_link_libraries(demo
+  PRIVATE 
+    Qt5::Widgets
+    Qt5::Core
+    Qt5::Gui
+    EtherLab::ethercat
+    yaml-cpp::yaml-cpp
+    spdlog::spdlog
+    Eigen3::Eigen
+    zdl_ecmaster
+    zdl_ecmaster
+)
+
+target_link_libraries(demo
+  PRIVATE 
+    Qt5::Widgets
+    Qt5::Core
+    Qt5::Gui
+    EtherLab::ethercat
+    yaml-cpp::yaml-cpp
+    spdlog::spdlog
+    Eigen3::Eigen
+    zdl_ecmaster
 )

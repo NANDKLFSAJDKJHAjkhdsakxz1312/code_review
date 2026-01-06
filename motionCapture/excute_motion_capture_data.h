@@ -53,7 +53,8 @@ struct BatchSplineCoefficients {
 
   BatchSplineCoefficients(int numJoints = BODY_JOINTS_NUM)
       : jointCoeffs(numJoints), batchIndex(-1), batchSize(0), startTime(0.0), endTime(0.0)
-  {}
+  {
+  }
 };
 
 // 环形缓冲区类实现
@@ -77,7 +78,8 @@ class SplineCoefficientsRingBuffer {
         writeIndex(0),
         full(false),
         finished(false)
-  {}
+  {
+  }
 
   // 获取当前缓冲区内待处理的数据包数量
   int getAvailableCount() const
@@ -85,16 +87,12 @@ class SplineCoefficientsRingBuffer {
     // 不加锁读取原子变量是安全的近似值，用于日志打印足够了
     // 如果需要严格精确，可以使用 std::lock_guard<std::mutex> lock(mutex);
 
-    if (full.load())
-      return BUFFER_SIZE;
+    if (full.load()) return BUFFER_SIZE;
 
     size_t w = writeIndex.load();
     size_t r = readIndex.load();
 
-    if (w >= r)
-    {
-      return w - r;
-    }
+    if (w >= r) { return w - r; }
     else
     {
       return BUFFER_SIZE + w - r;
@@ -113,26 +111,20 @@ class SplineCoefficientsRingBuffer {
   ~SplineCoefficientsRingBuffer() = default;
 
   // 生产者线程调用：推送数据到缓冲区（一次推送所有关节的一段参数）
-  bool push(const BatchSplineCoefficients &coeffs)
+  bool push(const BatchSplineCoefficients& coeffs)
   {
     std::unique_lock<std::mutex> lock(mutex);
 
     // 修改等待条件，检查取消请求
     spaceAvailable.wait(lock, [this] { return !isFull() || finished || m_cancelRequested.load(); });
 
-    if (finished || m_cancelRequested.load())
-    {
-      return false;
-    }
-    spdlog::info("Pushed coefficients: {}", coeffs.batchIndex);
-    spdlog::info("Write index: {}", writeIndex.load());
+    if (finished || m_cancelRequested.load()) { return false; }
+    // spdlog::info("Pushed coefficients: {}", coeffs.batchIndex);
+    // spdlog::info("Write index: {}", writeIndex.load());
     buffer[writeIndex] = coeffs;
     writeIndex         = (writeIndex + 1) % BUFFER_SIZE;
-    spdlog::info("new_Write index: {}", writeIndex.load());
-    if (writeIndex == readIndex)
-    {
-      full = true;
-    }
+    // spdlog::info("new_Write index: {}", writeIndex.load());
+    if (writeIndex == readIndex) { full = true; }
 
     lock.unlock();
     dataAvailable.notify_one();
@@ -140,23 +132,20 @@ class SplineCoefficientsRingBuffer {
   }
 
   // 消费者线程调用：从缓冲区读取数据
-  bool pop(BatchSplineCoefficients &coeffs)
+  bool pop(BatchSplineCoefficients& coeffs)
   {
     std::unique_lock<std::mutex> lock(mutex);
 
     // 修改等待条件，检查取消请求
     dataAvailable.wait(lock, [this] { return !isEmpty() || finished || m_cancelRequested.load(); });
 
-    if (isEmpty() && (finished || m_cancelRequested.load()))
-    {
-      return false;
-    }
+    if (isEmpty() && (finished || m_cancelRequested.load())) { return false; }
 
-    spdlog::info("Read index: {}", readIndex.load());
+    // spdlog::info("Read index: {}", readIndex.load());
     coeffs = buffer[readIndex];
-    spdlog::info("Popped coefficients: {}", coeffs.batchIndex);
+    // spdlog::info("Popped coefficients: {}", coeffs.batchIndex);
     readIndex = (readIndex + 1) % BUFFER_SIZE;
-    spdlog::info("new_Read index: {}", readIndex.load());
+    // spdlog::info("new_Read index: {}", readIndex.load());
     full = false;
 
     lock.unlock();
@@ -165,7 +154,7 @@ class SplineCoefficientsRingBuffer {
   }
   // 在 SplineCoefficientsRingBuffer 类 public 部分添加
   // 非阻塞 pop: 尝试获取数据，如果为空则立即返回 false，不等待
-  bool try_pop(BatchSplineCoefficients &coeffs)
+  bool try_pop(BatchSplineCoefficients& coeffs)
   {
     std::unique_lock<std::mutex> lock(mutex);
 
@@ -241,7 +230,7 @@ class VectorLowPassFilter {
    * @param cutoffFreq    截止频率 (Hz)。值越小越平滑但延迟越高，值越大越灵敏但抖动越多。
    *                      推荐值: 动捕一般在 2.0 ~ 10.0 Hz 之间。
    */
-  Eigen::VectorXd update(const Eigen::VectorXd &rawInput, double dt, double cutoffFreq)
+  Eigen::VectorXd update(const Eigen::VectorXd& rawInput, double dt, double cutoffFreq)
   {
     // 1. 如果是第一帧数据，直接初始化
     if (!initialized)
@@ -254,17 +243,14 @@ class VectorLowPassFilter {
     // 2. 计算 Alpha 系数
     // RC = 1 / (2 * pi * fc)
     // alpha = dt / (RC + dt)
-    if (dt <= 0.0)
-      dt = 0.001;  // 保护
+    if (dt <= 0.0) dt = 0.001;  // 保护
 
     double rc    = 1.0 / (2.0 * M_PI * cutoffFreq);
     double alpha = dt / (rc + dt);
 
     // 限制 alpha 在 [0, 1] 之间
-    if (alpha > 1.0)
-      alpha = 1.0;
-    if (alpha < 0.0)
-      alpha = 0.0;
+    if (alpha > 1.0) alpha = 1.0;
+    if (alpha < 0.0) alpha = 0.0;
 
     // 3. 滤波公式: out = prev + alpha * (raw - prev)
     Eigen::VectorXd output = prevOutput + alpha * (rawInput - prevOutput);
@@ -293,11 +279,11 @@ class excute_motion_capture_data {
 
  public:
   // 构造函数：参数变为 const string&，且允许为空
-  explicit excute_motion_capture_data(const std::string &_motion_capture_data_path = "");
+  explicit excute_motion_capture_data(const std::string& _motion_capture_data_path = "");
   ~excute_motion_capture_data();
 
   // [新增] 专门用于离线模式的数据加载函数
-  void loadOfflineData(const std::string &_path);
+  void loadOfflineData(const std::string& _path);
 
   std::vector<Eigen::VectorXd> data;
   int jointNum;
@@ -317,33 +303,33 @@ class excute_motion_capture_data {
   bool start_excute_flag;
 
   // 添加环形缓冲区指针
-  SplineCoefficientsRingBuffer *ringBuffer;
+  SplineCoefficientsRingBuffer* ringBuffer;
   // 添加获取环形缓冲区的方法
-  SplineCoefficientsRingBuffer *getRingBuffer() { return ringBuffer; }
+  SplineCoefficientsRingBuffer* getRingBuffer() { return ringBuffer; }
 
-  void getJointDataFromTxt(const std::string &_motion_captrue_data_path);
-  Eigen::VectorXd filter(const Eigen::VectorXd &input);
+  void getJointDataFromTxt(const std::string& _motion_captrue_data_path);
+  Eigen::VectorXd filter(const Eigen::VectorXd& input);
   // void mixtrueOfCubicAndFifthOrderPathInterporlation(Eigen::VectorXd timeStamp, Eigen::VectorXd filteredViaPoints);
   // void coefficentsCompute();
-  void coefficentsCompute(const std::atomic<bool> &cancelRequested);
+  void coefficentsCompute(const std::atomic<bool>& cancelRequested);
 
   // void coefficentsCompute(Eigen::VectorXd timeStamp, Eigen::VectorXd dataForOneJoint);
-  Eigen::VectorXd pathSegmentInterpolation_cubicSplines(const Eigen::VectorXd &viaPointSeries_position,
-                                                        const Eigen::VectorXd &timeStampSeries,
+  Eigen::VectorXd pathSegmentInterpolation_cubicSplines(const Eigen::VectorXd& viaPointSeries_position,
+                                                        const Eigen::VectorXd& timeStampSeries,
                                                         double startPoint_velocity, double endPoint_velocity);
   Eigen::VectorXd calculateQuinticSplineCoefficients(double startPos, double endPos, double duration,
-                                                     const Eigen::Vector4d &prevCubicCoeffs, double prevDuration,
-                                                     const Eigen::Vector4d &nextCubicCoeffs);
+                                                     const Eigen::Vector4d& prevCubicCoeffs, double prevDuration,
+                                                     const Eigen::Vector4d& nextCubicCoeffs);
   void upSamplingToGetPVAwithK(Eigen::VectorXd timeStamp, const double k, int jointNum,
-                               std::vector<Eigen::VectorXd> &position, std::vector<Eigen::VectorXd> &velocity,
-                               std::vector<Eigen::VectorXd> &acceleration);
+                               std::vector<Eigen::VectorXd>& position, std::vector<Eigen::VectorXd>& velocity,
+                               std::vector<Eigen::VectorXd>& acceleration);
 
   // 新增：重置实时计算状态（当切换文件或重新开始时调用）
   void resetRealtimeState();
 
   // 新增：尝试从全局数据中处理一个Batch
   // 返回值：true 表示成功处理了一批数据，false 表示数据不足
-  bool processRealtimeBatch(GlobalData &globalData);
+  bool processRealtimeBatch(GlobalData& globalData);
 
  private:
   struct RawBatchData {
@@ -383,7 +369,7 @@ class excute_motion_capture_data {
  public:
   // --- 滑动窗口专用函数 ---
   void sw_resetRealtimeState();
-  bool sw_processRealtimeMotion(GlobalData &globalData);
+  bool sw_processRealtimeMotion(GlobalData& globalData);
 
  public:
   // [新增] 供 Producer 调用的配置接口

@@ -189,11 +189,11 @@ void HumanoidRobot::taskConfigCallback_set()
       {
         success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value, joint.card_slave_id,
                                                     {static_cast<uint16_t>(joint.torque_addr), 0});
-        spdlog::info("torque_addr PDO for : 0x{:04x}", joint.torque_addr);
+        spdlog::debug("torque_addr PDO for : 0x{:04x}", joint.torque_addr);
 
         success &= mainTask->try_register_pdo_entry(joint.data.brake_ctrl, joint.card_slave_id,
                                                     {static_cast<uint16_t>(joint.brake_addr), 0});
-        spdlog::info("brake_addr PDO for : 0x{:04x}", joint.brake_addr);
+        spdlog::debug("brake_addr PDO for : 0x{:04x}", joint.brake_addr);
       }
       else if (joint.brand == JointBrand::TI5)
       {
