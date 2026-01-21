@@ -59,6 +59,7 @@ find_package(Qt5 COMPONENTS Widgets Core Gui REQUIRED)
 if(Qt5_FOUND)
     message(STATUS "1/6 Found Qt5")
 endif()
+qt_add_resources(RESOURCES resources.qrc)
 
 # 2/6 EtherCAT
 find_package(EtherCAT REQUIRED)
@@ -145,6 +146,30 @@ endif()
 # )
 
 # ==================== demo ====================
+
+# target_include_directories(ws_ZDL_EC_MoveCapture
+#   PUBLIC
+#     ${CMAKE_CURRENT_SOURCE_DIR}/inc
+#     ${CMAKE_CURRENT_SOURCE_DIR}/src
+#     ${CMAKE_CURRENT_SOURCE_DIR}/device
+#     ${CMAKE_CURRENT_SOURCE_DIR}/fsm
+#     ${pinocchio_INCLUDE_DIRS}
+# )
+
+# target_link_libraries(ws_ZDL_EC_MoveCapture
+#   PRIVATE 
+#     Qt5::Widgets
+#     Qt5::Core
+#     Qt5::Gui
+#     EtherLab::ethercat
+#     yaml-cpp::yaml-cpp
+#     spdlog::spdlog
+#     Eigen3::Eigen
+#     pinocchio::pinocchio
+#     zdl_ecmaster
+# )
+
+# ==================== demo ====================
 add_executable(demo
     demo/mainwindow.ui
     demo/mainwindow.h
@@ -173,6 +198,7 @@ add_executable(demo
     communication/MotionCommunicator.cpp
     device/joint_manager.cpp
     fsm/robot_fsm.cpp
+    ${RESOURCES}
 )
 
 target_include_directories(demo

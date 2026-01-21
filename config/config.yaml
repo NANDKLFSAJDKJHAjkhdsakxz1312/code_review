@@ -1,4 +1,4 @@
-current_config: 3
+current_config: 6
 
 config:
  - idx: 1
@@ -7,11 +7,11 @@ config:
 
  - idx: 2
    config_master_dir: config_industry_master.yaml
-   config_device_dir: config_industry_device.yaml
+   config_device_dir: config_industry_device.yaml # right arm
 
  - idx: 3
    config_master_dir: config_industry_master.yaml
-   config_device_dir: config_industry_device_new.yaml
+   config_device_dir: config_industry_device_new.yaml # left arm
    
  - idx: 4
    config_master_dir: config_master_upper_body.yaml
@@ -20,4 +20,8 @@ config:
  - idx: 5
    config_master_dir: config_master_single_ti5.yaml
    config_device_dir: config_device_single_ti5.yaml
+
+ - idx: 6
+   config_master_dir: config_master_galaxy.yaml
+   config_device_dir: config_device_galaxy.yaml # dual arm
 

@@ -56,7 +56,7 @@ void ControllerThread::run()
       update();
     }
 
-    if(++print_count == 10)
+    if (++print_count == 10)
     {
       print_count = 0;
     }
@@ -144,7 +144,7 @@ void ControllerThread::not_enable_case()
       if_return_false();
       return;
     }
-    
+
     data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kHoming);
     data_.hr_data.state_cmd.enable_req.store(true);
 
@@ -294,7 +294,7 @@ void ControllerThread::CST_case()
   {
     return;
   }
-  
+
   auto current_mission = data_.current_mission.load();
   std::array<double, JOINT_SIZE> tau_gravity{0.0};
   switch (current_mission)
@@ -317,23 +317,12 @@ void ControllerThread::CST_case()
   }
 
   std::array<double, JOINT_SIZE> tau_cmd{0.0};
-  for(auto i = 0; i<JOINT_SIZE; ++i)
+  for (auto i = 0; i < JOINT_SIZE; ++i)
   {
     tau_cmd.at(i) += tau_gravity.at(i);
   }
 
-  if (print_count == 0)
-  {
-    printf("tau_cmd:");
-    for (auto i = 0; i < tau_cmd.size(); ++i)
-    {
-      printf(" %.2f", tau_cmd.at(i));
-    }
-    printf("\n");
-  }
-
   sendTauCmd(tau_cmd);
-
 }
 
 const std::array<double, JOINT_SIZE> ControllerThread::zeroForceDrag()
@@ -384,6 +373,8 @@ inline void ControllerThread::sendTauCmd(std::array<double, JOINT_SIZE>& tau_cmd
 {
   int write_idx = 1 - data_.hr_data.current_control_cmd.load();
 
+  auto current_arm_mode = data_.current_arm_mode.load();
+
   // cout << fixed << setprecision(3);
   // cout << "sendControlCmd: ";
   for (auto i = 0; i < JOINT_SIZE; ++i)
@@ -399,8 +390,31 @@ inline void ControllerThread::sendTauCmd(std::array<double, JOINT_SIZE>& tau_cmd
       tau_cmd.at(i) = -TAU_LIMIT.at(i);
     }
     // cout << tau_cmd.at(i) << " ";
+    if (current_arm_mode == RobotArmMode::kLeftArmOnly)
+    {
+      if (i < 7)
+      {
+        data_.hr_data.control_cmd[write_idx].tau_d.at(i + 7) = tau_cmd.at(i);
+      }
+      else
+      {
+        data_.hr_data.control_cmd[write_idx].tau_d.at(i - 7) = tau_cmd.at(i);
+      }
+    }
+    else
+    {
+      data_.hr_data.control_cmd[write_idx].tau_d.at(i) = tau_cmd.at(i);
+    }
+  }
 
-    data_.hr_data.control_cmd[write_idx].tau_d.at(i) = tau_cmd.at(i);
+  if (print_count == 0)
+  {
+    printf("tau_send:");
+    for (auto i = 0; i < 14; ++i)
+    {
+      printf(" %.2f", data_.hr_data.control_cmd[write_idx].tau_d.at(i));
+    }
+    printf("\n");
   }
 
   // cout << endl;
@@ -409,27 +423,27 @@ inline void ControllerThread::sendTauCmd(std::array<double, JOINT_SIZE>& tau_cmd
 
 void ControllerThread::updateRobotState()
 {
-  const auto buffer = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()];
+  const auto buffer           = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()];
   const auto current_arm_mode = data_.current_arm_mode.load();
-  if(current_arm_mode == RobotArmMode::kDualArm)
+  if (current_arm_mode == RobotArmMode::kDualArm)
   {
-  std::copy_n(buffer.q.begin(), 7, data_.state.right_arm.q.begin());
-  std::copy_n(buffer.q.begin() + 7, 7, data_.state.left_arm.q.begin());
+    std::copy_n(buffer.q.begin(), 7, data_.state.right_arm.q.begin());
+    std::copy_n(buffer.q.begin() + 7, 7, data_.state.left_arm.q.begin());
 
-  std::copy_n(buffer.dq.begin(), 7, data_.state.right_arm.dq.begin());
-  std::copy_n(buffer.dq.begin() + 7, 7, data_.state.left_arm.dq.begin());
+    std::copy_n(buffer.dq.begin(), 7, data_.state.right_arm.dq.begin());
+    std::copy_n(buffer.dq.begin() + 7, 7, data_.state.left_arm.dq.begin());
 
-  std::copy_n(buffer.tau_motor.begin(), 7, data_.state.right_arm.tau_J.begin());
-  std::copy_n(buffer.tau_motor.begin() + 7, 7, data_.state.left_arm.tau_J.begin());
+    std::copy_n(buffer.tau_motor.begin(), 7, data_.state.right_arm.tau_J.begin());
+    std::copy_n(buffer.tau_motor.begin() + 7, 7, data_.state.left_arm.tau_J.begin());
 
-  std::copy_n(buffer.tau.begin(), 7, data_.state.right_arm.tau_Js.begin());
-  std::copy_n(buffer.tau.begin() + 7, 7, data_.state.left_arm.tau_Js.begin());
+    std::copy_n(buffer.tau.begin(), 7, data_.state.right_arm.tau_Js.begin());
+    std::copy_n(buffer.tau.begin() + 7, 7, data_.state.left_arm.tau_Js.begin());
 
-  std::copy_n(buffer.status_words.begin(), 7, data_.state.right_arm.status_word.begin());
-  std::copy_n(buffer.status_words.begin() + 7, 7, data_.state.left_arm.status_word.begin());
+    std::copy_n(buffer.status_words.begin(), 7, data_.state.right_arm.status_word.begin());
+    std::copy_n(buffer.status_words.begin() + 7, 7, data_.state.left_arm.status_word.begin());
 
-  std::copy_n(buffer.mode_of_operation.begin(), 7, data_.state.right_arm.mode_of_operation.begin());
-  std::copy_n(buffer.mode_of_operation.begin() + 7, 7, data_.state.left_arm.mode_of_operation.begin());
+    std::copy_n(buffer.mode_of_operation.begin(), 7, data_.state.right_arm.mode_of_operation.begin());
+    std::copy_n(buffer.mode_of_operation.begin() + 7, 7, data_.state.left_arm.mode_of_operation.begin());
   }
   else if (current_arm_mode == RobotArmMode::kLeftArmOnly)
   {
@@ -472,8 +486,8 @@ void ControllerThread::updateModelPosition()
   //   q_out.at(i) = q.at(i) - controller_data.q_zero.at(i).load();
   // }
 
-  // printf("ControllerThread::updateModelPosition  q_zero0:%.3f, q_out0:%.3f\n", controller_data.q_zero.at(0).load(),
-  // q_out.at(0));
+  // printf("ControllerThread::updateModelPosition  q_zero0:%.3f, q_out0:%.3f\n",
+  // controller_data.q_zero.at(0).load(), q_out.at(0));
 
   // robot_model_->updateJoints(q_out);
 }

@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 
+#include <QDebug>
 #include <QElapsedTimer>
 #include <QHeaderView>
 #include <QTableWidget>
@@ -11,6 +12,22 @@ MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent), ui(new Ui::MainWindow), status_update_timer_(std::make_unique<QTimer>(this))
 {
   ui->setupUi(this);
+
+  // 设置QLabel属性
+  ui->icon->setMinimumSize(150, 50);
+  ui->icon->setScaledContents(true);  // 允许自动缩放
+
+  // 加载并设置图片
+  QPixmap pix(":/images/icon.png");
+  if (!pix.isNull())
+  {
+    ui->icon->setPixmap(pix);
+    qDebug() << "图片设置成功，QLabel尺寸:" << ui->icon->size();
+  }
+
+  // 测试QLabel是否能显示内容
+  // ui->icon->setText("TEST");
+  // ui->icon->setStyleSheet("background-color: red; color: white;");
 
   connect(status_update_timer_.get(), &QTimer::timeout, this, &MainWindow::updateUI);
   status_update_timer_->start(100);  // 每100ms更新一次（10Hz）
@@ -31,70 +48,83 @@ MainWindow::~MainWindow()
 
 void MainWindow::initStatusTable()
 {
-  QTableWidget* statusTable = ui->statusTable;
+  auto init_status_table = [&](QTableWidget* statusTable) {
+    if (!statusTable) return;
 
-  if (!statusTable) return;
+    // 设置表头标签
+    QStringList headers;
+    headers << "关节位置" << "关节速度" << "电机力矩" << "传感器力矩" << "状态字" << "运行模式";
 
-  // 设置表头标签
-  QStringList headers;
-  headers << "关节位置" << "关节速度" << "电机力矩" << "传感器力矩" << "状态字" << "运行模式";
+    // 设置表格行列数
+    statusTable->setRowCount(7);
+    statusTable->setColumnCount(headers.size());
+    statusTable->setHorizontalHeaderLabels(headers);
 
-  // 设置表格行列数
-  statusTable->setRowCount(14);
-  statusTable->setColumnCount(headers.size());
-  statusTable->setHorizontalHeaderLabels(headers);
+    // 设置表头行为适应内容
+    statusTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    statusTable->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
 
-  // 设置表头行为适应内容
-  statusTable->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-  statusTable->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    statusTable->setStyleSheet("QTableWidget { font-size: 9pt; }");
 
-  // 初始化行标题（关节ID）
-  for (int i = 0; i < 14; ++i)
-  {
-    QTableWidgetItem* item = new QTableWidgetItem(QString::number(i));
-    statusTable->setVerticalHeaderItem(i, item);
-  }
 
-  // 初始化所有单元格
-  for (int row = 0; row < 14; ++row)
-  {
-    for (int col = 0; col < headers.size(); ++col)
+    // 初始化行标题（关节ID）
+    for (int i = 0; i < 7; ++i)
     {
-      QTableWidgetItem* item = new QTableWidgetItem("");
-      statusTable->setItem(row, col, item);
-      item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+      QTableWidgetItem* item = new QTableWidgetItem(QString::number(i));
+      statusTable->setVerticalHeaderItem(i, item);
     }
-  }
+
+    // 初始化所有单元格
+    for (int row = 0; row < 7; ++row)
+    {
+      for (int col = 0; col < headers.size(); ++col)
+      {
+        QTableWidgetItem* item = new QTableWidgetItem("");
+        statusTable->setItem(row, col, item);
+        item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+      }
+    }
+  };
+
+  init_status_table(ui->statusTable_right);
+  init_status_table(ui->statusTable_left);
 }
 
 void MainWindow::updateStatusTable()
 {
   auto state = robot_->getRobotState();
 
-  QTableWidget* statusTable = ui->statusTable;
+  enum class ArmSelect { kLeft, kRight };
 
-  for (auto i = 0; i < 7; ++i)
-  {
-    statusTable->item(i, 0)->setText(QString::number(state.right_arm.q.at(i), 'f', 3));
-    statusTable->item(i + 7, 0)->setText(QString::number(state.left_arm.q.at(i), 'f', 3));
+  auto update_status_table = [&](QTableWidget* statusTable, ArmSelect arm) {
+    controller::RobotState::ArmState current_arm;
+    if (arm == ArmSelect::kLeft)
+    {
+      current_arm = state.left_arm;
+    }
+    else
+    {
+      current_arm = state.right_arm;
+    }
 
-    statusTable->item(i, 1)->setText(QString::number(state.right_arm.dq.at(i), 'f', 3));
-    statusTable->item(i + 7, 1)->setText(QString::number(state.left_arm.dq.at(i), 'f', 3));
+    for (auto i = 0; i < 7; ++i)
+    {
+      statusTable->item(i, 0)->setText(QString::number(current_arm.q.at(i), 'f', 3));
 
-    statusTable->item(i, 2)->setText(QString::number(state.right_arm.tau_J.at(i), 'f', 3));
-    statusTable->item(i + 7, 2)->setText(QString::number(state.left_arm.tau_J.at(i), 'f', 3));
+      statusTable->item(i, 1)->setText(QString::number(current_arm.dq.at(i), 'f', 3));
 
-    statusTable->item(i, 3)->setText(QString::number(state.right_arm.tau_Js.at(i), 'f', 3));
-    statusTable->item(i + 7, 3)->setText(QString::number(state.left_arm.tau_Js.at(i), 'f', 3));
+      statusTable->item(i, 2)->setText(QString::number(current_arm.tau_J.at(i), 'f', 3));
 
+      statusTable->item(i, 3)->setText(QString::number(current_arm.tau_Js.at(i), 'f', 3));
 
-    statusTable->item(i, 4)->setText(QString("0x%1").arg(state.right_arm.status_word.at(i), 4, 16, QChar('0')));
-    statusTable->item(i + 7, 4)->setText(QString("0x%1").arg(state.left_arm.status_word.at(i), 4, 16, QChar('0')));
+      statusTable->item(i, 4)->setText(QString("0x%1").arg(current_arm.status_word.at(i), 4, 16, QChar('0')));
 
+      statusTable->item(i, 5)->setText(QString::number(current_arm.mode_of_operation.at(i)));
+    }
+  };
 
-    statusTable->item(i, 5)->setText(QString::number(state.right_arm.mode_of_operation.at(i)));
-    statusTable->item(i + 7, 5)->setText(QString::number(state.left_arm.mode_of_operation.at(i)));
-  }
+  update_status_table(ui->statusTable_right, ArmSelect::kRight);
+  update_status_table(ui->statusTable_left, ArmSelect::kLeft);
 }
 
 void MainWindow::updateUI()
@@ -191,10 +221,10 @@ void MainWindow::on_btn_s5_clicked()
 
 void MainWindow::on_btn_f1_clicked()
 {
-  auto motion_callback =  [](const controller::RobotState& s, controller::Duration t) {
-        controller::JointPositions pos{0,0,0,0,0,0,0};
-        return pos;
-    };
+  auto motion_callback = [](const controller::RobotState& s, controller::Duration t) {
+    controller::JointPositions pos{0, 0, 0, 0, 0, 0, 0};
+    return pos;
+  };
   robot_->runCycleJointMotion(motion_callback);
 }
 
