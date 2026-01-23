@@ -15,7 +15,8 @@ ControllerThread::ControllerThread(ControllerData& data)
       zero_force_(std::make_unique<ZeroForce>(data)),
       // robot_model_(std::make_unique<SelfRobotModel>(data)),
       humanoid_robot_(std::make_unique<HumanoidRobot>(data_.hr_data)),
-      jog_controller_(std::make_unique<JogControl>(data))
+      jog_controller_(std::make_unique<JogControl>(data)),
+      return_zero_controller_(std::make_unique<ReturnZeroControl>(data))
 {
   spdlog::info("控制器已创建");
   // 读取URDF文件内容
@@ -271,6 +272,10 @@ void ControllerThread::CSP_case()
     }
 
     case CurrentMission::kReturnToZero: {
+      if (!return_zero_controller_->isCompleted())
+      {
+        return_zero_controller_->updatePos();
+      }
       break;
     }
 

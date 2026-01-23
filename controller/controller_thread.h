@@ -12,6 +12,7 @@
 #include "controller/robot_state.h"
 #include "controller/zero_force_drag.h"
 #include "controller/jog_control.hpp"
+#include "controller/return_zero_control.hpp"
 #include "humanoidrobot.h"
 
 namespace controller {
@@ -48,6 +49,7 @@ class ControllerThread {
   std::unique_ptr<Identifier> identifier_;
   std::unique_ptr<HumanoidRobot> humanoid_robot_;
   std::unique_ptr<JogControl> jog_controller_;
+  std::unique_ptr<ReturnZeroControl> return_zero_controller_;
 
 
   std::unique_ptr<Robot> robot_;

@@ -59,10 +59,10 @@ void Controller::start(RobotArmMode mode)
   {
     data_.current_arm_mode.store(mode);
     data_.start_sig.store(true);
-    data_.state.left_arm = RobotState::ArmState{};
+    data_.state.left_arm  = RobotState::ArmState{};
     data_.state.right_arm = RobotState::ArmState{};
 
-    spdlog::info("启动信号已发送，臂型选择：{}",static_cast<int>(mode));
+    spdlog::info("启动信号已发送，臂型选择：{}", static_cast<int>(mode));
   }
   else
   {
@@ -286,7 +286,9 @@ const bool Controller::returnToZero()
   }
 
   auto main_case = [&]() {
-    data_.return_to_zero_flg.store(true);
+    // data_.return_to_zero_flg.store(true);
+    data_.current_mission.store(CurrentMission::kReturnToZero);
+    data_.state.current_misiion = CurrentMission::kReturnToZero;
     printf("returnToZero request\n");
   };
 
@@ -351,14 +353,14 @@ void Controller::jogControl(JointSelect joint, Direction dir)
 
 void Controller::stopCurrentMisiion()
 {
-  if(data_.current_mission.load() == CurrentMission::kUnavailable)
+  if (data_.current_mission.load() == CurrentMission::kUnavailable)
   {
     return;
   }
-  
+
   data_.current_mission.store(CurrentMission::kIdle);
   data_.state.current_misiion = CurrentMission::kIdle;
   spdlog::info("任务已停止");
 }
 
-} // namespace controller
+}  // namespace controller

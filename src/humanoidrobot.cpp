@@ -1493,173 +1493,173 @@ void HumanoidRobot::handlePositionCheck()
 //   }
 // }
 
-void HumanoidRobot::handleReturnToZero()
-{
-  // 检查是否有回零请求
-  if (m_globalData.low_freq.isReturnToZeroRequested())
-  {
-    // 执行回零操作初始化
-    executeReturnToZero();
-    // 清除请求标志
-    m_globalData.low_freq.m_returnToZeroRequested.store(false);
-    // for (size_t i = 0; i < NUM_OF_JOINTS; i++)
-    // {
-    //   Joint *joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-    //   if (joint != nullptr)
-    //   {
-    //     auto offset =
-    //         controller::controller_data.q_zero.at(i).load() * FULL_ROTATION_PULSES * joint->params.ratio /
-    //         (2 * M_PI);
-    //     joint->zero_position_CNT = static_cast<int32_t>(offset);
-    //     spdlog::info("joint{} new zero_position:{}", i, offset);
-    //   }
-    //   else
-    //   {
-    //     spdlog::info("joint ptr is null");
-    //   }
-    // }
-  }
+// void HumanoidRobot::handleReturnToZero()
+// {
+//   // 检查是否有回零请求
+//   if (m_globalData.low_freq.isReturnToZeroRequested())
+//   {
+//     // 执行回零操作初始化
+//     executeReturnToZero();
+//     // 清除请求标志
+//     m_globalData.low_freq.m_returnToZeroRequested.store(false);
+//     // for (size_t i = 0; i < NUM_OF_JOINTS; i++)
+//     // {
+//     //   Joint *joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
+//     //   if (joint != nullptr)
+//     //   {
+//     //     auto offset =
+//     //         controller::controller_data.q_zero.at(i).load() * FULL_ROTATION_PULSES * joint->params.ratio /
+//     //         (2 * M_PI);
+//     //     joint->zero_position_CNT = static_cast<int32_t>(offset);
+//     //     spdlog::info("joint{} new zero_position:{}", i, offset);
+//     //   }
+//     //   else
+//     //   {
+//     //     spdlog::info("joint ptr is null");
+//     //   }
+//     // }
+//   }
 
-  // 如果正在进行回零操作，则逐步向零点移动
-  if (m_globalData.low_freq.isReturnToZeroInProgress() && !m_globalData.low_freq.isReturnToZeroRequested())
-  {
-    // 更新回零过程中的目标位置
-    updateReturnToZeroProgress();
+//   // 如果正在进行回零操作，则逐步向零点移动
+//   if (m_globalData.low_freq.isReturnToZeroInProgress() && !m_globalData.low_freq.isReturnToZeroRequested())
+//   {
+//     // 更新回零过程中的目标位置
+//     updateReturnToZeroProgress();
 
-    // 检查回零是否完成
-    if (isReturnToZeroCompleted())
-    {
-      m_globalData.low_freq.setReturnToZeroCompleted();
-      m_globalData.low_freq.m_returnToZeroInProgress.store(false);
-      spdlog::info("回零操作已完成");
-    }
-  }
-}
+//     // 检查回零是否完成
+//     if (isReturnToZeroCompleted())
+//     {
+//       m_globalData.low_freq.setReturnToZeroCompleted();
+//       m_globalData.low_freq.m_returnToZeroInProgress.store(false);
+//       spdlog::info("回零操作已完成");
+//     }
+//   }
+// }
 
-void HumanoidRobot::executeReturnToZero()
-{
-  // 标记开始回零操作
-  m_globalData.low_freq.m_returnToZeroInProgress.store(true);
-  m_globalData.low_freq.resetReturnToZeroCounter();  // 重置回零计数器
+// void HumanoidRobot::executeReturnToZero()
+// {
+//   // 标记开始回零操作
+//   m_globalData.low_freq.m_returnToZeroInProgress.store(true);
+//   m_globalData.low_freq.resetReturnToZeroCounter();  // 重置回零计数器
 
-  // spdlog::info("ready to return 0");
-  // 初始化回零过程 - 保存当前实际位置作为起始位置
-  for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
-  {
-    const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-    if (joint && joint->data.position_actual_value)
-    {
-      int32_t actualPos = *joint->data.position_actual_value;
-      // 将初始位置保存到回零目标位置变量中（作为起始位置）
-      m_globalData.low_freq.setOriginnalPosition(static_cast<int>(i), actualPos);
-      spdlog::debug("回零操作初始化_关节{}: 起始位置={}, 目标零点位置={}",
-                    i,
-                    actualPos,
-                    joint->zero_position_CNT);
-    }
-  }
-}
+//   // spdlog::info("ready to return 0");
+//   // 初始化回零过程 - 保存当前实际位置作为起始位置
+//   for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
+//   {
+//     const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
+//     if (joint && joint->data.position_actual_value)
+//     {
+//       int32_t actualPos = *joint->data.position_actual_value;
+//       // 将初始位置保存到回零目标位置变量中（作为起始位置）
+//       m_globalData.low_freq.setOriginnalPosition(static_cast<int>(i), actualPos);
+//       spdlog::debug("回零操作初始化_关节{}: 起始位置={}, 目标零点位置={}",
+//                     i,
+//                     actualPos,
+//                     joint->zero_position_CNT);
+//     }
+//   }
+// }
 
-static const double TOTAL_TIME = 3.0;                                        // 总共回零时间
-static const double CYCLE_TIME = 1.0 / 1000.0;                               // 周期时间
-static const int TOTAL_CYCLES  = static_cast<int>(TOTAL_TIME / CYCLE_TIME);  // 总周期数
-void HumanoidRobot::updateReturnToZeroProgress()
-{
-  // 获取当前周期计数
-  int currentCycle = m_globalData.low_freq.getReturnToZeroCycleCount();
+// static const double TOTAL_TIME = 3.0;                                        // 总共回零时间
+// static const double CYCLE_TIME = 1.0 / 1000.0;                               // 周期时间
+// static const int TOTAL_CYCLES  = static_cast<int>(TOTAL_TIME / CYCLE_TIME);  // 总周期数
+// void HumanoidRobot::updateReturnToZeroProgress()
+// {
+//   // 获取当前周期计数
+//   int currentCycle = m_globalData.low_freq.getReturnToZeroCycleCount();
 
-  // spdlog::info("current cycle count {}", currentCycle);
-  //  检查是否已完成所有周期
+//   // spdlog::info("current cycle count {}", currentCycle);
+//   //  检查是否已完成所有周期
 
-  if (currentCycle >= TOTAL_CYCLES)
-  {
-    // 确保所有关节都到达零点位置, 最后发送一次零点位置
-    for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
-    {
-      const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-      if (joint)
-      {
-        int32_t zeroPos = joint->zero_position_CNT;
-        m_deviceManager.getJointManager().setTargetPosition_CNT(i, zeroPos);
-      }
-    }
-    return;
-  }
+//   if (currentCycle >= TOTAL_CYCLES)
+//   {
+//     // 确保所有关节都到达零点位置, 最后发送一次零点位置
+//     for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
+//     {
+//       const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
+//       if (joint)
+//       {
+//         int32_t zeroPos = joint->zero_position_CNT;
+//         m_deviceManager.getJointManager().setTargetPosition_CNT(i, zeroPos);
+//       }
+//     }
+//     return;
+//   }
 
-  // 计算进度比例 (使用平滑的S形曲线)
-  double t = static_cast<double>(currentCycle) / static_cast<double>(TOTAL_CYCLES);
-  // 使用S形曲线使运动更加平滑: s(t) = 3t² - 2t³
-  double progressRatio = 3.0 * t * t - 2.0 * t * t * t;
+//   // 计算进度比例 (使用平滑的S形曲线)
+//   double t = static_cast<double>(currentCycle) / static_cast<double>(TOTAL_CYCLES);
+//   // 使用S形曲线使运动更加平滑: s(t) = 3t² - 2t³
+//   double progressRatio = 3.0 * t * t - 2.0 * t * t * t;
 
-  // 更新每个关节的目标位置
-  for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
-  {
-    const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-    if (joint && joint->data.position_actual_value)
-    {
-      int32_t actualPos = *joint->data.position_actual_value;
-      int32_t zeroPos   = joint->zero_position_CNT;  // 零点位置
+//   // 更新每个关节的目标位置
+//   for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
+//   {
+//     const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
+//     if (joint && joint->data.position_actual_value)
+//     {
+//       int32_t actualPos = *joint->data.position_actual_value;
+//       int32_t zeroPos   = joint->zero_position_CNT;  // 零点位置
 
-      // 获取回零操作开始时的初始位置
-      int32_t initialPos = m_globalData.low_freq.getOriginnalPosition(static_cast<int>(i));
+//       // 获取回零操作开始时的初始位置
+//       int32_t initialPos = m_globalData.low_freq.getOriginnalPosition(static_cast<int>(i));
 
-      // 计算当前位置 (线性插值)
-      int32_t currentTarget = initialPos + static_cast<int32_t>((zeroPos - initialPos) * progressRatio);
+//       // 计算当前位置 (线性插值)
+//       int32_t currentTarget = initialPos + static_cast<int32_t>((zeroPos - initialPos) * progressRatio);
 
-      // 更新目标位置
-      m_deviceManager.getJointManager().setTargetPosition_CNT(i, currentTarget);
+//       // 更新目标位置
+//       m_deviceManager.getJointManager().setTargetPosition_CNT(i, currentTarget);
 
-      // spdlog::debug("回零过程_关节{}: 当前位置={}, 起始位置={}, 零点位置={}, 目标位置={}, 进度={:.1f}%",
-      //              i, actualPos, initialPos, zeroPos, currentTarget, progressRatio * 100.0);
-    }
-  }
+//       // spdlog::debug("回零过程_关节{}: 当前位置={}, 起始位置={}, 零点位置={}, 目标位置={}, 进度={:.1f}%",
+//       //              i, actualPos, initialPos, zeroPos, currentTarget, progressRatio * 100.0);
+//     }
+//   }
 
-  // 增加周期计数器
-  m_globalData.low_freq.incrementReturnToZeroCounter();
-}
+//   // 增加周期计数器
+//   m_globalData.low_freq.incrementReturnToZeroCounter();
+// }
 
-bool HumanoidRobot::isReturnToZeroCompleted()
-{
-  const double angleTolerance = 0.3;  // 角度容差，0.3度
+// bool HumanoidRobot::isReturnToZeroCompleted()
+// {
+//   const double angleTolerance = 0.3;  // 角度容差，0.3度
 
-  if (m_globalData.low_freq.getReturnToZeroCycleCount() < TOTAL_CYCLES)
-  {
-    // spdlog::debug("回零未完成，周期计数: {} < {}",
-    //               m_globalData.low_freq.getReturnToZeroCycleCount(), TOTAL_CYCLES);
-    return false;  // 还没完成所有周期
-  }
+//   if (m_globalData.low_freq.getReturnToZeroCycleCount() < TOTAL_CYCLES)
+//   {
+//     // spdlog::debug("回零未完成，周期计数: {} < {}",
+//     //               m_globalData.low_freq.getReturnToZeroCycleCount(), TOTAL_CYCLES);
+//     return false;  // 还没完成所有周期
+//   }
 
-  // 检查所有关节是否都到达零点位置附近
-  for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
-  {
-    const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-    if (joint && joint->data.position_actual_value)
-    {
-      int32_t actualPos = *joint->data.position_actual_value;
-      int32_t targetPos = joint->zero_position_CNT;
+//   // 检查所有关节是否都到达零点位置附近
+//   for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
+//   {
+//     const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
+//     if (joint && joint->data.position_actual_value)
+//     {
+//       int32_t actualPos = *joint->data.position_actual_value;
+//       int32_t targetPos = joint->zero_position_CNT;
 
-      // 将脉冲差值转换为角度差值进行比较
-      double pulseDiff = std::abs(static_cast<double>(actualPos - targetPos));
-      double angleDiff = (pulseDiff / static_cast<double>(joint->roundNum_CNT)) * FULL_CIRCLE_DEG;
+//       // 将脉冲差值转换为角度差值进行比较
+//       double pulseDiff = std::abs(static_cast<double>(actualPos - targetPos));
+//       double angleDiff = (pulseDiff / static_cast<double>(joint->roundNum_CNT)) * FULL_CIRCLE_DEG;
 
-      // 检查角度差值是否大于容差
-      if (angleDiff > angleTolerance)
-      {
-        // spdlog::debug("关节 {} 未到达零点: 实际位置={}, 目标位置={}, 脉冲差值={}, 角度差值={}°", i,
-        // actualPos,
-        //               targetPos, pulseDiff, angleDiff);
-        return false;  // 至少有一个关节未到达零点
-      }
-    }
-    else
-    {
-      spdlog::debug("关节 {} 无效或位置指针为空", i);
-    }
-  }
+//       // 检查角度差值是否大于容差
+//       if (angleDiff > angleTolerance)
+//       {
+//         // spdlog::debug("关节 {} 未到达零点: 实际位置={}, 目标位置={}, 脉冲差值={}, 角度差值={}°", i,
+//         // actualPos,
+//         //               targetPos, pulseDiff, angleDiff);
+//         return false;  // 至少有一个关节未到达零点
+//       }
+//     }
+//     else
+//     {
+//       spdlog::debug("关节 {} 无效或位置指针为空", i);
+//     }
+//   }
 
-  spdlog::info("所有关节均已回到零点位置，回零完成");
-  return true;  // 所有关节都已到达零点附近且完成所有周期
-}
+//   spdlog::info("所有关节均已回到零点位置，回零完成");
+//   return true;  // 所有关节都已到达零点附近且完成所有周期
+// }
 
 void HumanoidRobot::updateJointParamsToGlobal()
 {
