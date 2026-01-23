@@ -3,10 +3,14 @@
 #include <array>
 #include <pinocchio/algorithm/centroidal.hpp>
 #include <pinocchio/algorithm/crba.hpp>
+#include <pinocchio/algorithm/frames.hpp>
+#include <pinocchio/algorithm/kinematics.hpp>
 #include <pinocchio/algorithm/model.hpp>
 #include <pinocchio/algorithm/rnea.hpp>
+#include <pinocchio/multibody/data.hpp>
 #include <pinocchio/multibody/model.hpp>
 #include <pinocchio/parsers/urdf.hpp>
+#include <pinocchio/spatial/se3.hpp>
 #include <string>
 
 #include "controller/message.h"
@@ -14,7 +18,8 @@
 
 namespace controller {
 
-class PinoRobotModel : public RobotModelBase {
+class PinoRobotModel : public RobotModelBase
+{
  public:
   explicit PinoRobotModel(const std::string& urdf);
 
@@ -22,20 +27,20 @@ class PinoRobotModel : public RobotModelBase {
 
   // F1A
   std::array<double, 7> gravity_7(RobotState& s,
-                                const std::array<double, 3>& gravity_earth = {{0., 0., -9.81}}
-                                ) noexcept override
+                                  const std::array<double, 3>& gravity_earth = {
+                                      {0., 0., -9.81}}) noexcept override
   {
     std::array<double, 7> output;
 
-    gravity<7>(s.q, gravity_earth, s.m_total, s.F_x_Ctotal, output);
+    gravity<7>(s.right_arm.q, gravity_earth, s.right_arm.m_total, s.right_arm.F_x_Ctotal, output);
 
     return output;
   };
 
   // F1B
   std::array<double, 14> gravity_14(RobotState& s,
-                                 const std::array<double, 3>& gravity_earth = {
-                                     {0., 0., -9.81}}) noexcept override;
+                                    const std::array<double, 3>& gravity_earth = {
+                                        {0., 0., -9.81}}) noexcept override;
 
   // F2
   std::array<double, 7> coriolis(const RobotState& s, RobotArm arm = RobotArm::kLeftArm) noexcept override
@@ -57,7 +62,7 @@ class PinoRobotModel : public RobotModelBase {
   };
 
   // F5
-  void updateEndEffectorPose(RobotState& state, RobotArm arm = RobotArm::kLeftArm) override {};
+  void updateEndEffectorPose(RobotState& state) override;
 
   // F6
   void setEndEffector(const double& m_total,
@@ -96,6 +101,10 @@ class PinoRobotModel : public RobotModelBase {
     return arr;
   };
 
+  const EEPose getEndEfftorPose(const std::array<double, 14> q) override;
+
+  const EEPoseAndJacobian getEEData(const std::array<double, 14> q) override;
+
  private:
   void coriolis(const std::array<double, 7>& q,
                 const std::array<double, 7>& dq,
@@ -104,12 +113,12 @@ class PinoRobotModel : public RobotModelBase {
                 const std::array<double, 3>& f_x_ctotal,
                 std::array<double, 7>& c_ne) {};
 
-template <size_t N>
-void gravity(const std::array<double, N>& q,
-             const std::array<double, 3>& g_earth,
-             double m_total,
-             const std::array<double, 3>& f_x_ctotal,
-             std::array<double, N>& g_ne);
+  template <size_t N>
+  void gravity(const std::array<double, N>& q,
+               const std::array<double, 3>& g_earth,
+               double m_total,
+               const std::array<double, 3>& f_x_ctotal,
+               std::array<double, N>& g_ne);
 
   void mass(const std::array<double, 7>& q,
             const std::array<double, 9>& i_total,

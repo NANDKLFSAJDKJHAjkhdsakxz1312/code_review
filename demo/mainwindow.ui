@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>773</width>
-    <height>620</height>
+    <width>772</width>
+    <height>630</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -44,13 +44,13 @@
           <x>10</x>
           <y>100</y>
           <width>251</width>
-          <height>251</height>
+          <height>281</height>
          </rect>
         </property>
         <property name="font">
          <font>
           <family>DejaVu Sans</family>
-          <pointsize>11</pointsize>
+          <pointsize>10</pointsize>
           <weight>50</weight>
           <bold>false</bold>
          </font>
@@ -65,7 +65,7 @@
          <property name="geometry">
           <rect>
            <x>130</x>
-           <y>80</y>
+           <y>90</y>
            <width>111</width>
            <height>41</height>
           </rect>
@@ -79,14 +79,14 @@
           </font>
          </property>
          <property name="text">
-          <string>S2: 停止任务</string>
+          <string>S2:停止程序</string>
          </property>
         </widget>
         <widget class="QGroupBox" name="groupBox_5">
          <property name="geometry">
           <rect>
            <x>10</x>
-           <y>120</y>
+           <y>150</y>
            <width>231</width>
            <height>61</height>
           </rect>
@@ -94,13 +94,16 @@
          <property name="font">
           <font>
            <family>DejaVu Sans</family>
-           <pointsize>11</pointsize>
+           <pointsize>10</pointsize>
            <weight>50</weight>
            <bold>false</bold>
           </font>
          </property>
          <property name="title">
           <string>设置模式</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignCenter</set>
          </property>
          <widget class="QRadioButton" name="radioButton_CSP">
           <property name="geometry">
@@ -158,7 +161,7 @@
          <property name="geometry">
           <rect>
            <x>10</x>
-           <y>190</y>
+           <y>220</y>
            <width>111</width>
            <height>41</height>
           </rect>
@@ -172,14 +175,14 @@
           </font>
          </property>
          <property name="text">
-          <string>S3: 模式上使能</string>
+          <string>S3:模式上使能</string>
          </property>
         </widget>
         <widget class="QPushButton" name="btn_s4">
          <property name="geometry">
           <rect>
            <x>130</x>
-           <y>190</y>
+           <y>220</y>
            <width>111</width>
            <height>41</height>
           </rect>
@@ -193,53 +196,14 @@
           </font>
          </property>
          <property name="text">
-          <string>S4: 模式下使能</string>
+          <string>S4:模式下使能</string>
          </property>
-        </widget>
-        <widget class="QComboBox" name="arm_mode">
-         <property name="geometry">
-          <rect>
-           <x>10</x>
-           <y>30</y>
-           <width>231</width>
-           <height>41</height>
-          </rect>
-         </property>
-         <property name="font">
-          <font>
-           <family>DejaVu Sans</family>
-           <pointsize>11</pointsize>
-           <weight>50</weight>
-           <bold>false</bold>
-          </font>
-         </property>
-         <property name="editable">
-          <bool>false</bool>
-         </property>
-         <property name="currentText">
-          <string comment="11" extracomment="111">双臂</string>
-         </property>
-         <item>
-          <property name="text">
-           <string>双臂</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>单右臂</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>单左臂</string>
-          </property>
-         </item>
         </widget>
         <widget class="QPushButton" name="btn_s1">
          <property name="geometry">
           <rect>
            <x>10</x>
-           <y>80</y>
+           <y>90</y>
            <width>111</width>
            <height>41</height>
           </rect>
@@ -253,23 +217,122 @@
           </font>
          </property>
          <property name="text">
-          <string>S1: 启动任务</string>
+          <string>S1:启动程序</string>
          </property>
+        </widget>
+        <widget class="QGroupBox" name="groupBox_10">
+         <property name="geometry">
+          <rect>
+           <x>10</x>
+           <y>20</y>
+           <width>231</width>
+           <height>61</height>
+          </rect>
+         </property>
+         <property name="font">
+          <font>
+           <family>DejaVu Sans</family>
+           <pointsize>10</pointsize>
+           <weight>50</weight>
+           <bold>false</bold>
+          </font>
+         </property>
+         <property name="title">
+          <string>选择工况</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignCenter</set>
+         </property>
+         <widget class="QRadioButton" name="btn_left_only">
+          <property name="geometry">
+           <rect>
+            <x>10</x>
+            <y>30</y>
+            <width>71</width>
+            <height>23</height>
+           </rect>
+          </property>
+          <property name="font">
+           <font>
+            <family>DejaVu Sans</family>
+            <pointsize>11</pointsize>
+            <weight>50</weight>
+            <bold>false</bold>
+           </font>
+          </property>
+          <property name="styleSheet">
+           <string notr="true">QRadioButton::indicator {  width: 20px; height: 20px; }</string>
+          </property>
+          <property name="text">
+           <string>单左臂</string>
+          </property>
+          <property name="checked">
+           <bool>true</bool>
+          </property>
+         </widget>
+         <widget class="QRadioButton" name="btn_right_only">
+          <property name="geometry">
+           <rect>
+            <x>90</x>
+            <y>30</y>
+            <width>71</width>
+            <height>23</height>
+           </rect>
+          </property>
+          <property name="font">
+           <font>
+            <family>DejaVu Sans</family>
+            <pointsize>11</pointsize>
+            <weight>50</weight>
+            <bold>false</bold>
+           </font>
+          </property>
+          <property name="styleSheet">
+           <string notr="true">QRadioButton::indicator {  width: 20px; height: 20px; }</string>
+          </property>
+          <property name="text">
+           <string>单右臂</string>
+          </property>
+         </widget>
+         <widget class="QRadioButton" name="btn_duo">
+          <property name="geometry">
+           <rect>
+            <x>170</x>
+            <y>30</y>
+            <width>71</width>
+            <height>23</height>
+           </rect>
+          </property>
+          <property name="font">
+           <font>
+            <family>DejaVu Sans</family>
+            <pointsize>11</pointsize>
+            <weight>50</weight>
+            <bold>false</bold>
+           </font>
+          </property>
+          <property name="styleSheet">
+           <string notr="true">QRadioButton::indicator {  width: 20px; height: 20px; }</string>
+          </property>
+          <property name="text">
+           <string>双臂</string>
+          </property>
+         </widget>
         </widget>
        </widget>
        <widget class="QGroupBox" name="groupBox_2">
         <property name="geometry">
          <rect>
-          <x>590</x>
-          <y>100</y>
-          <width>151</width>
-          <height>251</height>
+          <x>450</x>
+          <y>180</y>
+          <width>291</width>
+          <height>201</height>
          </rect>
         </property>
         <property name="font">
          <font>
           <family>DejaVu Sans</family>
-          <pointsize>11</pointsize>
+          <pointsize>10</pointsize>
           <weight>50</weight>
           <bold>false</bold>
          </font>
@@ -283,9 +346,9 @@
         <widget class="QPushButton" name="btn_f4">
          <property name="geometry">
           <rect>
-           <x>10</x>
-           <y>40</y>
-           <width>131</width>
+           <x>20</x>
+           <y>30</y>
+           <width>111</width>
            <height>41</height>
           </rect>
          </property>
@@ -295,51 +358,113 @@
           </font>
          </property>
          <property name="text">
-          <string>F4：UserCST</string>
+          <string>F4:UserCST</string>
          </property>
         </widget>
-        <widget class="QPushButton" name="btn_f5">
+        <widget class="QGroupBox" name="groupBox_8">
          <property name="geometry">
           <rect>
            <x>10</x>
-           <y>90</y>
+           <y>60</y>
            <width>131</width>
-           <height>41</height>
+           <height>131</height>
           </rect>
          </property>
-         <property name="font">
-          <font>
-           <pointsize>11</pointsize>
-          </font>
+         <property name="title">
+          <string>.</string>
          </property>
-         <property name="text">
-          <string>F5：零力拖动</string>
-         </property>
+         <widget class="QPushButton" name="btn_f6">
+          <property name="geometry">
+           <rect>
+            <x>10</x>
+            <y>30</y>
+            <width>111</width>
+            <height>41</height>
+           </rect>
+          </property>
+          <property name="font">
+           <font>
+            <pointsize>11</pointsize>
+           </font>
+          </property>
+          <property name="text">
+           <string>F6:关节阻抗</string>
+          </property>
+         </widget>
+         <widget class="QPushButton" name="btn_f6_2">
+          <property name="geometry">
+           <rect>
+            <x>10</x>
+            <y>80</y>
+            <width>111</width>
+            <height>41</height>
+           </rect>
+          </property>
+          <property name="font">
+           <font>
+            <pointsize>11</pointsize>
+           </font>
+          </property>
+          <property name="text">
+           <string>更改关节位置</string>
+          </property>
+         </widget>
         </widget>
-        <widget class="QPushButton" name="btn_f6">
+        <widget class="QGroupBox" name="groupBox_9">
          <property name="geometry">
           <rect>
-           <x>10</x>
-           <y>140</y>
+           <x>150</x>
+           <y>60</y>
            <width>131</width>
-           <height>41</height>
+           <height>131</height>
           </rect>
          </property>
-         <property name="font">
-          <font>
-           <pointsize>11</pointsize>
-          </font>
+         <property name="title">
+          <string>.</string>
          </property>
-         <property name="text">
-          <string>F6：关节阻抗</string>
-         </property>
+         <widget class="QPushButton" name="btn_f7">
+          <property name="geometry">
+           <rect>
+            <x>10</x>
+            <y>30</y>
+            <width>111</width>
+            <height>41</height>
+           </rect>
+          </property>
+          <property name="font">
+           <font>
+            <pointsize>11</pointsize>
+           </font>
+          </property>
+          <property name="text">
+           <string>F7:笛卡尔阻抗</string>
+          </property>
+         </widget>
+         <widget class="QPushButton" name="btn_f7_2">
+          <property name="geometry">
+           <rect>
+            <x>10</x>
+            <y>80</y>
+            <width>111</width>
+            <height>41</height>
+           </rect>
+          </property>
+          <property name="font">
+           <font>
+            <pointsize>11</pointsize>
+           </font>
+          </property>
+          <property name="text">
+           <string>更改末端位置</string>
+          </property>
+         </widget>
         </widget>
-        <widget class="QPushButton" name="btn_f7">
+        <widget class="QCheckBox" name="btn_f5">
          <property name="geometry">
           <rect>
-           <x>10</x>
-           <y>190</y>
-           <width>131</width>
+           <x>150</x>
+           <y>30</y>
+           <width>121</width>
            <height>41</height>
           </rect>
          </property>
@@ -349,22 +474,22 @@
           </font>
          </property>
          <property name="text">
-          <string>F7：笛卡尔阻抗</string>
+          <string>F5:零力拖动</string>
          </property>
         </widget>
        </widget>
        <widget class="QGroupBox" name="groupBox_4">
         <property name="geometry">
          <rect>
-          <x>270</x>
-          <y>240</y>
-          <width>111</width>
-          <height>111</height>
+          <x>460</x>
+          <y>100</y>
+          <width>131</width>
+          <height>81</height>
          </rect>
         </property>
         <property name="font">
          <font>
-          <pointsize>11</pointsize>
+          <pointsize>10</pointsize>
          </font>
         </property>
         <property name="title">
@@ -378,8 +503,8 @@
           <rect>
            <x>10</x>
            <y>30</y>
-           <width>91</width>
-           <height>71</height>
+           <width>111</width>
+           <height>41</height>
           </rect>
          </property>
          <property name="font">
@@ -391,23 +516,22 @@
           </font>
          </property>
          <property name="text">
-          <string>S5: 
-设置零位</string>
+          <string>S5:设置零位</string>
          </property>
         </widget>
        </widget>
        <widget class="QGroupBox" name="groupBox_6">
         <property name="geometry">
          <rect>
-          <x>200</x>
+          <x>180</x>
           <y>0</y>
-          <width>521</width>
+          <width>461</width>
           <height>91</height>
          </rect>
         </property>
         <property name="font">
          <font>
-          <pointsize>11</pointsize>
+          <pointsize>10</pointsize>
          </font>
         </property>
         <property name="title">
@@ -419,7 +543,7 @@
         <widget class="QLabel" name="current_mode">
          <property name="geometry">
           <rect>
-           <x>30</x>
+           <x>20</x>
            <y>50</y>
            <width>121</width>
            <height>31</height>
@@ -446,7 +570,7 @@
         <widget class="QLabel" name="label">
          <property name="geometry">
           <rect>
-           <x>60</x>
+           <x>50</x>
            <y>30</y>
            <width>67</width>
            <height>17</height>
@@ -454,17 +578,17 @@
          </property>
          <property name="font">
           <font>
-           <pointsize>12</pointsize>
+           <pointsize>10</pointsize>
           </font>
          </property>
          <property name="text">
-          <string>当前状态：</string>
+          <string>当前状态</string>
          </property>
         </widget>
         <widget class="QLabel" name="current_mission">
          <property name="geometry">
           <rect>
-           <x>200</x>
+           <x>170</x>
            <y>50</y>
            <width>121</width>
            <height>31</height>
@@ -491,7 +615,7 @@
         <widget class="QLabel" name="label_2">
          <property name="geometry">
           <rect>
-           <x>230</x>
+           <x>200</x>
            <y>30</y>
            <width>67</width>
            <height>17</height>
@@ -499,17 +623,17 @@
          </property>
          <property name="font">
           <font>
-           <pointsize>12</pointsize>
+           <pointsize>10</pointsize>
           </font>
          </property>
          <property name="text">
-          <string>当前任务：</string>
+          <string>当前任务</string>
          </property>
         </widget>
         <widget class="QLabel" name="current_error">
          <property name="geometry">
           <rect>
-           <x>390</x>
+           <x>320</x>
            <y>50</y>
            <width>121</width>
            <height>31</height>
@@ -536,7 +660,7 @@
         <widget class="QLabel" name="label_3">
          <property name="geometry">
           <rect>
-           <x>420</x>
+           <x>360</x>
            <y>30</y>
            <width>67</width>
            <height>17</height>
@@ -544,11 +668,11 @@
          </property>
          <property name="font">
           <font>
-           <pointsize>12</pointsize>
+           <pointsize>10</pointsize>
           </font>
          </property>
          <property name="text">
-          <string>当前错误：</string>
+          <string>当前错误</string>
          </property>
         </widget>
        </widget>
@@ -556,9 +680,9 @@
         <property name="geometry">
          <rect>
           <x>10</x>
-          <y>380</y>
+          <y>410</y>
           <width>361</width>
-          <height>181</height>
+          <height>161</height>
          </rect>
         </property>
         <property name="minimumSize">
@@ -582,15 +706,15 @@
        <widget class="QGroupBox" name="groupBox_7">
         <property name="geometry">
          <rect>
-          <x>270</x>
+          <x>610</x>
           <y>100</y>
-          <width>111</width>
-          <height>101</height>
+          <width>121</width>
+          <height>81</height>
          </rect>
         </property>
         <property name="font">
          <font>
-          <pointsize>11</pointsize>
+          <pointsize>10</pointsize>
          </font>
         </property>
         <property name="title">
@@ -604,8 +728,8 @@
           <rect>
            <x>10</x>
            <y>30</y>
-           <width>91</width>
-           <height>51</height>
+           <width>101</width>
+           <height>41</height>
           </rect>
          </property>
          <property name="font">
@@ -617,8 +741,7 @@
           </font>
          </property>
          <property name="text">
-          <string>F8：
-停止任务</string>
+          <string>F8:停止任务</string>
          </property>
         </widget>
        </widget>
@@ -638,16 +761,16 @@
        <widget class="QGroupBox" name="groupBox_CSP">
         <property name="geometry">
          <rect>
-          <x>390</x>
+          <x>270</x>
           <y>100</y>
-          <width>191</width>
-          <height>251</height>
+          <width>171</width>
+          <height>281</height>
          </rect>
         </property>
         <property name="font">
          <font>
           <family>DejaVu Sans</family>
-          <pointsize>11</pointsize>
+          <pointsize>10</pointsize>
           <weight>50</weight>
           <bold>false</bold>
          </font>
@@ -662,8 +785,8 @@
          <property name="geometry">
           <rect>
            <x>20</x>
-           <y>80</y>
-           <width>151</width>
+           <y>90</y>
+           <width>131</width>
            <height>41</height>
           </rect>
          </property>
@@ -676,7 +799,7 @@
           </font>
          </property>
          <property name="text">
-          <string>F2: 返回零位</string>
+          <string>F2:返回零位</string>
          </property>
         </widget>
         <widget class="QPushButton" name="btn_f1">
@@ -684,7 +807,7 @@
           <rect>
            <x>20</x>
            <y>30</y>
-           <width>151</width>
+           <width>131</width>
            <height>41</height>
           </rect>
          </property>
@@ -694,22 +817,22 @@
           </font>
          </property>
          <property name="text">
-          <string>F1: UserCSP</string>
+          <string>F1:UserCSP</string>
          </property>
         </widget>
         <widget class="QGroupBox" name="groupBox_3">
          <property name="geometry">
           <rect>
            <x>10</x>
-           <y>120</y>
-           <width>171</width>
-           <height>121</height>
+           <y>140</y>
+           <width>151</width>
+           <height>131</height>
           </rect>
          </property>
          <property name="font">
           <font>
            <family>DejaVu Sans</family>
-           <pointsize>11</pointsize>
+           <pointsize>10</pointsize>
            <weight>50</weight>
            <bold>false</bold>
           </font>
@@ -718,7 +841,7 @@
           <enum>Qt::LeftToRight</enum>
          </property>
          <property name="title">
-          <string>F3：点动控制</string>
+          <string>F3:点动控制</string>
          </property>
          <property name="alignment">
           <set>Qt::AlignCenter</set>
@@ -728,7 +851,7 @@
            <rect>
             <x>10</x>
             <y>30</y>
-            <width>151</width>
+            <width>131</width>
             <height>41</height>
            </rect>
           </property>
@@ -822,8 +945,8 @@
            <rect>
             <x>10</x>
             <y>80</y>
-            <width>71</width>
-            <height>31</height>
+            <width>61</width>
+            <height>41</height>
            </rect>
           </property>
           <property name="font">
@@ -838,10 +961,10 @@
          <widget class="QPushButton" name="btn_forward">
           <property name="geometry">
            <rect>
-            <x>90</x>
+            <x>80</x>
             <y>80</y>
-            <width>71</width>
-            <height>31</height>
+            <width>61</width>
+            <height>41</height>
            </rect>
           </property>
           <property name="font">
@@ -859,9 +982,9 @@
         <property name="geometry">
          <rect>
           <x>390</x>
-          <y>380</y>
+          <y>410</y>
           <width>351</width>
-          <height>181</height>
+          <height>161</height>
          </rect>
         </property>
         <property name="minimumSize">
@@ -886,10 +1009,15 @@
         <property name="geometry">
          <rect>
           <x>170</x>
-          <y>350</y>
+          <y>380</y>
           <width>31</width>
           <height>31</height>
          </rect>
+        </property>
+        <property name="font">
+         <font>
+          <pointsize>10</pointsize>
+         </font>
         </property>
         <property name="text">
          <string>左臂</string>
@@ -899,13 +1027,47 @@
         <property name="geometry">
          <rect>
           <x>550</x>
-          <y>350</y>
+          <y>380</y>
           <width>31</width>
           <height>31</height>
          </rect>
         </property>
+        <property name="font">
+         <font>
+          <pointsize>10</pointsize>
+         </font>
+        </property>
         <property name="text">
          <string>右臂</string>
+        </property>
+       </widget>
+       <widget class="QPushButton" name="btn_e_stop">
+        <property name="geometry">
+         <rect>
+          <x>660</x>
+          <y>20</y>
+          <width>71</width>
+          <height>71</height>
+         </rect>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">QPushButton {
+    background-color: #cc0000;
+    color: white;
+    border: 3px solid #770000;
+    font-weight: bold;
+    font-size: 11pt;
+    border-radius: 35px;   
+    padding: 0px;
+
+}
+QPushButton:pressed {
+    background-color: #990000;
+    border: 3px solid #550000;
+}</string>
+        </property>
+        <property name="text">
+         <string>急停</string>
         </property>
        </widget>
       </widget>
@@ -913,55 +1075,11 @@
        <attribute name="title">
         <string>参数设置</string>
        </attribute>
-       <widget class="QPushButton" name="btn_s9">
-        <property name="geometry">
-         <rect>
-          <x>190</x>
-          <y>180</y>
-          <width>151</width>
-          <height>41</height>
-         </rect>
-        </property>
-        <property name="font">
-         <font>
-          <family>DejaVu Sans</family>
-          <pointsize>11</pointsize>
-          <weight>50</weight>
-          <bold>false</bold>
-         </font>
-        </property>
-        <property name="text">
-         <string>S9: 设置关节
-刚度、临界阻尼</string>
-        </property>
-       </widget>
-       <widget class="QPushButton" name="btn_s11">
-        <property name="geometry">
-         <rect>
-          <x>190</x>
-          <y>230</y>
-          <width>151</width>
-          <height>41</height>
-         </rect>
-        </property>
-        <property name="font">
-         <font>
-          <family>DejaVu Sans</family>
-          <pointsize>11</pointsize>
-          <weight>50</weight>
-          <bold>false</bold>
-         </font>
-        </property>
-        <property name="text">
-         <string>S11: 设置笛卡尔
-刚度、临界阻尼</string>
-        </property>
-       </widget>
        <widget class="QPushButton" name="btn_s7">
         <property name="geometry">
          <rect>
-          <x>30</x>
-          <y>180</y>
+          <x>210</x>
+          <y>30</y>
           <width>141</width>
           <height>41</height>
          </rect>
@@ -975,33 +1093,11 @@
          <string>S7: 设置臂间距</string>
         </property>
        </widget>
-       <widget class="QPushButton" name="btn_s10">
-        <property name="geometry">
-         <rect>
-          <x>360</x>
-          <y>180</y>
-          <width>151</width>
-          <height>41</height>
-         </rect>
-        </property>
-        <property name="font">
-         <font>
-          <family>DejaVu Sans</family>
-          <pointsize>11</pointsize>
-          <weight>50</weight>
-          <bold>false</bold>
-         </font>
-        </property>
-        <property name="text">
-         <string>S10: 设置关节
-刚度、阻尼</string>
-        </property>
-       </widget>
        <widget class="QPushButton" name="btn_s6">
         <property name="geometry">
          <rect>
-          <x>30</x>
-          <y>120</y>
+          <x>40</x>
+          <y>30</y>
           <width>141</width>
           <height>41</height>
          </rect>
@@ -1018,33 +1114,11 @@
          <string>S6: 设置末端执行器</string>
         </property>
        </widget>
-       <widget class="QPushButton" name="btn_s12">
-        <property name="geometry">
-         <rect>
-          <x>360</x>
-          <y>230</y>
-          <width>151</width>
-          <height>41</height>
-         </rect>
-        </property>
-        <property name="font">
-         <font>
-          <family>DejaVu Sans</family>
-          <pointsize>11</pointsize>
-          <weight>50</weight>
-          <bold>false</bold>
-         </font>
-        </property>
-        <property name="text">
-         <string>S12: 设置笛卡尔
-刚度、阻尼</string>
-        </property>
-       </widget>
        <widget class="QPushButton" name="btn_s8">
         <property name="geometry">
          <rect>
-          <x>30</x>
-          <y>230</y>
+          <x>380</x>
+          <y>30</y>
           <width>141</width>
           <height>41</height>
          </rect>

@@ -48,10 +48,27 @@ enum class RobotArmMode { kDualArm, kRightArmOnly, kLeftArmOnly };
 
 enum class Direction { kForward, kReverse, kStop };
 
+struct JointImpedanceParameter
+{
+  std::array<double, 7> left_arm_stiffness{};   // 左臂刚度
+  std::array<double, 7> right_arm_stiffness{};  // 右臂刚度
+  std::array<double, 7> left_arm_damping{};     // 左臂阻尼
+  std::array<double, 7> right_arm_damping{};    // 右臂阻尼
+};
+
+struct CartesianImpedanceParameter
+{
+  std::array<double, 6> left_arm_stiffness{};   // 左臂刚度
+  std::array<double, 6> right_arm_stiffness{};  // 右臂刚度
+  std::array<double, 6> left_arm_damping{};     // 左臂阻尼
+  std::array<double, 6> right_arm_damping{};    // 右臂阻尼
+};
+
 // 错误码
 enum class RobotError {
   OK = 0,
-  JOINT_OVER_TEMP,       // 关节过热
+  kEmergencyStop,
+  kJointOverTemp,       // 关节过热
   ENCODER_FAULT,         // 编码器故障
   COLLISION_DETECTED,    // 碰撞检测
   PATH_PLANNING_FAILED,  // 路径规划失败
@@ -60,60 +77,10 @@ enum class RobotError {
 
 enum class RobotArm { kLeftArm, kRightArm };
 
-struct RobotState {
-    std::array<double, 16> O_T_EE{};  // 末端位姿（反馈值）
-
-  std::array<double, 16> O_T_EE_d{};  // 末端位姿（期望值）
-
-  std::array<double, 16> O_T_EE_c{};  // 末端位姿（输出值）
-
-  std::array<double, 16> F_T_EE{};  // 末端执行器法兰到末端执行器法兰
-
-  std::array<double, 16> EE_T_K{};
-
-  double m_total{};  // 质量（末端执行器+负载）
-
-  std::array<double, 9> I_total{};  // 惯性张量（末端执行器+负载）
-
-  std::array<double, 3> F_x_Ctotal{};  // 质心（末端执行器+负载）
-
-  std::array<double, 2> elbow{};  // 臂角（反馈值）
-
-  std::array<double, 2> elbow_d{};  // 臂角（期望值）
-
-  std::array<double, 2> elbow_c{};  // 臂角（输出值）
-
-  std::array<double, 2> delbow_c{};  // 臂角速度（输出值）
-
-  std::array<double, 2> ddelbow_c{};  // 臂角加速度（输出值）
-
-  std::array<double, 7> tau_J{};  // 关节力矩（反馈值）
-
-  std::array<double, 7> tau_J_d{};  // 关节力矩（期望值）
-
-  std::array<double, 7> q{};  // 关节位置（反馈值）
-
-  std::array<double, 7> q_d{};  // 关节位置（期望值）
-
-  std::array<double, 7> dq{};  // 关节速度（反馈值）
-
-  std::array<double, 7> dq_d{};  // 关节速度（期望值）
-
-  std::array<double, 7> ddq_d{};  // 关节加速度（期望值）
-
-  std::array<double, 7> joint_contact{};  // 关节接触
-
-  std::array<double, 6> cartesian_contact{};  // 末端接触
-
-  std::array<double, 7> joint_collision{};  // 关节碰撞
-
-  std::array<double, 6> cartesian_collision{};  // 末端碰撞
-
-  std::array<double, 6> O_dP_EE_c{};  // 末端位姿速度（旋量）（输出值）
-
-  std::array<double, 6> O_ddP_EE_c{};  // 末端位姿加速度（旋量）（输出值）
-
-  struct ArmState {
+struct RobotState
+{
+  struct ArmState
+  {
     std::array<double, 16> O_T_EE{};  // 末端位姿（反馈值）
 
     std::array<double, 16> O_T_EE_d{};  // 末端位姿（期望值）

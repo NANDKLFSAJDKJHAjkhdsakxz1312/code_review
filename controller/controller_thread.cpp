@@ -3,6 +3,8 @@
 #include <spdlog/spdlog.h>
 
 #include "config/get_config.hpp"
+#include "controller/control_tools.h"
+#include "controller/lowpass_filter.h"
 #include "controller/message.h"
 #include "controller/robot_model_pino.h"
 #include "controller/robot_model_self.h"
@@ -57,9 +59,14 @@ void ControllerThread::run()
       update();
     }
 
-    if (++print_count == 10)
+    if (++print_count == 100)
     {
+      print_sig = true;
       print_count = 0;
+    }else if
+    (print_count == 1)
+    {
+       print_sig = false;
     }
 
     switch (data_.current_mode.load())
@@ -216,6 +223,7 @@ void ControllerThread::not_enable_case()
 
 bool ControllerThread::defaultOpBehavior()
 {
+  // 1/2 下使能
   if (data_.disable_flg.load())
   {
     data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kNotEnable);
@@ -230,6 +238,28 @@ bool ControllerThread::defaultOpBehavior()
     printf("已下使能\n");
     return false;
   }
+
+  // 2/2 停止任务
+  if(data_.stop_mission_sig.load())
+  {
+    for (auto i = 0; i < 14; ++i)
+    {
+      data_.tau_impedance.at(i).store(0.0);
+    }
+    if (robot_)
+    {
+      robot_.reset();
+    }
+
+    data_.current_mission.store(CurrentMission::kIdle);
+    data_.state.current_misiion = CurrentMission::kIdle;
+
+    data_.current_mission.store(CurrentMission::kIdle);
+    data_.state.current_misiion = CurrentMission::kIdle;
+    spdlog::info("任务已停止");
+    data_.stop_mission_sig.store(false);
+  }
+
   return true;
 }
 
@@ -276,6 +306,12 @@ void ControllerThread::CSP_case()
       {
         return_zero_controller_->updatePos();
       }
+      else
+      {
+        data_.current_mission.store(CurrentMission::kIdle);
+        data_.state.current_misiion = CurrentMission::kIdle;
+        return_zero_controller_->reset();
+      }
       break;
     }
 
@@ -301,19 +337,62 @@ void ControllerThread::CST_case()
   }
 
   auto current_mission = data_.current_mission.load();
-  std::array<double, JOINT_SIZE> tau_gravity{0.0};
   switch (current_mission)
   {
     case CurrentMission::kDrag: {
-      tau_gravity = zeroForceDrag();
       break;
     }
 
     case CurrentMission::kJointImpedance: {
+      if (!robot_)
+      {
+        robot_state_.left_arm.q_d = robot_state_.left_arm.q;
+        robot_state_.right_arm.q_d = robot_state_.right_arm.q;
+        robot_ = std::make_unique<Robot>(data_, robot_model_);
+      }
+      bool running_end = robot_->runJointImpedanceOnce();
+      if (print_count == 0)
+      {
+        printf("kJointImpedance:");
+        for (auto i = 0; i < 14; ++i)
+        {
+          printf(" %.2f", data_.tau_impedance.at(i).load());
+        }
+        printf("\n");
+      }
+
+      if (running_end)
+      {
+        // resetMission();
+      }
       break;
     }
 
-    case CurrentMission::kCartImpedance: {
+    case CurrentMission::kCartImpedance: {  // mark CurrentMission::kCartImpedance
+      if (!robot_)
+      {
+        std::array<double, 14> current_q;
+        for (size_t i = 0; i < 7; ++i)
+        {
+          current_q[i]     = robot_state_.left_arm.q[i];
+          current_q[i + 7] = robot_state_.right_arm.q[i];
+        }
+        auto ee_data                    = robot_model_->getEEData(current_q);
+        robot_state_.left_arm.O_T_EE_d  = ee_data.left_o_t_ee;
+        robot_state_.right_arm.O_T_EE_d = ee_data.right_o_t_ee;
+        robot_                          = std::make_unique<Robot>(data_, robot_model_);
+      }
+      bool running_end = robot_->runCartesianImpedanceOnce();
+      // if(print_count == 0)
+      // {
+      //   printf("kCartImpedance:");
+      //   for (auto i = 0; i < 14; ++i)
+      //   {
+      //     printf(" %.2f", data_.tau_impedance.at(i).load());
+      //   }
+      //   printf("\n");
+      // }
+
       break;
     }
 
@@ -322,9 +401,25 @@ void ControllerThread::CST_case()
   }
 
   std::array<double, JOINT_SIZE> tau_cmd{0.0};
+
   for (auto i = 0; i < JOINT_SIZE; ++i)
   {
-    tau_cmd.at(i) += tau_gravity.at(i);
+    tau_cmd.at(i) = data_.tau_impedance.at(i).load();
+  }
+
+  // 重力补偿
+  if (data_.zero_force_drag_enable.load())
+  {
+    if (current_mission != CurrentMission::kJointImpedance ||
+        current_mission != CurrentMission::kCartImpedance)
+    {
+      data_.state.current_misiion = CurrentMission::kDrag;
+    }
+    auto tau_gravity = zeroForceDrag();
+    for (auto i = 0; i < JOINT_SIZE; ++i)
+    {
+      tau_cmd.at(i) += tau_gravity.at(i);
+    }
   }
 
   sendTauCmd(tau_cmd);
@@ -368,7 +463,7 @@ inline void ControllerThread::update()
     data_.model_parameter_is_up_to_data.store(true);
     spdlog::info("model_parameter_is_up_to_data");
   }
-  updateModelPosition();
+  // updateModelPosition();
   // spdlog::info("updateModelPosition()");
   updateRobotState();
   // spdlog::info("updateRobotState()");
@@ -376,12 +471,29 @@ inline void ControllerThread::update()
 
 inline void ControllerThread::sendTauCmd(std::array<double, JOINT_SIZE>& tau_cmd)
 {
+  // 1.低通滤波
+  // auto last_tau_cmd = data_.hr_data.control_cmd[data_.hr_data.current_control_cmd.load()].tau_d;
+  // for (size_t i = 0; i < 14; i++)
+  // {
+  //   tau_cmd.at(i) = lowpassFilter(delta_t_, tau_cmd[i], last_tau_cmd[i], cutoff_frequency_);
+  // }
+
+  // 2. 检查有效性
+  checkFinite(tau_cmd);
+
+  // if (print_sig)
+  // {
+  //   printf("tau_cmd_after_fit:left/right:");
+  //   for (auto i = 0; i < 14; ++i)
+  //   {
+  //     printf(" %.2f", tau_cmd.at(i));
+  //   }
+  //   printf("\n");
+  // }
+
+  // 3. 力矩限幅+数据发送
   int write_idx = 1 - data_.hr_data.current_control_cmd.load();
-
   auto current_arm_mode = data_.current_arm_mode.load();
-
-  // cout << fixed << setprecision(3);
-  // cout << "sendControlCmd: ";
   for (auto i = 0; i < JOINT_SIZE; ++i)
   {
     if (tau_cmd.at(i) > TAU_LIMIT.at(i))
@@ -394,38 +506,30 @@ inline void ControllerThread::sendTauCmd(std::array<double, JOINT_SIZE>& tau_cmd
       spdlog::info("tau {} limit from:{:.3f} -> max:{}", i, tau_cmd.at(i), -TAU_LIMIT.at(i));
       tau_cmd.at(i) = -TAU_LIMIT.at(i);
     }
-    // cout << tau_cmd.at(i) << " ";
-    if (current_arm_mode == RobotArmMode::kLeftArmOnly)
+    int target_idx = i;
+
+    if (current_arm_mode != RobotArmMode::kLeftArmOnly)
     {
-      if (i < 7)
-      {
-        data_.hr_data.control_cmd[write_idx].tau_d.at(i + 7) = tau_cmd.at(i);
-      }
-      else
-      {
-        data_.hr_data.control_cmd[write_idx].tau_d.at(i - 7) = tau_cmd.at(i);
-      }
+      target_idx = (i < 7) ? (i + 7) : (i - 7);
     }
-    else
-    {
-      data_.hr_data.control_cmd[write_idx].tau_d.at(i) = tau_cmd.at(i);
-    }
+
+    data_.hr_data.control_cmd[write_idx].tau_d.at(target_idx) = tau_cmd.at(i);
   }
 
-  if (print_count == 0)
-  {
-    printf("tau_send:");
-    for (auto i = 0; i < 14; ++i)
-    {
-      printf(" %.2f", data_.hr_data.control_cmd[write_idx].tau_d.at(i));
-    }
-    printf("\n");
-  }
+  // if (print_sig)
+  // {
+  //   printf("tau_send:");
+  //   for (auto i = 0; i < 14; ++i)
+  //   {
+  //     printf(" %.2f", data_.hr_data.control_cmd[write_idx].tau_d.at(i));
+  //   }
+  //   printf(" write_idx:%d\n",write_idx);
+  // }
 
-  // cout << endl;
   data_.hr_data.current_control_cmd.store(write_idx);
 }
 
+// mark ControllerThread::updateRobotState
 void ControllerThread::updateRobotState()
 {
   const auto buffer           = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()];
@@ -478,23 +582,6 @@ void ControllerThread::updateRobotState()
 
     std::copy_n(buffer.mode_of_operation.begin(), 7, data_.state.right_arm.mode_of_operation.begin());
   }
-}
-
-// TODO
-void ControllerThread::updateModelPosition()
-{
-  auto q = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()].q;
-  std::array<double, JOINT_SIZE> q_out;
-
-  // for (auto i = 0; i < JOINT_SIZE; ++i)
-  // {
-  //   q_out.at(i) = q.at(i) - controller_data.q_zero.at(i).load();
-  // }
-
-  // printf("ControllerThread::updateModelPosition  q_zero0:%.3f, q_out0:%.3f\n",
-  // controller_data.q_zero.at(0).load(), q_out.at(0));
-
-  // robot_model_->updateJoints(q_out);
 }
 
 std::string ControllerThread::readUrdfFile(const std::string& filepath)

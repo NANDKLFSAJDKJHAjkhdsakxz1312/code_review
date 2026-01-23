@@ -26,6 +26,38 @@ class ControllerInterface {
  public:
   virtual ~ControllerInterface() = default;
 
+
+  /************************************控制函数*********************************/
+  /**
+   * @brief 启动任务
+   */
+  virtual void start(RobotArmMode mode) = 0;
+
+  /**
+   * @brief 停止任务
+   */
+  virtual void stop() = 0;
+
+  /**
+   * @brief 操作模式上使能
+   */
+  virtual bool enable(const RequestMode mode) = 0;
+
+  /**
+   * @brief 操作模式下使能
+   */
+  virtual void disable() = 0;
+
+  /**
+   * @brief 急停
+   */
+  virtual void emergencyStop() = 0;
+
+  /**
+   * @brief 结束当前任务
+   */
+  virtual void stopCurrentMisiion() = 0;
+
   /************************************功能函数*********************************/
 
   /**
@@ -60,46 +92,21 @@ class ControllerInterface {
    * @brief F5：拖动示教
    * @note 零力拖动模式，用于手动示教
    */
-  virtual const bool runZeroForceDrag() = 0;
+  virtual const void setZeroForceDrag(bool status) = 0;
 
   /**
    * @brief F6：关节阻抗控制
    * @note 启用关节空间阻抗控制
    */
-  virtual const bool runJointImpedance() = 0;
+  virtual const bool runJointImpedance(const JointImpedanceParameter& p) = 0;
 
   /**
    * @brief F7：笛卡尔阻抗控制
    * @note 启用笛卡尔空间阻抗控制
    */
-  virtual const bool runCartesianImpedance() = 0;
+  virtual const bool runCartesianImpedance(const CartesianImpedanceParameter& p) = 0;
 
   /************************************设置函数*********************************/
-
-  /**
-   * @brief 销毁任务
-   */
-  virtual void quit() = 0;
-
-  /**
-   * @brief 启动任务
-   */
-  virtual void start(RobotArmMode mode) = 0;
-
-  /**
-   * @brief 停止任务
-   */
-  virtual void stop() = 0;
-
-  /**
-   * @brief 操作模式上使能
-   */
-  virtual bool enable(const RequestMode mode) = 0;
-
-  /**
-   * @brief 操作模式下使能
-   */
-  virtual void disable() = 0;
 
   /**
    * @brief 设置零位
@@ -117,41 +124,10 @@ class ControllerInterface {
   virtual void setCollisionBehavior() = 0;
 
   /**
-   * @brief 设置关节阻抗参数（刚度）
-   * @param K_x 关节刚度参数，7维数组
-   */
-  virtual void setJointImpedance(const std::array<double, 7>& K_x) = 0;
-
-  /**
-   * @brief 设置关节阻抗参数（刚度和阻尼）
-   * @param K_x 关节刚度参数，7维数组
-   * @param D_x 关节阻尼参数，7维数组
-   */
-  virtual void setJointImpedance(const std::array<double, 7>& K_x, const std::array<double, 7>& D_x) = 0;
-
-  /**
-   * @brief 设置笛卡尔阻抗参数（刚度）
-   * @param K_x 笛卡尔刚度参数，6维数组
-   */
-  virtual void setCartesianImpedance(const std::array<double, 6>& K_x) = 0;
-
-  /**
-   * @brief 设置笛卡尔阻抗参数（刚度和阻尼）
-   * @param K_x 笛卡尔刚度参数，7维数组
-   * @param D_x 笛卡尔阻尼参数，7维数组
-   */
-  virtual void setCartesianImpedance(const std::array<double, 6>& K_x, const std::array<double, 6>& D_x) = 0;
-
-  /**
    * @brief 设置机械臂间的距离
    * @param dis 要设置的机械臂间距值
    */
   virtual void setDistanceBetweenArm(const double dis) = 0;
-
-  /**
-   * @brief 结束当前任务
-   */
-  virtual void stopCurrentMisiion() = 0;
 
   /**
    * @brief 获取机器人状态

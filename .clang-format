@@ -14,9 +14,11 @@ IndentCaseLabels: true              # 允许 Switch case/default缩进
 BreakBeforeBraces: Custom
 BraceWrapping:
   AfterControlStatement: Always
-  AfterFunction: true               # 函数后换行
-  SplitEmptyFunction: true          # 空函数不换行
-  BeforeElse: true                  # else前换行
+  AfterFunction: true
+  AfterStruct: true
+  AfterClass: true
+  SplitEmptyFunction: true
+  BeforeElse: true
 
 # 对齐
 PointerAlignment: Left               # 指针对齐 int* p

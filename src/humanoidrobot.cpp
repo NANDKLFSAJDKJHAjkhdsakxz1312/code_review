@@ -264,67 +264,54 @@ void HumanoidRobot::taskConfigCallback_set()
 
       success &= mainTask->try_register_pdo_entry(joint.data.control_word,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6040 + pdo_offset), 0, 16},
-                                                  false);
+                                                  {static_cast<uint16_t>(0x6040 + pdo_offset), 0, 16});
       success &= mainTask->try_register_pdo_entry(joint.data.error_code,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x603F + pdo_offset), 0, 16},
-                                                  true);
+                                                  {static_cast<uint16_t>(0x603F + pdo_offset), 0, 16});
       success &= mainTask->try_register_pdo_entry(joint.data.status_word,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6041 + pdo_offset), 0, 16},
-                                                  true);
+                                                  {static_cast<uint16_t>(0x6041 + pdo_offset), 0, 16});
       success &= mainTask->try_register_pdo_entry(joint.data.mode_of_operation,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6060 + pdo_offset), 0, 8},
-                                                  false);
+                                                  {static_cast<uint16_t>(0x6060 + pdo_offset), 0, 8});
 
       success &= mainTask->try_register_pdo_entry(joint.data.target_position,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x607a + pdo_offset), 0, 32},
-                                                  false);  // int32_t 地址需完整计算
+                                                  {static_cast<uint16_t>(0x607a + pdo_offset), 0, 32});  // int32_t 地址需完整计算
       success &= mainTask->try_register_pdo_entry(joint.data.target_velocity,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x60FF + pdo_offset), 0, 32},
-                                                  false);
+                                                  {static_cast<uint16_t>(0x60FF + pdo_offset), 0, 32});
       success &= mainTask->try_register_pdo_entry(joint.data.target_torque,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6071 + pdo_offset), 0, 16},
-                                                  false);
+                                                  {static_cast<uint16_t>(0x6071 + pdo_offset), 0, 16});
       success &= mainTask->try_register_pdo_entry(joint.data.torque_motor_value,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16},
-                                                  true);
+                                                  {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16});
 
       success &= mainTask->try_register_pdo_entry(joint.data.position_actual_value,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6064 + pdo_offset), 0, 32},
-                                                  true);
+                                                  {static_cast<uint16_t>(0x6064 + pdo_offset), 0, 32});
       success &= mainTask->try_register_pdo_entry(joint.data.velocity_actual_value,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x606C + pdo_offset), 0, 32},
-                                                  true);
+                                                  {static_cast<uint16_t>(0x606C + pdo_offset), 0, 32});
 
       if (joint.brand == JointBrand::SELF)
       {
         success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value,
                                                     joint.card_slave_id,
-                                                    {static_cast<uint16_t>(joint.torque_addr), 0, 16},
-                                                    true);
+                                                    {static_cast<uint16_t>(joint.torque_addr), 0, 16});
         spdlog::debug("torque_addr PDO for : 0x{:04x}", joint.torque_addr);
 
         success &= mainTask->try_register_pdo_entry(joint.data.brake_ctrl,
                                                     joint.card_slave_id,
-                                                    {static_cast<uint16_t>(joint.brake_addr), 0, 16},
-                                                    false);
+                                                    {static_cast<uint16_t>(joint.brake_addr), 0, 16});
         spdlog::debug("brake_addr PDO for : 0x{:04x}", joint.brake_addr);
       }
       else if (joint.brand == JointBrand::TI5)
       {
         success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value,
                                                     joint.getSlaveId(),
-                                                    {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16},
-                                                    true);
+                                                    {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16});
       }
 
       if (!success)

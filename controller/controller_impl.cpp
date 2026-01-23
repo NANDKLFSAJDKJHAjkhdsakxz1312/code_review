@@ -48,8 +48,17 @@ inline const bool Controller::checkIdel() const
   }
 }
 
-void Controller::quit()
+void Controller::emergencyStop()
 {
+  data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kNotEnable);
+  data_.current_mission.store(CurrentMission::kUnavailable);
+  data_.state.current_misiion = CurrentMission::kUnavailable;
+
+  data_.current_mode.store(CurrentModeLocal::kNotReady);
+  data_.state.current_mode = CurrentMode::kNotStart;
+
+  data_.state.current_errors = RobotError::kEmergencyStop;
+
   data_.controller_end_flg.store(true);
 }
 
@@ -166,46 +175,6 @@ void Controller::setDistanceBetweenArm(const double dis) {}
 
 void Controller::setCollisionBehavior() {}
 
-void Controller::setJointImpedance(const std::array<double, 7>& K_x)
-{
-  for (auto i = 0; i < 7; ++i)
-  {
-    data_.left_arm.joint_k_gains.at(i)  = K_x.at(i);
-    data_.right_arm.joint_k_gains.at(i) = K_x.at(i);
-  }
-}
-
-void Controller::setJointImpedance(const std::array<double, 7>& K_x, const std::array<double, 7>& D_x)
-{
-  for (auto i = 0; i < 7; ++i)
-  {
-    data_.left_arm.joint_k_gains.at(i)  = K_x.at(i);
-    data_.left_arm.joint_d_gains.at(i)  = D_x.at(i);
-    data_.right_arm.joint_k_gains.at(i) = K_x.at(i);
-    data_.right_arm.joint_d_gains.at(i) = D_x.at(i);
-  }
-}
-
-void Controller::setCartesianImpedance(const std::array<double, 6>& K_x)
-{
-  for (auto i = 0; i < 6; ++i)
-  {
-    data_.left_arm.cartesian_k_gains.at(i)  = K_x.at(i);
-    data_.right_arm.cartesian_d_gains.at(i) = K_x.at(i);
-  }
-}
-
-void Controller::setCartesianImpedance(const std::array<double, 6>& K_x, const std::array<double, 6>& D_x)
-{
-  for (auto i = 0; i < 6; ++i)
-  {
-    data_.left_arm.cartesian_k_gains.at(i)  = K_x.at(i);
-    data_.left_arm.cartesian_d_gains.at(i)  = D_x.at(i);
-    data_.right_arm.cartesian_k_gains.at(i) = K_x.at(i);
-    data_.right_arm.cartesian_d_gains.at(i) = D_x.at(i);
-  }
-}
-
 const bool Controller::runCycleJointMotion(JointPositionsFunction motion_generator_callback)
 {
   if (!checkIdel())
@@ -238,43 +207,50 @@ const bool Controller::runCycleForce(TorquesFunction control_callback)
 //   return true;
 // }
 
-const bool Controller::runZeroForceDrag()
+const void Controller::setZeroForceDrag(bool status)
+{
+  data_.zero_force_drag_enable.store(status);
+}
+
+const bool Controller::runJointImpedance(const JointImpedanceParameter& p)
 {
   if (!checkIdel())
   {
     return false;
   }
 
-  if (data_.current_mode != CurrentModeLocal::kCST)
+  for (auto i = 0; i < 7; ++i)
   {
-    spdlog::warn("非CST模式, 禁止使用拖动功能");
-    return false;
+    data_.left_arm.joint_k_gains.at(i) = p.left_arm_stiffness.at(i);  // 刚度 → k_gains
+    data_.left_arm.joint_d_gains.at(i) = p.left_arm_damping.at(i);    // 阻尼 → d_gains
+
+    data_.right_arm.joint_k_gains.at(i) = p.right_arm_stiffness.at(i);  // 刚度 → k_gains
+    data_.right_arm.joint_d_gains.at(i) = p.right_arm_damping.at(i);    // 阻尼 → d_gains
   }
 
-  data_.current_mission.store(CurrentMission::kDrag);
-  data_.state.current_misiion = CurrentMission::kDrag;
+  data_.current_mission.store(CurrentMission::kJointImpedance);
+  data_.state.current_misiion = CurrentMission::kJointImpedance;
   return true;
 }
 
-const bool Controller::runJointImpedance()
+const bool Controller::runCartesianImpedance(const CartesianImpedanceParameter& p)
 {
   if (!checkIdel())
   {
     return false;
   }
 
-  data_.impedance_enable.store(true);
-  return true;
-}
-
-const bool Controller::runCartesianImpedance()
-{
-  if (!checkIdel())
+    for (auto i = 0; i < 6; ++i)
   {
-    return false;
+    data_.left_arm.cartesian_k_gains.at(i) = p.left_arm_stiffness.at(i);  // 刚度 → k_gains
+    data_.left_arm.cartesian_d_gains.at(i) = p.left_arm_damping.at(i);    // 阻尼 → d_gains
+
+    data_.right_arm.cartesian_k_gains.at(i) = p.right_arm_stiffness.at(i);  // 刚度 → k_gains
+    data_.right_arm.cartesian_d_gains.at(i) = p.right_arm_damping.at(i);    // 阻尼 → d_gains
   }
 
-  data_.cartesian_impedance_enable.store(true);
+  data_.current_mission.store(CurrentMission::kCartImpedance);
+  data_.state.current_misiion = CurrentMission::kCartImpedance;
   return true;
 }
 
@@ -357,10 +333,7 @@ void Controller::stopCurrentMisiion()
   {
     return;
   }
-
-  data_.current_mission.store(CurrentMission::kIdle);
-  data_.state.current_misiion = CurrentMission::kIdle;
-  spdlog::info("任务已停止");
+  data_.stop_mission_sig.store(true);
 }
 
 }  // namespace controller

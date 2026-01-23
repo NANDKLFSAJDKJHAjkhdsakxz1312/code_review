@@ -72,7 +72,7 @@ class SelfRobotModel : public RobotModelBase {
   }
 
   // F5
-  void updateEndEffectorPose(RobotState& state, RobotArm arm = RobotArm::kLeftArm) override {};
+  void updateEndEffectorPose(RobotState& state) override {};
 
   // F6
   void setEndEffector(const double& m_total,
@@ -101,6 +101,18 @@ class SelfRobotModel : public RobotModelBase {
   const std::array<double, 42> spaceJacobianColumnMajor(const RobotState& s,
                                                         RobotArm arm = RobotArm::kLeftArm) override;
 
+   const EEPose getEndEfftorPose(const std::array<double, 14> q) override
+   {
+    EEPose ee_pose;
+    return ee_pose;
+  };
+
+    const EEPoseAndJacobian getEEData(const std::array<double, 14> q) override
+  { 
+    EEPoseAndJacobian result;
+  return result;
+  }
+
   // 2.获取变换矩阵
   const Eigen::Matrix4d getJointPoseInWorld(int32_t joint_idx) const
   {
@@ -125,8 +137,6 @@ class SelfRobotModel : public RobotModelBase {
   };  // fan gravity
 
   void spaceJacobianScrew(const std::array<double, 7>& q, std::array<double, 42>& output);
-
-  void updateEndEffectorPose(const RobotState& s) {};  // fan updateEndEffectorPose
 
   const std::array<double, 7> getPosition() const noexcept { return q_; }
   void setRpyXyz(std::array<double, 21> rpy, std::array<double, 21> xyz);

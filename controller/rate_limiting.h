@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <controller/controller_data.h>
 
 /**
  * @file rate_limiting.h

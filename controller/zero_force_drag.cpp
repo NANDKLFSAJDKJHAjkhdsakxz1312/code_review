@@ -130,32 +130,7 @@ void ZeroForce::updateModelPosition()
   // printf("\n  " COLOR_RESET);
 }
 
-void ZeroForce::updateModelParam()
-{
-  // printf("ZeroForce::updateModelParam\n");
-  if (JOINT_SIZE != 7)
-  {
-    printf(RED "\nJOINT_SIZE != 7\n" RESET);
-    return;
-  }
 
-  std::array<double, 7> m;
-  std::array<double, 7> r;
-  std::array<double, 7> k_gains;
-  std::array<double, 7> d_gains;
-
-  for (int i = 0; i < 7; ++i)
-  {
-    m.at(i)       = m_.at(i).load();
-    r.at(i)       = r_x_.at(i).load();
-    k_gains.at(i) = k_gains_.at(i).load();
-    d_gains.at(i) = d_gains_.at(i).load();
-  }
-  // model_->setModelParam(m, r);
-  controller_->setModelParam(m, r);
-  // controller_->setJointImpedance(k_gains);
-  controller_->setJointImpedance(k_gains, d_gains);
-}
 
 void ZeroForce::runGravityCompensator()
 {
@@ -206,27 +181,27 @@ inline bool ZeroForce::setControlCmd()
 
 inline void ZeroForce::sendControlCmd()
 {
-  int write_idx = 1 - data_.hr_data.current_control_cmd.load();
-  // printf("tau_out:\t");
-  for (auto i = 0; i < JOINT_SIZE; ++i)
-  {
-    const double tau_friction = gravity_value_.at(i).load();
-    const double tau_grvaity  = friction_value_.at(i).load();
+  // int write_idx = 1 - data_.hr_data.current_control_cmd.load();
+  // // printf("tau_out:\t");
+  // for (auto i = 0; i < JOINT_SIZE; ++i)
+  // {
+  //   const double tau_friction = gravity_value_.at(i).load();
+  //   const double tau_grvaity  = friction_value_.at(i).load();
 
-    double tau_out = tau_friction + tau_grvaity;
+  //   double tau_out = tau_friction + tau_grvaity;
 
-    if (impedance_controller_enable_.load()) { tau_out += data_.tau_impedance.at(i).load(); }
-    // if (i == 0)
-    // {
-    //   printf("joint%d: tau_offset%.3f\n", i, tau_out - controller_data.control_cmd[1 - write_idx].tau_cmd.at(i));
-    // }
+  //   if (impedance_controller_enable_.load()) { tau_out += data_.tau_impedance.at(i).load(); }
+  //   // if (i == 0)
+  //   // {
+  //   //   printf("joint%d: tau_offset%.3f\n", i, tau_out - controller_data.control_cmd[1 - write_idx].tau_cmd.at(i));
+  //   // }
 
-    data_.hr_data.control_cmd[write_idx].tau_d.at(i) = tau_out;
-  }
+  //   data_.hr_data.control_cmd[write_idx].tau_d.at(i) = tau_out;
+  // }
 
-  // printf("\n");
-  // data_.hr_data.control_cmd[write_idx].control_type = HumanoidRobotData::ControlType::kCST;
-  data_.hr_data.current_control_cmd.store(write_idx);
+  // // printf("\n");
+  // // data_.hr_data.control_cmd[write_idx].control_type = HumanoidRobotData::ControlType::kCST;
+  // data_.hr_data.current_control_cmd.store(write_idx);
 }
 
 void ZeroForce::gravityCompensator()

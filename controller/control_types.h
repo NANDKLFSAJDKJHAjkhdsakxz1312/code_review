@@ -48,7 +48,7 @@ class Torques : public Finishable {
    * @param[in] torques Desired joint-level torques without gravity and friction in
    * \f$[Nm]\f$.
    */
-  Torques(const std::array<double, 7>& torques) noexcept;
+  Torques(const std::array<double, 14>& torques) noexcept;
 
   /**
    * Creates a new Torques instance.
@@ -64,7 +64,7 @@ class Torques : public Finishable {
   /**
    * Desired torques in [Nm].
    */
-  std::array<double, 7> tau_J{};  // NOLINT(readability-identifier-naming)
+  std::array<double, 14> tau_J{};  // NOLINT(readability-identifier-naming)
 };
 
 /**
@@ -77,7 +77,7 @@ class JointPositions : public Finishable {
    *
    * @param[in] joint_positions Desired joint angles in \f$[rad]\f$.
    */
-  JointPositions(const std::array<double, 7>& joint_positions) noexcept;
+  JointPositions(const std::array<double, 14>& joint_positions) noexcept;
 
   /**
    * Creates a new JointPositions instance.
@@ -92,7 +92,7 @@ class JointPositions : public Finishable {
   /**
    * Desired joint angles in [rad].
    */
-  std::array<double, 7> q{};
+  std::array<double, 14> q{};
 };
 
 /**
@@ -106,7 +106,7 @@ class JointVelocities : public Finishable {
    * @param[in] joint_velocities Desired joint velocities in \f$[\frac{rad}{s}]\f$.
    *
    */
-  JointVelocities(const std::array<double, 7>& joint_velocities) noexcept;
+  JointVelocities(const std::array<double, 14>& joint_velocities) noexcept;
 
   /**
    * Creates a new JointVelocities instance.
@@ -121,7 +121,7 @@ class JointVelocities : public Finishable {
   /**
    * Desired joint velocities in \f$[\frac{rad}{s}]\f$.
    */
-  std::array<double, 7> dq{};
+  std::array<double, 14> dq{};
 };
 
 /**

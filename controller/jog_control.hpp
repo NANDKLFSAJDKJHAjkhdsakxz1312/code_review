@@ -17,9 +17,15 @@ class JogControl {
   // 建议传入调用频率 dt，或者确保外部调用频率固定
   void move(JointSelect joint, Direction dir)
   {
+    ++cmd_count_;
+    if ((cmd_count_ - 1) % 10 != 0)
+    {
+        return;
+    }
+
     // 参数定义建议移到类成员或配置中，1 rad/s 对于点动非常快(约57度/秒)，建议减小
-    constexpr double speed_rad_s = 5;
-    constexpr double call_freq   = 1000.0;  // 假设调用频率
+    constexpr double speed_rad_s = 3;
+    constexpr double call_freq   = 100.0;  // 假设调用频率
     constexpr double offset      = speed_rad_s / call_freq;
 
     int joint_idx         = static_cast<int>(joint);
@@ -120,6 +126,7 @@ class JogControl {
   }
 
   ControllerData& data_;
+  uint cmd_count_ = 0;
   uint32_t count = 0;
 };
 

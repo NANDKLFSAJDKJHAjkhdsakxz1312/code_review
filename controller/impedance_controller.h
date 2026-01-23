@@ -20,13 +20,8 @@ namespace controller {
 
 class Robot {
  public:
-  explicit Robot(ControllerData& data, RobotState& state, std::unique_ptr<RobotModelBase>& robot);
+  explicit Robot(ControllerData& data, std::unique_ptr<RobotModelBase>& robot_model);
   // fan 904，内部控制构造，已完成
-  // [[deprecated]]  explicit Robot(std::array<int32_t *, 7> tau, std::array<int32_t *, 7> q, std::array<int32_t *,
-  // 7> dq,
-  //                     std::array<int32_t *, 7> tau_d);
-
-  // [[deprecated]]  explicit Robot(ControlPDOs *pdos);
 
   Robot(const Robot&)            = delete;
   Robot& operator=(const Robot&) = delete;
@@ -52,11 +47,11 @@ class Robot {
       runing_time_ += period.toSec();
       if (!data_.impedance_enable.load())
       {
-        JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+        JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
         printf("\nrunJointImpedance finish\n");
         return MotionFinished(j);
       }
-      return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
+      return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
     };
 
     control(controller, motion_generator);
@@ -95,10 +90,12 @@ class Robot {
 
   void setDefaultBehavior();
 
-  void setJointImpedance(const std::array<double, 7>& K_x) noexcept;
-  void setJointImpedance(const std::array<double, 7>& K_x, const std::array<double, 7>& D_x) noexcept;
+  // void setJointImpedance(const std::array<double, 7>& K_x) noexcept;
+  // void setJointImpedance(const std::array<double, 7>& K_x, const std::array<double, 7>& D_x) noexcept;
   // fan 903，阻抗参数设置，已实现
   void setCartesianImpedance(const std::array<double, 6>& K_x) noexcept;
+
+  void setCartesianImpedance(const std::array<double, 6>& K_x, const std::array<double, 7>& D_x) noexcept;
 
   void setEndEffector(const std::array<double, 16>& F_T_EE) noexcept;
 
@@ -154,21 +151,20 @@ class Robot {
   // fan 903，末端位置计算，已实现
   void updateEndEffectorPose() { robot_model_->updateEndEffectorPose(robot_state_); };
 
-  // todo send command
-  void sendCommand();
-
-  // RobotModel     *robot_model_      = nullptr;  // fan 预留pinicchio模型
-  ControlPDOs* pdos_ = nullptr;
   ControllerData& data_;
   RobotState& robot_state_;
   std::unique_ptr<RobotModelBase>& robot_model_;
 
   std::unique_ptr<BaseControlLoop> current_loop_ptr_;
 
-  Eigen::Matrix<double, 6, 6> stiffness_;
-  Eigen::Matrix<double, 6, 6> damping_;
-  std::array<double, 7> k_gains_{};
-  std::array<double, 7> d_gains_{};
+  Eigen::Matrix<double, 6, 6> left_stiffness_;
+  Eigen::Matrix<double, 6, 6> left_damping_;
+  Eigen::Matrix<double, 6, 6> right_stiffness_;
+  Eigen::Matrix<double, 6, 6> right_damping_;
+
+  std::array<double, JOINT_SIZE> q_d_{};
+  std::array<double, JOINT_SIZE> joint_k_gains_{};
+  std::array<double, JOINT_SIZE> joint_d_gains_{};
 
   double runing_time_{0.0};
   bool is_runing_{false};

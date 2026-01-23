@@ -4,6 +4,7 @@
 #include <controller/duration.h>       // Duration
 #include <controller/robot_state.h>    // RobotState
 #include "controller/my_control_types.h"
+#include "controller/controller_data.h"
 
 #include <cmath>
 #include <functional>
@@ -25,7 +26,7 @@ class ControlLoop : public BaseControlLoop{
   using MotionGeneratorCallback = std::function<T(RobotState &, Duration)>;
 
   ControlLoop(ControlCallback control_callback, MotionGeneratorCallback motion_callback,
-              RobotState& robot_state, bool limit_rate, double cutoff_frequency);
+              ControllerData& data, bool limit_rate, double cutoff_frequency);
 
   void run();
 
@@ -36,8 +37,7 @@ class ControlLoop : public BaseControlLoop{
   bool spinMotion(RobotState &robot_state, Duration time_step);
 
  private:
-  // RobotControl& robot_;
-  ControlPDOs       *pdos_ = nullptr;
+  ControllerData& data_;
   RobotState& robot_state_;
   const MotionGeneratorCallback motion_callback_;
   const ControlCallback         control_callback_;

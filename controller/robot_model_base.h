@@ -7,6 +7,20 @@
 
 namespace controller {
 
+    struct EEPose
+    {
+        std::array<double, 16> left_o_t_ee{0.0};
+        std::array<double, 16> right_o_t_ee{0.0};
+    };
+
+    struct EEPoseAndJacobian
+    {
+        std::array<double, 16> left_o_t_ee{0.0};
+        std::array<double, 16> right_o_t_ee{0.0};
+        std::array<double,42> left_jacobian{0.0};
+        std::array<double,42> right_jacobian{0.0};
+    };
+
 class RobotModelBase {
  public:
   virtual ~RobotModelBase() = default;
@@ -33,7 +47,7 @@ class RobotModelBase {
   virtual const std::array<double, 16> getOTEE_ColumnMajor(RobotArm arm = RobotArm::kLeftArm) = 0;
 
   // F5A
-  virtual void updateEndEffectorPose(RobotState& state, RobotArm arm = RobotArm::kLeftArm) = 0;
+  virtual void updateEndEffectorPose(RobotState& state) = 0;
 
   // F6A
   virtual void setEndEffector(const double& m_total,
@@ -58,6 +72,10 @@ class RobotModelBase {
   // F11A
   virtual const std::array<double, 42> spaceJacobianColumnMajor(const RobotState& s,
                                                                 RobotArm arm = RobotArm::kLeftArm) = 0;
+
+  virtual const EEPose getEndEfftorPose(const std::array<double, 14> q) = 0;
+
+  virtual const EEPoseAndJacobian getEEData(const std::array<double, 14> q) = 0;
 };
 
 }  // namespace controller

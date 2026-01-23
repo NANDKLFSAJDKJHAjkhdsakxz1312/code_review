@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <algorithm>
 
 #include "controller/robot_state.h"
 #include "humanoidrobot_data.h"
@@ -53,15 +54,14 @@ struct ControllerData {
   std::atomic<std::chrono::steady_clock::time_point> jog_last_call;  // 点动时间
   std::atomic<bool> homing_request{false};
   std::atomic<bool> homing_success{true};
-
-  std::atomic<bool> is_ready_for_enable{false};
+  std::atomic<bool> zero_force_drag_enable{false};
+  std::atomic<bool> stop_mission_sig{false};
 
   std::atomic<bool> controller_error_flg{false};
   std::atomic<bool> controller_end_flg{false};
   std::atomic<bool> gravity_compensator_enable{false};
   std::atomic<bool> friction_compensator_enable{false};
-
-  std::atomic<bool> zero_force_drag_enable{false};
+  
   std::atomic<bool> impedance_enable{false};
   std::atomic<bool> cartesian_impedance_enable{false};
   std::atomic<bool> tau_g_enable{false};
@@ -84,8 +84,57 @@ struct ControllerData {
   std::shared_ptr<JointPositionsFunction> joint_positions_callback_;
   std::shared_ptr<TorquesFunction> torques_callback_;
 
-
   HumanoidRobotData hr_data;
+
+  HumanoidRobotData::RealtimeData getCurrentStatusMapped()
+  {
+    size_t idx = hr_data.current_data_buffer.load();
+    const auto& src =
+        (idx < hr_data.data_buffers.size()) ? hr_data.data_buffers[idx] : HumanoidRobotData::RealtimeData{};
+
+    HumanoidRobotData::RealtimeData result;
+
+    // 运行时选择映射方式
+    if (current_arm_mode != RobotArmMode::kLeftArmOnly)
+    {
+      for (size_t i = 0; i < 7; ++i)
+      {
+        // 前7个位置放左臂数据（原7-13）
+        size_t src_idx              = i + 7;
+        result.q[i]                 = src.q[src_idx];
+        result.dq[i]                = src.dq[src_idx];
+        result.ddq[i]               = src.ddq[src_idx];
+        result.tau[i]               = src.tau[src_idx];
+        result.tau_motor[i]         = src.tau_motor[src_idx];
+        result.is_joint_overrun[i]  = src.is_joint_overrun[src_idx];
+        result.status_words[i]      = src.status_words[src_idx];
+        result.mode_of_operation[i] = src.mode_of_operation[src_idx];
+      }
+      for (size_t i = 7; i < 14; ++i)
+      {
+        // 后7个位置放右臂数据（原0-6）
+        size_t src_idx              = i - 7;
+        result.q[i]                 = src.q[src_idx];
+        result.dq[i]                = src.dq[src_idx];
+        result.ddq[i]               = src.ddq[src_idx];
+        result.tau[i]               = src.tau[src_idx];
+        result.tau_motor[i]         = src.tau_motor[src_idx];
+        result.is_joint_overrun[i]  = src.is_joint_overrun[src_idx];
+        result.status_words[i]      = src.status_words[src_idx];
+        result.mode_of_operation[i] = src.mode_of_operation[src_idx];
+      }
+    }
+    else
+    {
+      result = src;  // 使用结构体默认拷贝
+    }
+
+    // 复制非数组成员
+    result.has_data = src.has_data;
+    result.time_ms  = src.time_ms;
+
+    return result;
+  }
 
   RobotState state;
 };

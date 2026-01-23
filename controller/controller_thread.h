@@ -31,8 +31,8 @@ class ControllerThread {
   void CSV_case();
   bool defaultOpBehavior();
   void updateRobotState();
-  void updateModelPosition();
   void setDefaultHRData();
+  void resetMission();
 
   void CST_case();
   [[nodiscard]] const std::array<double, JOINT_SIZE> zeroForceDrag();
@@ -51,15 +51,18 @@ class ControllerThread {
   std::unique_ptr<JogControl> jog_controller_;
   std::unique_ptr<ReturnZeroControl> return_zero_controller_;
 
-
   std::unique_ptr<Robot> robot_;
   std::unique_ptr<RobotModelBase> robot_model_;
 
   uint print_count = 0;
+  bool print_sig = false;
 
   bool cst_test_is_runing_{false};
-  static constexpr std::array<double, JOINT_SIZE> TAU_LIMIT
-  {60, 60, 60, 60, 30, 30, 20, 60, 60, 60, 60, 30, 30, 20}; // N*m, (right, left)
+
+  static constexpr std::array<double, JOINT_SIZE>
+      TAU_LIMIT{60, 60, 60, 60, 30, 30, 20, 60, 60, 60, 60, 30, 30, 20};  // N*m, (right, left)
+  static constexpr double cutoff_frequency_ = 100.0;
+  static constexpr double delta_t_           = 0.001;
 };
 
 }  // namespace controller

@@ -6,7 +6,7 @@
 namespace controller {
 
 // NOLINTNEXTLINE(modernize-pass-by-value)
-Torques::Torques(const std::array<double, 7>& torques) noexcept : tau_J(torques) {}
+Torques::Torques(const std::array<double, 14>& torques) noexcept : tau_J(torques) {}
 
 Torques::Torques(std::initializer_list<double> torques) {
   if (torques.size() != tau_J.size()) {
@@ -16,7 +16,7 @@ Torques::Torques(std::initializer_list<double> torques) {
 }
 
 // NOLINTNEXTLINE(modernize-pass-by-value)
-JointPositions::JointPositions(const std::array<double, 7>& joint_positions) noexcept
+JointPositions::JointPositions(const std::array<double, 14>& joint_positions) noexcept
     : q(joint_positions) {}
 
 JointPositions::JointPositions(std::initializer_list<double> joint_positions) {
@@ -27,7 +27,7 @@ JointPositions::JointPositions(std::initializer_list<double> joint_positions) {
 }
 
 // NOLINTNEXTLINE(modernize-pass-by-value)
-JointVelocities::JointVelocities(const std::array<double, 7>& joint_velocities) noexcept
+JointVelocities::JointVelocities(const std::array<double, 14>& joint_velocities) noexcept
     : dq(joint_velocities) {}
 
 JointVelocities::JointVelocities(std::initializer_list<double> joint_velocities) {
