@@ -15,7 +15,7 @@ namespace controller {
 Controller::Controller()
 {
   if (thread_running_) { return; }
-  control_thread_ = std::thread([this]() { ControllerThread controller(data_, robot_state_); });
+  control_thread_ = std::thread([this]() { ControllerThread controller(data_); });
   control_thread_.detach();
   thread_running_.store(true);
 }
@@ -24,14 +24,14 @@ Controller::Controller()
 Controller::Controller(ControllerData& data)
 {
   if (thread_running_) { return; }
-  control_thread_ = std::thread([this, &data]() { ControllerThread controller(data, robot_state_); });
+  control_thread_ = std::thread([this, &data]() { ControllerThread controller(data_); });
   control_thread_.detach();
   thread_running_.store(true);
 }
 
 inline const bool Controller::checkIdel() const
 {
-  if (data_.current_state.load() == CurrentState::IDEL) { return true; }
+  if (data_.current_state.load() == ControllerState::kIdle) { return true; }
   else
   {
     return false;
@@ -45,7 +45,7 @@ void Controller::quit()
 
 void Controller::start()
 {
-  if (data_.current_mode.load() == MODE::NOT_READY)
+  if (data_.current_mode.load() == CurrentMode::kNotReady)
   {
     data_.start_sig.store(true);
     spdlog::info("启动信号已发送");
@@ -58,7 +58,7 @@ void Controller::start()
 
 void Controller::stop()
 {
-  if (data_.current_mode.load() != MODE::NOT_READY)
+  if (data_.current_mode.load() != CurrentMode::kNotReady)
   {
     data_.stop_sig.store(true);
     spdlog::info("停止信号已发送");
@@ -69,22 +69,67 @@ void Controller::stop()
   }
 }
 
-void Controller::enable(const OperationMode mode)
+bool Controller::enable(const OperationMode mode)
 {
+  auto main_case = [&]() {
+    data_.enable_sig.store(true);
+    if (mode == OperationMode::kCSP) { data_.enable_mode.store(RequsetMode::kCSP); }
+    else if (mode == OperationMode::kCST)
+    {
+      printf("Controller::enable CST\n");
+      data_.enable_mode.store(RequsetMode::kCST);
+    }
+    else
+    {
+      spdlog::warn("当前模式不支持");
+    }
+  };
+
+  data_.enable_sus.store(false);
   auto current_mode = data_.current_mode.load();
-  if (current_mode == MODE::NOT_READY) { spdlog::warn("当前任务未启动"); }
-  else if (current_mode == MODE::NOT_ENABLE)
+  switch (current_mode)
   {
-    if (mode == OperationMode::kCSP) {}
-    else if (mode == OperationMode::kCST) {}
+    case CurrentMode::kNotEnable:
+      main_case();
+      break;
+
+    default:
+      spdlog::warn("禁止使能,当前运行模式: {}", static_cast<int>(current_mode));
+      break;
   }
-  else
-  {
-    spdlog::warn("已使能，请勿重复使能");
-  }
+
+  if (!data_.enable_sus.load()) { return false; }
+  return true;
 }
 
-void Controller::disable() {}
+void Controller::disable()
+{
+  // printf("current mode: %d\n", static_cast<int>(data_.current_mode.load()));
+  auto main_case = [&]() {
+    data_.disable_flg.store(true);
+    // printf("data_.disable_flg:%d\n", data_.disable_flg.load());
+  };
+
+  auto current_mode = data_.current_mode.load();
+  switch (current_mode)
+  {
+    case CurrentMode::kCSP:
+      main_case();
+      break;
+
+    case CurrentMode::kCSV:
+      main_case();
+      break;
+
+    case CurrentMode::kCST:
+      main_case();
+      break;
+
+    default:
+      spdlog::warn("运行状态错误，禁止使能");
+      break;
+  }
+}
 
 void Controller::setZeroPosition() {}
 
@@ -189,6 +234,26 @@ const bool Controller::playTraj()
 {
   if (!checkIdel()) { return false; }
   return true;
+}
+
+void Controller::jogControl(JointSelect joint, Direction dir)
+{
+  if (data_.current_mode != CurrentMode::kCSP)
+  {
+    spdlog::warn("请在CSP模式下使用点动功能!");
+    return;
+  }
+  if (!checkIdel())
+  {
+    spdlog::warn("其他任务正在运行，禁止点动!");
+    return;
+  }
+
+  // printf("点动已请求\n");
+  data_.jog_sig.store(true);
+  data_.jog_joint.store(joint);
+  data_.jog_direction.store(dir);
+  data_.jog_last_call.store(std::chrono::steady_clock::now());
 }
 
 }  // namespace controller

@@ -1,21 +1,24 @@
 #pragma once
 
 #include <thread>
+#include <array>
+#include <string>
+#include <memory>
 
 #include "controller/controller_data.h"
 #include "controller/identifier.h"
 #include "controller/impedance_controller.h"
-#include "controller/my_robot_model.h"
+#include "controller/robot_model_base.h"
 #include "controller/robot_state.h"
 #include "controller/zero_force_drag.h"
-#include "humanoidrobot.h"
+#include "controller/jog_control.hpp"
 #include "humanoidrobot.h"
 
 namespace controller {
 
 class ControllerThread {
  public:
-  explicit ControllerThread(ControllerData& data, RobotState& state);
+  explicit ControllerThread(ControllerData& data);
 
   ~ControllerThread();
 
@@ -23,16 +26,17 @@ class ControllerThread {
   void run();
   void not_ready_case();
   void not_enable_case();
-  void idel_case();
   void CSP_case();
   void CSV_case();
   void CST_case();
+  bool defaultOpBehavior();
   void updateRobotState();
   void updateModelPosition();
 
   [[nodiscard]] inline bool checkSignal();
   inline void update();
-  inline void sendControlCmd(std::array<double, 7> tau_cmd);
+  inline void sendControlCmd(std::array<double, JOINT_SIZE> tau_cmd);
+  std::string readUrdfFile(const std::string& filepath);
 
   ControllerData& data_;
   RobotState& robot_state_;
@@ -40,9 +44,11 @@ class ControllerThread {
   std::unique_ptr<ZeroForce> zero_force_;
   std::unique_ptr<Identifier> identifier_;
   std::unique_ptr<HumanoidRobot> humanoid_robot_;
+  std::unique_ptr<JogControl> jog_controller_;
+
 
   std::unique_ptr<Robot> robot_;
-  std::unique_ptr<SelfRobotModel> robot_model_;
+  std::unique_ptr<RobotModelBase> robot_model_;
 
   bool cst_test_is_runing_{false};
   static constexpr std::array<double, 7>  TAU_LIMIT{100, 100, 100, 100, 30, 30, 20};

@@ -105,7 +105,7 @@ class ControllerInterface {
   /**
    * @brief 操作模式上使能
    */
-  virtual void enable(const OperationMode mode) = 0;
+  virtual bool enable(const OperationMode mode) = 0;
 
   /**
    * @brief 操作模式下使能
@@ -159,7 +159,19 @@ class ControllerInterface {
    * @param dis 要设置的机械臂间距值
    */
   virtual void setDistanceBetweenArm(const double dis) = 0;
+
+  /**
+   * @brief 获取机器人状态
+   */
+  virtual const RobotState& getRobotState() = 0;
+
+  /**
+   * @brief 点动控制
+   */
+  virtual void jogControl(JointSelect joint, Direction dir) = 0;
+
 };
+
 
 [[nodiscard]] std::unique_ptr<ControllerInterface> createController();
 

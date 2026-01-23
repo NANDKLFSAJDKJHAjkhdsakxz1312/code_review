@@ -1,16 +1,18 @@
 #pragma once
 #include <memory>
 #include <mutex>
+#include <functional>
+
+#include <Eigen/Dense>
 
 #include "controller/control_loop.h"
 #include "controller/control_types.h"
 #include "controller/lowpass_filter.h"
 #include "controller/my_control_types.h"
-// #include "controller/robot_model.h>
 #include <controller/controller_data.h>
 #include <controller/duration.h>  // Duration
 
-#include "controller/my_robot_model.h"
+#include "controller/robot_model_base.h"
 #include "controller/robot_state.h"
 #include "spdlog/spdlog.h"
 
@@ -18,8 +20,7 @@ namespace controller {
 
 class Robot {
  public:
-  explicit Robot(ControllerData& data, RobotState& state, std::unique_ptr<SelfRobotModel>& robot);
-
+  explicit Robot(ControllerData& data, RobotState& state, std::unique_ptr<RobotModelBase>& robot);
   // fan 904，内部控制构造，已完成
   // [[deprecated]]  explicit Robot(std::array<int32_t *, 7> tau, std::array<int32_t *, 7> q, std::array<int32_t *,
   // 7> dq,
@@ -49,7 +50,7 @@ class Robot {
     std::function<JointVelocities(const RobotState&, Duration)> motion_generator =
         [this](const RobotState&, Duration period) -> JointVelocities {
       runing_time_ += period.toSec();
-      if (!controller_data.impedance_enable.load())
+      if (!data_.impedance_enable.load())
       {
         JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
         printf("\nrunJointImpedance finish\n");
@@ -160,7 +161,7 @@ class Robot {
   ControlPDOs* pdos_ = nullptr;
   ControllerData& data_;
   RobotState& robot_state_;
-  std::unique_ptr<SelfRobotModel>& robot_model_;
+  std::unique_ptr<RobotModelBase>& robot_model_;
 
   std::unique_ptr<BaseControlLoop> current_loop_ptr_;
 

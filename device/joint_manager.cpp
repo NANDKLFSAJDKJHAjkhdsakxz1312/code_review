@@ -541,7 +541,7 @@ const double JointManager::getJointTau(size_t index) const
   const auto& data = getJointById(index)->data;
   if (!data.torque_actual_value)
   {
-    printf("[ERROR] joint %d torque_actual_value = nullptr!!\n", index);
+    // printf("[ERROR] joint %d torque_actual_value = nullptr!!\n", index);
     return 0;
   }
 

@@ -20,9 +20,9 @@ void ZeroForce::setGravity(int value)
   }
 }
 
-void ZeroForce::setGravity(std::array<double, NUM_OF_JOINTS> values)
+void ZeroForce::setGravity(std::array<double, JOINT_SIZE> values)
 {
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  for (auto i = 0; i < JOINT_SIZE; ++i)
   {
     gravity_value_.at(i).store(values.at(i));
   }
@@ -36,9 +36,9 @@ void ZeroForce::setFriction(int value)
   }
 }
 
-void ZeroForce::setFriction(std::array<double, NUM_OF_JOINTS> values)
+void ZeroForce::setFriction(std::array<double, JOINT_SIZE> values)
 {
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  for (auto i = 0; i < JOINT_SIZE; ++i)
   {
     friction_value_.at(i).store(values.at(i));
   }
@@ -57,7 +57,7 @@ void ZeroForce::enableImpedanceController(bool cmd)
 {
   if (cmd) { startJointImpedanceThread(); }
 
-  controller_data.impedance_enable.store(cmd);
+  data_.impedance_enable.store(cmd);
   impedance_controller_enable_.store(cmd);
 }
 
@@ -112,17 +112,17 @@ void ZeroForce::run()
 
 void ZeroForce::updateModelPosition()
 {
-  auto q = controller_data.data_buffers[controller_data.current_data_buffer.load()].q;
+  auto q = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()].q;
 
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    current_q_.at(i) = q.at(i) - controller_data.q_zero.at(i).load();
-  }
+  // for (auto i = 0; i < JOINT_SIZE; ++i)
+  // {
+  //   current_q_.at(i) = q.at(i) - data_.q_zero.at(i).load();
+  // }
   // model_->updateJoints(current_q_);
   controller_->updateJoints(current_q_);
 
   // printf(COLOR_YELLOW "JointZAxis");
-  // for(auto i = 0; i < NUM_OF_JOINTS; ++i)
+  // for(auto i = 0; i < JOINT_SIZE; ++i)
   // {
   //    double z = model_->getJointZAxisIntersectionAngle(i);
   //    printf(" z%d:%.3f ", i, z);
@@ -133,9 +133,9 @@ void ZeroForce::updateModelPosition()
 void ZeroForce::updateModelParam()
 {
   // printf("ZeroForce::updateModelParam\n");
-  if (NUM_OF_JOINTS != 7)
+  if (JOINT_SIZE != 7)
   {
-    printf(RED "\nNUM_OF_JOINTS != 7\n" RESET);
+    printf(RED "\nJOINT_SIZE != 7\n" RESET);
     return;
   }
 
@@ -206,33 +206,34 @@ inline bool ZeroForce::setControlCmd()
 
 inline void ZeroForce::sendControlCmd()
 {
-  int write_idx = 1 - controller_data.current_control_cmd.load();
+  int write_idx = 1 - data_.hr_data.current_control_cmd.load();
   // printf("tau_out:\t");
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  for (auto i = 0; i < JOINT_SIZE; ++i)
   {
     const double tau_friction = gravity_value_.at(i).load();
     const double tau_grvaity  = friction_value_.at(i).load();
 
     double tau_out = tau_friction + tau_grvaity;
 
-    if (impedance_controller_enable_.load()) { tau_out += controller_data.tau_impedance.at(i).load(); }
+    if (impedance_controller_enable_.load()) { tau_out += data_.tau_impedance.at(i).load(); }
     // if (i == 0)
     // {
     //   printf("joint%d: tau_offset%.3f\n", i, tau_out - controller_data.control_cmd[1 - write_idx].tau_cmd.at(i));
     // }
 
-    controller_data.control_cmd[write_idx].tau_cmd.at(i) = tau_out;
+    data_.hr_data.control_cmd[write_idx].tau_d.at(i) = tau_out;
   }
 
   // printf("\n");
-  controller_data.current_control_cmd.store(write_idx);
+  data_.hr_data.control_cmd[write_idx].control_type = HumanoidRobotData::ControlType::kCST;
+  data_.hr_data.current_control_cmd.store(write_idx);
 }
 
 void ZeroForce::gravityCompensator()
 {
   // printf("\n" COLOR_BLUE);
   constexpr double a_g = 24.0;
-  for (int32_t i = 0; i < NUM_OF_JOINTS; ++i)
+  for (int32_t i = 0; i < JOINT_SIZE; ++i)
   {
     double gravity_value;
 
@@ -245,9 +246,9 @@ void ZeroForce::gravityCompensator()
 
 void ZeroForce::computeFriction()
 {
-  const auto tau = data_.data_buffers[controller_data.current_data_buffer.load()].tau;
-  const auto dq  = data_.data_buffers[controller_data.current_data_buffer.load()].dq;
-  const auto& fc = data_.fc;
+  const auto tau = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()].tau;
+  const auto dq  = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()].dq;
+  const auto& fc = data_.left_arm.fc;
   const auto& g  = data_.tau_gravity;
   auto& f_out    = data_.tau_friction;
 
@@ -288,10 +289,10 @@ void ZeroForce::computeFriction()
 
 void ZeroForce::frictionCompensator()
 {
-  auto tau = controller_data.data_buffers[controller_data.current_data_buffer.load()].tau;
-  auto dq  = controller_data.data_buffers[controller_data.current_data_buffer.load()].dq;
+  auto tau = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()].tau;
+  auto dq  = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()].dq;
 
-  std::array<double, NUM_OF_JOINTS> tau_filted;
+  std::array<double, JOINT_SIZE> tau_filted;
 
   // if (cutoff_frequency_ < kMaxCutoffFrequency)
   // {
@@ -301,7 +302,7 @@ void ZeroForce::frictionCompensator()
   //   }
   // }
 
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  for (auto i = 0; i < JOINT_SIZE; ++i)
   {
     double taui       = tau.at(i) / p_out_.at(0) - friction_value_.at(i).load();
     double gi         = gravity_value_.at(i).load();
@@ -334,9 +335,9 @@ void ZeroForce::frictionCompensator()
 
 void ZeroForce::frictionCompensatorForImpedance()
 {
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
+  for (auto i = 0; i < JOINT_SIZE; ++i)
   {
-    double tau_imp = controller_data.tau_impedance.at(i).load();
+    double tau_imp = data_.tau_impedance.at(i).load();
     double fc      = fc_.at(i).load();
     if (tau_imp > 2.0) { friction_value_.at(i).store(fc); }
     else if (tau_imp < -2.0) { friction_value_.at(i).store(-fc); }
@@ -385,8 +386,12 @@ void ZeroForce::runSinTorque(const double amp, const double freq) noexcept
     std::array<std::string, col_size> headers{"time_ms", "q", "dq", "tau_sensor", "tau_motor", "tau_send"};
     csv_saver.writeHeaders(headers);
 
+    auto& data_buffer = data_.hr_data.data_buffers;
+    auto& current_data = data_.hr_data.current_data_buffer;
+    auto& cmd_buffer = data_.hr_data.control_cmd;
+    auto& current_cmd = data_.hr_data.current_control_cmd;
     auto start_time          = std::chrono::steady_clock::now();
-    long long time_ms_beging = data_.data_buffers[data_.current_data_buffer.load()].time_ms;
+    long long time_ms_beging = data_buffer[current_data.load()].time_ms;
 
     while (std::chrono::steady_clock::now() - start_time < std::chrono::seconds(10))
     {
@@ -397,16 +402,16 @@ void ZeroForce::runSinTorque(const double amp, const double freq) noexcept
       // printf("sin_tau:%.3f\n", torque);
 
       // save as csv
-      bool has_data = data_.data_buffers[data_.current_data_buffer.load()].has_data;
+      bool has_data = data_buffer[current_data].has_data;
       if (has_data)
       {
-        long long time_ms = data_.data_buffers[data_.current_data_buffer.load()].time_ms;
-        double q          = data_.data_buffers[data_.current_data_buffer.load()].q.at(joint_idx);
-        double dq         = data_.data_buffers[data_.current_data_buffer.load()].dq.at(joint_idx);
-        double tau        = data_.data_buffers[data_.current_data_buffer.load()].tau.at(joint_idx);
-        double tau_motor  = data_.data_buffers[data_.current_data_buffer.load()].tau_motor.at(joint_idx);
-        double tau_send   = data_.control_cmd[data_.current_control_cmd.load()].tau_cmd.at(joint_idx);
-        data_.data_buffers[data_.current_data_buffer.load()].has_data = false;
+        long long time_ms = data_buffer[current_data.load()].time_ms;
+        double q          = data_buffer[current_data.load()].q.at(joint_idx);
+        double dq         = data_buffer[current_data.load()].dq.at(joint_idx);
+        double tau        = data_buffer[current_data.load()].tau.at(joint_idx);
+        double tau_motor  = data_buffer[current_data.load()].tau_motor.at(joint_idx);
+        double tau_send   = cmd_buffer[current_cmd.load()].tau_d.at(joint_idx);
+        data_buffer[current_cmd.load()].has_data = false;
 
         std::cout << time_ms << " " << static_cast<double>(time_ms - time_ms_beging) << "\n";
 

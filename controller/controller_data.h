@@ -1,14 +1,22 @@
 #pragma once
 
 #include <array>
-#include <array>
 #include <atomic>
 
+#include "controller/robot_state.h"
+#include "humanoidrobot_data.h"
 #include "inc/basic_struct.h"
 
 namespace controller {
+  
+constexpr int JOINT_SIZE = 14;
+
 enum MODE { NOT_READY = 0, NOT_ENABLE = 1, IDEL = 2, CSP = 3, CSV = 4, CST = 5 };
-  enum class CurrentState {IDEL=0, ENABLED=1, DISABLED=2};
+
+enum CurrentMode { kNotReady = 0, kNotEnable = 1, kCSP = 2, kCSV = 3, kCST = 4 };
+
+enum class RequsetMode { kCSP, kCSV, kCST };
+
 struct ControllerData {
   struct ArmData {
     std::array<std::atomic<double>, 7> q_zero;
@@ -25,22 +33,26 @@ struct ControllerData {
   ArmData left_arm;
   ArmData right_arm;
 
-
-  std::atomic<CurrentState> current_state{CurrentState::IDEL};
-
-  std::array<std::atomic<double>, NUM_OF_JOINTS> q_zero;
-  std::array<std::atomic<double>, NUM_OF_JOINTS> q_save;
-  std::array<std::atomic<double>, NUM_OF_JOINTS> m;        // 质量
-  std::array<std::atomic<double>, NUM_OF_JOINTS> r_x;      // 质心(x方向)
-  std::array<std::atomic<double>, NUM_OF_JOINTS> fc;       // 库仑摩擦力
-  std::array<std::atomic<double>, NUM_OF_JOINTS> k_gains;  // 刚度
-  std::array<std::atomic<double>, NUM_OF_JOINTS> d_gains;  // 阻尼
   std::atomic<bool> model_parameter_is_up_to_data{false};
 
-  std::atomic<bool> start_sig{false};
-  std::atomic<bool> stop_sig{false};
+  // 状态机
+  std::atomic<CurrentMode> current_mode{CurrentMode::kNotReady};
+  std::atomic<ControllerState> current_state{ControllerState::kIdle};
+
+  // 信号传递
+  std::atomic<bool> start_sig{false};                                // 启动信号
+  std::atomic<bool> stop_sig{false};                                 // 停止信号
+  std::atomic<bool> enable_sig{false};                               // 上使能信号
+  std::atomic<RequsetMode> enable_mode{RequsetMode::kCSP};           // 上使能模式
+  std::atomic<bool> enable_sus{false};                               // 上使能返回
+  std::atomic<bool> disable_flg{false};                              // 下使能信号
+  std::atomic<bool> jog_sig{false};                                  // 点动信号
+  std::atomic<JointSelect> jog_joint{JointSelect::kLeftJoint7};      // 点动关节索引
+  std::atomic<Direction> jog_direction{Direction::kForward};         // 点动方向
+  std::atomic<std::chrono::steady_clock::time_point> jog_last_call;  // 点动时间
+
   std::atomic<bool> is_ready_for_enable{false};
-  std::atomic<int> current_mode{0};
+
   std::atomic<bool> controller_error_flg{false};
   std::atomic<bool> controller_end_flg{false};
   std::atomic<bool> gravity_compensator_enable{false};
@@ -61,36 +73,13 @@ struct ControllerData {
 
   std::atomic<int> cst_enable_status_{0};
 
-  std::array<std::atomic<double>, 7> tau_impedance{0.0};
-  std::array<std::atomic<double>, 7> tau_gravity{0.0};
-  std::array<std::atomic<double>, 7> tau_friction{0.0};
-  std::array<std::atomic<double>, 7> tau_test{0.0};
+  std::array<std::atomic<double>, JOINT_SIZE> tau_impedance{0.0};
+  std::array<std::atomic<double>, JOINT_SIZE> tau_gravity{0.0};
+  std::array<std::atomic<double>, JOINT_SIZE> tau_friction{0.0};
+  std::array<std::atomic<double>, JOINT_SIZE> tau_test{0.0};
 
-  struct RealtimeData {
-    bool has_data     = false;
-    long long time_ms = 0;
+  HumanoidRobotData hr_data;
 
-    std::array<double, NUM_OF_JOINTS> q;
-    std::array<double, NUM_OF_JOINTS> dq;
-    // std::array<double, 7> ddq;
-    std::array<double, NUM_OF_JOINTS> tau;
-    std::array<double, NUM_OF_JOINTS> tau_motor;
-
-    std::array<double, 16> O_T_EE;
-  };
-
-  std::array<RealtimeData, 2> data_buffers;
-  std::atomic<int> current_data_buffer = 0;
-
-  struct ControlCmd {
-    std::array<double, NUM_OF_JOINTS> tau_cmd;
-    std::array<double, NUM_OF_JOINTS> q_d;
-  };
-
-  std::array<ControlCmd, 2> control_cmd;
-  std::atomic<int> current_control_cmd;
+  RobotState state;
 };
-
-extern ControllerData controller_data;
-
 }  // namespace controller

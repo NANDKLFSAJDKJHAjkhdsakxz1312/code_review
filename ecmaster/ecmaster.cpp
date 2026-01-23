@@ -139,7 +139,7 @@ struct MasterImpl {
   {
     ec_master_state_t ms = {};
     ecrt_master_state(master, &ms);
-    // ... (保留你原来的打印逻辑，变量名都不用改) ...
+
     if (ms.slaves_responding != master_state_.slaves_responding)
       spdlog::info("{} slave(s) responding", ms.slaves_responding);
     master_state_ = ms;

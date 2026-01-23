@@ -1,5 +1,5 @@
 is_self_encoder: false
-spd_log_level: 2 # trace=0, debug=1, info=2, warn=3
+spd_log_level: 1 # trace=0, debug=1, info=2, warn=3
 joints:
   - joint_id: 0
     slave_id: 0       # 填写实际的从站ID

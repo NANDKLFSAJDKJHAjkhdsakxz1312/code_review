@@ -38,6 +38,8 @@ class MainWindow : public QMainWindow {
 
   void on_chk_task_status_stateChanged(int arg1);
 
+  OP_MODE getSelectedModeFromUI();
+
   void on_combo_trajectory_file_currentIndexChanged(int index);
 
   void on_speedFactorSlider_valueChanged(int value);
@@ -173,10 +175,9 @@ class MainWindow : public QMainWindow {
   }
 
   std::unique_ptr<controller::Controller> controller_interface_;
-  // std::unique_ptr<controller::ZeroForce> zero_force_controller; // TODO 统一替换为controller_interface后移除
+  controller::ControllerData controller_data_;
 
   // QString config_path_;
-  controller::ControllerData &controller_data_;
   int identify_joint_idx_ = 0;
   bool zero_is_set_       = false;
   bool zero_is_read_      = false;

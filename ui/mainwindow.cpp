@@ -29,20 +29,22 @@ static void stop(int sig)
   if (robot) { robot->taskStop(); }
   spdlog::info("已停止任务");
   // 对于致命信号，直接退出
-  if (sig == SIGSEGV || sig == SIGABRT || sig == SIGFPE || sig == SIGBUS || sig == SIGILL) { _exit(EXIT_FAILURE); }
+  if (sig == SIGSEGV || sig == SIGABRT || sig == SIGFPE || sig == SIGBUS || sig == SIGILL)
+  {
+    _exit(EXIT_FAILURE);
+  }
 }
 
 // mainwindow.cpp
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent),
       ui(new Ui::MainWindow),
-      myRobot(std::make_unique<HumanoidRobot>()),  // 创建智能指针
       m_globalData(GlobalData::getInstance()),
       statusUpdateTimer(new QTimer(this)),
       sliderUpdateTimer(new QTimer(this)),
       com_handler(GlobalData::getInstance()),
-      controller_interface_(std::make_unique<controller::Controller>(controller::controller_data)),
-      controller_data_(controller::controller_data)
+      myRobot(std::make_unique<HumanoidRobot>(controller_data_.hr_data)),  // 创建智能指针
+      controller_interface_(std::make_unique<controller::Controller>(controller_data_))
 {
   ui->setupUi(this);
   // config_path_ = QString::fromStdString(config::getDeviceConfig());
@@ -56,7 +58,8 @@ MainWindow::MainWindow(QWidget* parent)
   init_status_table();
   // 初始化滑条
   init_sliders();
-  init_ident();
+  if (NUM_OF_JOINTS == 7) { init_ident(); }
+
   // 设置定时器更新状态表
   connect(statusUpdateTimer, &QTimer::timeout, this, &MainWindow::update_status_table_time);
   statusUpdateTimer->start(100);  // 每100ms更新一次（10Hz）
@@ -99,24 +102,8 @@ MainWindow::MainWindow(QWidget* parent)
 
 MainWindow::~MainWindow()
 {
-  // 当前已初始化，点击后销毁任务
-  try
-  {
-    myRobot->taskStop();
-
-    // 设置按钮为红色表示未初始化
-    ui->chk_task_status->setStyleSheet("QPushButton { background-color: red; color: white; font-weight: bold; }");
-    ui->chk_task_status->setText("任务已销毁");
-
-    // 更新UI状态指示
-    ui->chk_enable_status->setText("已下使能");
-    ui->chk_enable_status->setStyleSheet("background-color: orange; color: black;");
-
-    spdlog::info("机器人任务已销毁");
-  } catch (const std::exception& e) { spdlog::error("销毁机器人任务时发生错误: {}", e.what()); }
-
   delete ui;
-  spdlog::info("MainWindow::~MainWindow() finished");
+  spdlog::info("MainWindow destroyed.");
 }
 
 void MainWindow::init_status_table()
@@ -179,10 +166,14 @@ void MainWindow::update_status_table_time()
     update_status_table_row(i, allJointData[i]);
   }
 
-  updateIdStatus();  // fan
+  if (NUM_OF_JOINTS == 7)
+  {
+    updateIdStatus();  // fan
+  }
 }
 
-void MainWindow::update_status_table_row(int jointIndex, const GlobalData::MidFreqData::JointDataDisplay& data)
+void MainWindow::update_status_table_row(int jointIndex,
+                                         const GlobalData::MidFreqData::JointDataDisplay& data)
 {
   QTableWidget* statusTable = ui->statusTable;
 
@@ -192,11 +183,14 @@ void MainWindow::update_status_table_row(int jointIndex, const GlobalData::MidFr
 
   statusTable->item(jointIndex, COL_SLAVE_ID)->setText(QString::number(data.slave_id));
 
-  statusTable->item(jointIndex, COL_ERROR_CODE)->setText(QString("0x%1").arg(data.error_code, 4, 16, QChar('0')));
+  statusTable->item(jointIndex, COL_ERROR_CODE)
+      ->setText(QString("0x%1").arg(data.error_code, 4, 16, QChar('0')));
 
-  statusTable->item(jointIndex, COL_CONTROL_WORD)->setText(QString("0x%1").arg(data.control_word, 4, 16, QChar('0')));
+  statusTable->item(jointIndex, COL_CONTROL_WORD)
+      ->setText(QString("0x%1").arg(data.control_word, 4, 16, QChar('0')));
 
-  statusTable->item(jointIndex, COL_STATUS_WORD)->setText(QString("0x%1").arg(data.status_word, 4, 16, QChar('0')));
+  statusTable->item(jointIndex, COL_STATUS_WORD)
+      ->setText(QString("0x%1").arg(data.status_word, 4, 16, QChar('0')));
 
   statusTable->item(jointIndex, COL_MODE)->setText(QString::number(data.m_mode));
 
@@ -209,11 +203,13 @@ void MainWindow::update_status_table_row(int jointIndex, const GlobalData::MidFr
   // 将目标速度从脉冲数每秒转换为弧度每秒
   // 一圈 = 65536 脉冲 = 2π 弧度
   double targetVelocityRadPerSec = (data.target_velocity * 2.0 * M_PI) / 65536.0;
-  statusTable->item(jointIndex, COL_TARGET_VELOCITY)->setText(QString::number(targetVelocityRadPerSec, 'f', 3));
+  statusTable->item(jointIndex, COL_TARGET_VELOCITY)
+      ->setText(QString::number(targetVelocityRadPerSec, 'f', 3));
 
   // statusTable->item(jointIndex, COL_TARGET_VELOCITY)->setText(QString::number(data.target_velocity));
   double actualVelocityRadPerSec = (data.velocity_actual_value * 2.0 * M_PI) / 65536.0 / 101.0f;
-  statusTable->item(jointIndex, COL_ACTUAL_VELOCITY)->setText(QString::number(actualVelocityRadPerSec, 'f', 3));
+  statusTable->item(jointIndex, COL_ACTUAL_VELOCITY)
+      ->setText(QString::number(actualVelocityRadPerSec, 'f', 3));
 
   statusTable->item(jointIndex, COL_TARGET_TORQUE)->setText(QString::number(data.target_torque));
 
@@ -260,7 +256,8 @@ void MainWindow::init_sliders()
     if (slider)
     {
       // 使用lambda表达式捕获jointId，避免使用objectName
-      connect(slider, &QSlider::valueChanged, [this, jointId](int value) { on_slider_moved(jointId, value); });
+      connect(slider, &QSlider::valueChanged,
+              [this, jointId](int value) { on_slider_moved(jointId, value); });
     }
 
     // if (label)
@@ -340,134 +337,118 @@ void MainWindow::on_slider_moved(int jointId, int value)
 
 void MainWindow::on_chk_task_status_stateChanged(int arg1)
 {
-  // spdlog::info("configPath is {}", cur_PDO_file_path.toStdString().c_str());
+  if (!myRobot) return;
 
-  static bool isInitialized = false;
+  // 使用底层真实状态，而不是静态变量
+  bool currentlyRunning = myRobot->isRunning();
 
-  if (!isInitialized)
+  // 用户希望开启 (Checkbox Checked) 但当前没运行
+  if (arg1 == Qt::Checked && !currentlyRunning)
   {
-    // 当前未初始化，点击后进行初始化
     try
     {
-      // myRobot->init_devicemanager(config_path.toStdString().c_str());
-      myRobot->init_devicemanager(config::getDeviceConfig());
+      spdlog::info("正在启动机器人任务...");
 
-      // // 直接使用 TaskInitParams 加载配置
-      // TaskInitParams params = loadTaskInitParamsFromYaml(config_path.toStdString());
+      // 初始化逻辑
+      myRobot->init_devicemanager(config::getDeviceConfig());
       myRobot->taskInit();
 
-      // 设置按钮为绿色表示已初始化
-      ui->chk_task_status->setStyleSheet("QPushButton { background-color: green; color: white; font-weight: bold; }");
+      // UI 更新
+      ui->chk_task_status->setStyleSheet(
+          "QPushButton { background-color: green; color: white; font-weight: bold; }");
       ui->chk_task_status->setText("任务已启动");
-
-      isInitialized = true;
-      spdlog::info("机器人初始化完成");
-    } catch (const std::exception& e) { spdlog::error("机器人初始化失败: {}", e.what()); }
+      spdlog::info("机器人初始化及任务启动完成");
+    } catch (const std::exception& e)
+    {
+      spdlog::error("机器人启动失败: {}", e.what());
+      // 启动失败，强制回退 UI 状态
+      ui->chk_task_status->blockSignals(true);
+      ui->chk_task_status->setCheckState(Qt::Unchecked);
+      ui->chk_task_status->blockSignals(false);
+    }
   }
-  else
+  // 用户希望停止 (Checkbox Unchecked) 且当前正在运行
+  else if (arg1 == Qt::Unchecked && currentlyRunning)
   {
-    // 当前已初始化，点击后销毁任务
     try
     {
+      spdlog::info("正在停止机器人任务...");
       myRobot->taskStop();
 
-      // 设置按钮为红色表示未初始化
-      ui->chk_task_status->setStyleSheet("QPushButton { background-color: red; color: white; font-weight: bold; }");
-      ui->chk_task_status->setText("任务已启动");
+      // UI 更新
+      ui->chk_task_status->setStyleSheet(
+          "QPushButton { background-color: red; color: white; font-weight: bold; }");
+      ui->chk_task_status->setText("任务已停止");  // 既然停止了，文案也改一下比较好
 
-      isInitialized = false;
-      spdlog::info("机器人任务已销毁");
-    } catch (const std::exception& e) { spdlog::error("销毁机器人任务时发生错误: {}", e.what()); }
+      // 联动：任务停止后，使能状态UI也应该重置
+      ui->chk_enable_status->setText("已下使能");
+      ui->chk_enable_status->setStyleSheet("background-color: orange; color: black;");
+      ui->chk_enable_status->blockSignals(true);
+      ui->chk_enable_status->setCheckState(Qt::Unchecked);
+      ui->chk_enable_status->blockSignals(false);
+
+    } catch (const std::exception& e) { spdlog::error("停止任务时发生错误: {}", e.what()); }
   }
 }
 
-// 使能
+OP_MODE MainWindow::getSelectedModeFromUI()
+{
+  if (ui->radioButton_CSP->isChecked()) return OP_MODE::CSP_Mode;
+  if (ui->radioButton_CSV->isChecked()) return OP_MODE::CSV_Mode;
+  if (ui->radioButton_CST->isChecked()) return OP_MODE::CST_Mode;
+  if (ui->radioButton_Homing->isChecked()) return OP_MODE::Homing;
+
+  // 默认返回 CSP 或者报错
+  return OP_MODE::CSP_Mode;
+}
+// 重构后的使能触发槽函数
 void MainWindow::on_chk_enable_status_stateChanged(int arg1)
 {
-  // 检查机器人是否已初始化
-  if (!myRobot)
+  if (!myRobot) return;
+
+  bool userWantsEnable = (arg1 == Qt::Checked);
+
+  if (userWantsEnable)
   {
-    spdlog::error("Robot not initialized when trying to toggle enable trigger");
-    return;
+    // === 1. 决定模式 ===
+    OP_MODE targetMode = getSelectedModeFromUI();
+
+    // === 2. 带参数请求使能 ===
+    bool success = myRobot->requestEnable(targetMode);
+
+    if (!success)
+    {
+      // 失败回滚 UI
+      ui->chk_enable_status->blockSignals(true);
+      ui->chk_enable_status->setCheckState(Qt::Unchecked);
+      ui->chk_enable_status->blockSignals(false);
+    }
+    else
+    {
+      // 成功：锁定模式选择按钮，防止运行中切换模式导致危险
+      ui->radioButton_CSP->setEnabled(false);
+      ui->radioButton_CSV->setEnabled(false);
+      ui->radioButton_CST->setEnabled(false);
+      ui->radioButton_Homing->setEnabled(false);
+
+      ui->chk_enable_status->setText("正在使能...");
+      ui->chk_enable_status->setStyleSheet("background-color: green; color: white;");
+    }
   }
-
-  if (!is_self_encoder_ && !zero_is_read_)
+  else
   {
-    auto zero = myRobot->getZeroPositionRAD();
-    for (auto i = 0; i < NUM_OF_JOINTS; ++i)
-    {
-      controller_data_.q_zero.at(i).store(zero.at(i));
-    }
-    spdlog::info("zero is read for controller");
-    zero_is_read_ = true;
-  }
+    // === 请求下使能 ===
+    myRobot->requestDisable();
 
-  // 获取当前使能状态
-  EnableState currentState = m_globalData.low_freq.getEnableState();
+    // UI 恢复
+    // controller_data_.current_mode = static_cast<controller::MODE>(controller::MODE::IDEL);
 
-  if (currentState == EnableState::DISABLED || currentState == EnableState::DISABLING)
-  {
-    // 检查是否有任何电机状态码为0x0000，这表示从站还没有成功响应
-    const auto& jointDataArray = m_globalData.mid_freq.getAllJointData();
-    bool hasZeroStatus         = false;
-
-    for (const auto& jointData : jointDataArray)
-    {
-      if (jointData.status_word == 0x0000)
-      {
-        hasZeroStatus = true;
-        break;
-      }
-    }
-
-    // 如果有任何状态码是0x0000，不允许使能
-    if (hasZeroStatus)
-    {
-      spdlog::warn("检测到有电机状态码为0x0000, 从站尚未成功响应, 不允许使能");
-      ui->chk_enable_status->setCheckState(Qt::Unchecked);  // 重置复选框状态
-      return;
-    }
-
-    // 当前未使能，设置为使能状态
-    myRobot->resetEnableCounter();
-    m_globalData.low_freq.setEnableState(EnableState::ENABLING);
-
-    // 记录日志
-    spdlog::info("Enable trigger activated");
-
-    // 更新UI状态指示
-    if (is_self_encoder_ && !zero_is_set_) { ui->btn_saving_zero->setEnabled(true); }
-    if (ui->radioButton_CSP->isChecked())
-    {
-      controller_data_.current_mode = static_cast<controller::MODE>(controller::MODE::CSP);
-    }
-    if (ui->radioButton_CSV->isChecked())
-    {
-      controller_data_.current_mode = static_cast<controller::MODE>(controller::MODE::CSV);
-    }
-    if (ui->radioButton_CST->isChecked())
-    {
-      controller_data_.current_mode = static_cast<controller::MODE>(controller::MODE::CST);
-    }
-    ui->radioButton_CSP->setEnabled(false);
-    ui->radioButton_CSV->setEnabled(false);
-    ui->radioButton_CST->setEnabled(false);
-    ui->chk_enable_status->setText("已上使能");
-    ui->chk_enable_status->setStyleSheet("background-color: yellow; color: black;");
-  }
-  else if (currentState == EnableState::ENABLED || currentState == EnableState::ENABLING)
-  {
-    // 当前已使能，设置为去使能状态
-    m_globalData.low_freq.setEnableState(EnableState::DISABLING);
-
-    // 记录日志
-    spdlog::info("Disable trigger activated");
-
-    controller_data_.current_mode = static_cast<controller::MODE>(controller::MODE::IDEL);
-    // 更新UI状态指示
+    // 解锁模式选择按钮
     ui->radioButton_CSP->setEnabled(true);
     ui->radioButton_CSV->setEnabled(true);
     ui->radioButton_CST->setEnabled(true);
+    ui->radioButton_Homing->setEnabled(true);
+
     ui->chk_enable_status->setText("已下使能");
     ui->chk_enable_status->setStyleSheet("background-color: orange; color: black;");
   }
@@ -557,7 +538,8 @@ void MainWindow::on_chk_processing_status_online_stateChanged(int arg1)
 
     // === D. UI 更新 ===
     ui->chk_processing_status_online->setText("在线运行(旧)...");
-    ui->chk_processing_status_online->setStyleSheet("background-color: #8B8000; color: white;");  // 暗黄色区分
+    ui->chk_processing_status_online->setStyleSheet(
+        "background-color: #8B8000; color: white;");  // 暗黄色区分
     spdlog::info("模式启动: [在线-Batch模式]");
   }
   else
@@ -639,6 +621,7 @@ void MainWindow::on_combo_trajectory_file_currentIndexChanged(int index)
     m_calculate->startOffline(selectedFilePath.toStdString());
   }
 }
+
 void MainWindow::on_filter_type_toggled(bool checked)
 {
   // RadioButton 互斥时，前一个变为 false，新一个变为 true。
@@ -836,16 +819,10 @@ void MainWindow::on_sliderAmp_valueChanged(int value)
 
 void MainWindow::on_btn_homing_method_clicked()
 {
-  if (m_globalData.low_freq.m_mode.load() == OP_MODE::Homing)
-  {
-    // 设置全局数据区的m_homeing_trig标志
-    m_globalData.low_freq.setHomingTrigger(true);
-    spdlog::info("已设置回原触发标志");
-  }
-  else
-  {
-    spdlog::info("需先进入回原模式归位");
-  }
+  if (!myRobot) return;
+
+  // 调用接口，逻辑判断由 Robot 内部处理
+  bool success = myRobot->requestHoming();
 }
 
 void MainWindow::initLogger()
@@ -861,8 +838,9 @@ void MainWindow::initLogger()
   std::vector<spdlog::sink_ptr> sinks{stdout_sink, file_sink};
 
   // 关键：使用 async_factory
-  auto logger = std::make_shared<spdlog::async_logger>("multi_sink", sinks.begin(), sinks.end(), spdlog::thread_pool(),
-                                                       spdlog::async_overflow_policy::overrun_oldest);
+  auto logger =
+      std::make_shared<spdlog::async_logger>("multi_sink", sinks.begin(), sinks.end(), spdlog::thread_pool(),
+                                             spdlog::async_overflow_policy::overrun_oldest);
 
   spdlog::set_default_logger(logger);
   spdlog::set_pattern("[%H:%M:%S.%f] [%^%l%$] %v");
@@ -921,29 +899,25 @@ void MainWindow::on_chk_StartUDP_stateChanged(int arg1)
     ui->chk_StartTCP->setEnabled(true);
   }
 }
+
 // ******************** Zhang Fan Slot*******************************
 void MainWindow::on_radioButton_CSP_clicked()
 {
-  m_globalData.low_freq.m_mode.store(OP_MODE::CSP_Mode);
-  spdlog::info("模式已更改为: CSP");
+  spdlog::info("UI Selected: CSP (Waiting for enable)");
 }
-
 void MainWindow::on_radioButton_CSV_clicked()
 {
-  m_globalData.low_freq.m_mode.store(OP_MODE::CSV_Mode);
-  spdlog::info("模式已更改为: CSV");
+  spdlog::info("UI Selected: CSV (Waiting for enable)");
 }
-
 void MainWindow::on_radioButton_CST_clicked()
 {
-  m_globalData.low_freq.m_mode.store(OP_MODE::CST_Mode);
-  spdlog::info("模式已更改为: CST");
+  spdlog::info("UI Selected: CST (Waiting for enable)");
 }
 void MainWindow::on_radioButton_Homing_clicked()
 {
-  m_globalData.low_freq.m_mode.store(OP_MODE::Homing);
-  spdlog::info("模式已更改为: Homing");
+  spdlog::info("UI Selected: Homing (Waiting for enable)");
 }
+
 void MainWindow::on_checkBoxTorque_stateChanged(int state)
 {
   // 当其他CST程序运行时，不允许使能
@@ -1011,7 +985,7 @@ void MainWindow::on_id_drag_en_stateChanged(int arg1)
   constexpr int this_cst_idx = 2;
   if (!checkCstStatus(this_cst_idx)) { return; }
 
-  auto& g    = controller::controller_data;
+  auto& g    = controller_data_;
   bool state = ui->id_drag_en->isChecked();
   g.zero_force_drag_enable.store(state);
 
@@ -1029,9 +1003,9 @@ void MainWindow::on_id_drag_en_stateChanged(int arg1)
     ui->id_gq_en->setChecked(false);
     ui->id_tauf_en->setChecked(false);
     ui->id_ic_en->setChecked(false);
-    int write_idx = 1 - g.current_control_cmd.load();
+    // int write_idx = 1 - g.current_control_cmd.load();
 
-    g.current_control_cmd.store(write_idx);
+    // g.current_control_cmd.store(write_idx);
   }
 
   // if (!zero_force_controller->enableController(state))
@@ -1155,24 +1129,24 @@ void MainWindow::on_id_run_clicked()
 
 void MainWindow::on_btn_saving_zero_clicked()
 {
-  auto& g     = controller::controller_data;
-  auto q_zero = g.data_buffers[g.current_data_buffer.load()].q;
+  auto& g     = controller_data_;
+  // auto q_zero = g.data_buffers[g.current_data_buffer.load()].q;
 
-  printf("q_zero:");
-  for (int i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    g.q_zero.at(i).store(q_zero.at(i));
-    printf("%.3f ", q_zero.at(i));
-  }
-  printf("\n");
+  // printf("q_zero:");
+  // for (int i = 0; i < 14; ++i)
+  // {
+  //   g.q_zero.at(i).store(q_zero.at(i));
+  //   printf("%.3f ", q_zero.at(i));
+  // }
+  // printf("\n");
 
-  myRobot->saveZeroPosition();
+  // myRobot->saveZeroPosition();
 
-  zero_is_set_ = true;
+  // zero_is_set_ = true;
 
-  spdlog::info("\033[1;33mq_zero saving sucess!\033[0m");
-  ui->btn_saving_zero->setEnabled(false);
-  ui->btn_return_to_zero->setEnabled(true);
+  // spdlog::info("\033[1;33mq_zero saving sucess!\033[0m");
+  // ui->btn_saving_zero->setEnabled(false);
+  // ui->btn_return_to_zero->setEnabled(true);
 }
 
 void MainWindow::on_id_pos_save_clicked()
@@ -1183,21 +1157,21 @@ void MainWindow::on_id_pos_save_clicked()
     return;
   }
 
-  auto& g     = controller::controller_data;
-  auto q_save = g.data_buffers[g.current_data_buffer.load()].q;
+  // auto& g     = controller_data_;
+  // auto q_save = g.data_buffers[g.current_data_buffer.load()].q;
 
-  ui->id_pos_save_show->setText(QString::number(q_save.at(0), 'f', 2));
-  ui->id_pos_save_show_2->setText(QString::number(q_save.at(1), 'f', 2));
-  ui->id_pos_save_show_3->setText(QString::number(q_save.at(2), 'f', 2));
-  ui->id_pos_save_show_4->setText(QString::number(q_save.at(3), 'f', 2));
-  ui->id_pos_save_show_5->setText(QString::number(q_save.at(4), 'f', 2));
-  ui->id_pos_save_show_6->setText(QString::number(q_save.at(5), 'f', 2));
-  ui->id_pos_save_show_7->setText(QString::number(q_save.at(6), 'f', 2));
+  // ui->id_pos_save_show->setText(QString::number(q_save.at(0), 'f', 2));
+  // ui->id_pos_save_show_2->setText(QString::number(q_save.at(1), 'f', 2));
+  // ui->id_pos_save_show_3->setText(QString::number(q_save.at(2), 'f', 2));
+  // ui->id_pos_save_show_4->setText(QString::number(q_save.at(3), 'f', 2));
+  // ui->id_pos_save_show_5->setText(QString::number(q_save.at(4), 'f', 2));
+  // ui->id_pos_save_show_6->setText(QString::number(q_save.at(5), 'f', 2));
+  // ui->id_pos_save_show_7->setText(QString::number(q_save.at(6), 'f', 2));
 
-  for (int i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    g.q_save.at(i).store(q_save.at(i));
-  }
+  // for (int i = 0; i < NUM_OF_JOINTS; ++i)
+  // {
+  //   g.q_save.at(i).store(q_save.at(i));
+  // }
 
   // printf("\n\033[33mq saving sucess!\033[0m\n");
 }
@@ -1219,16 +1193,16 @@ bool MainWindow::canClose()
   if (!zero_is_set_) { return true; }
 
   bool is_return_to_zero = false;
-  auto& g                = controller::controller_data;
+  auto& g                = controller_data_;
 
-  auto q_now = g.data_buffers[g.current_data_buffer.load()].q;
-  for (auto i = 0; i < NUM_OF_JOINTS; ++i)
-  {
-    auto q_zero_i = g.q_zero.at(i).load();
-    auto q_now_i  = q_now.at(i);
-    bool equal    = std::fabs(q_zero_i - q_now_i) < 0.1;
-    if (!equal) { return false; }
-  }
+  // auto q_now = g.data_buffers[g.current_data_buffer.load()].q;
+  // for (auto i = 0; i < 14; ++i)
+  // {
+  //   auto q_zero_i = g.q_zero.at(i).load();
+  //   auto q_now_i  = q_now.at(i);
+  //   bool equal    = std::fabs(q_zero_i - q_now_i) < 0.1;
+  //   if (!equal) { return false; }
+  // }
   return true;
 }
 
@@ -1320,14 +1294,14 @@ void MainWindow::updateIdStatus()
   ui->id_tauf_show_6->setText(QString::number(f.at(5).load(), 'f', 3));
   ui->id_tauf_show_7->setText(QString::number(f.at(6).load(), 'f', 3));
 
-  auto tau_cmd = controller_data_.control_cmd[controller_data_.current_control_cmd.load()].tau_cmd;
-  ui->id_tauout_show->setText(QString::number(tau_cmd.at(0), 'f', 3));
-  ui->id_tauout_show_2->setText(QString::number(tau_cmd.at(1), 'f', 3));
-  ui->id_tauout_show_3->setText(QString::number(tau_cmd.at(2), 'f', 3));
-  ui->id_tauout_show_4->setText(QString::number(tau_cmd.at(3), 'f', 3));
-  ui->id_tauout_show_5->setText(QString::number(tau_cmd.at(4), 'f', 3));
-  ui->id_tauout_show_6->setText(QString::number(tau_cmd.at(5), 'f', 3));
-  ui->id_tauout_show_7->setText(QString::number(tau_cmd.at(6), 'f', 3));
+  // auto tau_cmd = controller_data_.control_cmd[controller_data_.current_control_cmd.load()].tau_cmd;
+  // ui->id_tauout_show->setText(QString::number(tau_cmd.at(0), 'f', 3));
+  // ui->id_tauout_show_2->setText(QString::number(tau_cmd.at(1), 'f', 3));
+  // ui->id_tauout_show_3->setText(QString::number(tau_cmd.at(2), 'f', 3));
+  // ui->id_tauout_show_4->setText(QString::number(tau_cmd.at(3), 'f', 3));
+  // ui->id_tauout_show_5->setText(QString::number(tau_cmd.at(4), 'f', 3));
+  // ui->id_tauout_show_6->setText(QString::number(tau_cmd.at(5), 'f', 3));
+  // ui->id_tauout_show_7->setText(QString::number(tau_cmd.at(6), 'f', 3));
 }
 
 void MainWindow::changeFcInputStatus(bool status)
@@ -1386,54 +1360,54 @@ void MainWindow::updateControllerParam()
   {
     // zero_force_controller->p_out_.at(0).store(ui->id_pout->text().toDouble());
   }
-  if (!ui->id_gq_en->isChecked())
-  {
-    controller_data_.m.at(0).store(ui->id_ag->text().toDouble());
-    controller_data_.m.at(1).store(ui->id_ag2->text().toDouble());
-    controller_data_.m.at(2).store(ui->id_ag3->text().toDouble());
-    controller_data_.m.at(3).store(ui->id_ag4->text().toDouble());
-    controller_data_.m.at(4).store(ui->id_ag5->text().toDouble());
-    controller_data_.m.at(5).store(ui->id_ag6->text().toDouble());
-    controller_data_.m.at(6).store(ui->id_ag7->text().toDouble());
+  // if (!ui->id_gq_en->isChecked())
+  // {
+  //   controller_data_.m.at(0).store(ui->id_ag->text().toDouble());
+  //   controller_data_.m.at(1).store(ui->id_ag2->text().toDouble());
+  //   controller_data_.m.at(2).store(ui->id_ag3->text().toDouble());
+  //   controller_data_.m.at(3).store(ui->id_ag4->text().toDouble());
+  //   controller_data_.m.at(4).store(ui->id_ag5->text().toDouble());
+  //   controller_data_.m.at(5).store(ui->id_ag6->text().toDouble());
+  //   controller_data_.m.at(6).store(ui->id_ag7->text().toDouble());
 
-    controller_data_.r_x.at(0).store(ui->id_rx->text().toDouble());
-    controller_data_.r_x.at(1).store(ui->id_rx_2->text().toDouble());
-    controller_data_.r_x.at(2).store(ui->id_rx_3->text().toDouble());
-    controller_data_.r_x.at(3).store(ui->id_rx_4->text().toDouble());
-    controller_data_.r_x.at(4).store(ui->id_rx_5->text().toDouble());
-    controller_data_.r_x.at(5).store(ui->id_rx_6->text().toDouble());
-    controller_data_.r_x.at(6).store(ui->id_rx_7->text().toDouble());
-  }
-  if (!ui->id_tauf_en->isChecked())
-  {
-    controller_data_.fc.at(0).store(ui->id_fc->text().toDouble());
-    controller_data_.fc.at(1).store(ui->id_fc2->text().toDouble());
-    controller_data_.fc.at(2).store(ui->id_fc3->text().toDouble());
-    controller_data_.fc.at(3).store(ui->id_fc4->text().toDouble());
-    controller_data_.fc.at(4).store(ui->id_fc5->text().toDouble());
-    controller_data_.fc.at(5).store(ui->id_fc6->text().toDouble());
-    controller_data_.fc.at(6).store(ui->id_fc7->text().toDouble());
-  }
-  controller_data_.k_gains.at(0).store(ui->id_41->text().toDouble());
-  controller_data_.k_gains.at(1).store(ui->id_42->text().toDouble());
-  controller_data_.k_gains.at(2).store(ui->id_43->text().toDouble());
-  controller_data_.k_gains.at(3).store(ui->id_44->text().toDouble());
-  controller_data_.k_gains.at(4).store(ui->id_45->text().toDouble());
-  controller_data_.k_gains.at(5).store(ui->id_46->text().toDouble());
-  controller_data_.k_gains.at(6).store(ui->id_47->text().toDouble());
+  //   controller_data_.r_x.at(0).store(ui->id_rx->text().toDouble());
+  //   controller_data_.r_x.at(1).store(ui->id_rx_2->text().toDouble());
+  //   controller_data_.r_x.at(2).store(ui->id_rx_3->text().toDouble());
+  //   controller_data_.r_x.at(3).store(ui->id_rx_4->text().toDouble());
+  //   controller_data_.r_x.at(4).store(ui->id_rx_5->text().toDouble());
+  //   controller_data_.r_x.at(5).store(ui->id_rx_6->text().toDouble());
+  //   controller_data_.r_x.at(6).store(ui->id_rx_7->text().toDouble());
+  // }
+  // if (!ui->id_tauf_en->isChecked())
+  // {
+  //   controller_data_.fc.at(0).store(ui->id_fc->text().toDouble());
+  //   controller_data_.fc.at(1).store(ui->id_fc2->text().toDouble());
+  //   controller_data_.fc.at(2).store(ui->id_fc3->text().toDouble());
+  //   controller_data_.fc.at(3).store(ui->id_fc4->text().toDouble());
+  //   controller_data_.fc.at(4).store(ui->id_fc5->text().toDouble());
+  //   controller_data_.fc.at(5).store(ui->id_fc6->text().toDouble());
+  //   controller_data_.fc.at(6).store(ui->id_fc7->text().toDouble());
+  // }
+  // controller_data_.k_gains.at(0).store(ui->id_41->text().toDouble());
+  // controller_data_.k_gains.at(1).store(ui->id_42->text().toDouble());
+  // controller_data_.k_gains.at(2).store(ui->id_43->text().toDouble());
+  // controller_data_.k_gains.at(3).store(ui->id_44->text().toDouble());
+  // controller_data_.k_gains.at(4).store(ui->id_45->text().toDouble());
+  // controller_data_.k_gains.at(5).store(ui->id_46->text().toDouble());
+  // controller_data_.k_gains.at(6).store(ui->id_47->text().toDouble());
 
-  controller_data_.d_gains.at(0).store(ui->id_51->text().toDouble());
-  controller_data_.d_gains.at(1).store(ui->id_52->text().toDouble());
-  controller_data_.d_gains.at(2).store(ui->id_53->text().toDouble());
-  controller_data_.d_gains.at(3).store(ui->id_54->text().toDouble());
-  controller_data_.d_gains.at(4).store(ui->id_55->text().toDouble());
-  controller_data_.d_gains.at(5).store(ui->id_56->text().toDouble());
-  controller_data_.d_gains.at(6).store(ui->id_57->text().toDouble());
+  // controller_data_.d_gains.at(0).store(ui->id_51->text().toDouble());
+  // controller_data_.d_gains.at(1).store(ui->id_52->text().toDouble());
+  // controller_data_.d_gains.at(2).store(ui->id_53->text().toDouble());
+  // controller_data_.d_gains.at(3).store(ui->id_54->text().toDouble());
+  // controller_data_.d_gains.at(4).store(ui->id_55->text().toDouble());
+  // controller_data_.d_gains.at(5).store(ui->id_56->text().toDouble());
+  // controller_data_.d_gains.at(6).store(ui->id_57->text().toDouble());
 }
 
 bool MainWindow::checkCstStatus(int this_idx)
 {
-  auto& g = controller::controller_data;
+  auto& g = controller_data_;
   auto s  = g.cst_enable_status_.load();
   if (s != 0 && s != this_idx)
   {

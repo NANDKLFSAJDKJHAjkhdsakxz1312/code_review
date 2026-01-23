@@ -72,46 +72,46 @@ void Identifier::run()
   }
   while (true)
   {
-    auto current_time = std::chrono::steady_clock::now();
-    elapsed_time      = std::chrono::duration<double>(current_time - start_time).count();
-    auto &g           = controller::controller_data;
+    // auto current_time = std::chrono::steady_clock::now();
+    // elapsed_time      = std::chrono::duration<double>(current_time - start_time).count();
+    // auto &g           = data_;
 
-    double vel = computeVelocity(elapsed_time);
-    // printf("vel:%.3f, elapsed_time%.3f\n",vel, elapsed_time);
+    // double vel = computeVelocity(elapsed_time);
+    // // printf("vel:%.3f, elapsed_time%.3f\n",vel, elapsed_time);
 
-    m_globalData.high_freq.target_vel_rad.at(joint_idx_) = vel;
+    // m_globalData.high_freq.target_vel_rad.at(joint_idx_) = vel;
 
-    bool has_data = g.data_buffers[g.current_data_buffer.load()].has_data;
-    if (has_data)
-    {
-      long long time_ms = g.data_buffers[g.current_data_buffer.load()].time_ms;
-      double q          = g.data_buffers[g.current_data_buffer.load()].q.at(joint_idx_);
-      double dq         = g.data_buffers[g.current_data_buffer.load()].dq.at(joint_idx_);
-      double tau        = g.data_buffers[g.current_data_buffer.load()].tau.at(joint_idx_);
-      double tau_motor  = g.data_buffers[g.current_data_buffer.load()].tau_motor.at(joint_idx_);
-      g.data_buffers[g.current_data_buffer.load()].has_data = false;
-      // if(q >= 0.99 && q <= 1.01)
-      // {
-      //   printf("elapsed_time: %.4f, time_ms:%lld, q0:%.4f, dq0:%.4f, tau_sensor0:%.4f, tau_motor0:%.4f\n",
-      //     elapsed_time, time_ms, q, dq, tau, tau_motor);
-      // }
+    // bool has_data = g.data_buffers[g.current_data_buffer.load()].has_data;
+    // if (has_data)
+    // {
+    //   long long time_ms = g.data_buffers[g.current_data_buffer.load()].time_ms;
+    //   double q          = g.data_buffers[g.current_data_buffer.load()].q.at(joint_idx_);
+    //   double dq         = g.data_buffers[g.current_data_buffer.load()].dq.at(joint_idx_);
+    //   double tau        = g.data_buffers[g.current_data_buffer.load()].tau.at(joint_idx_);
+    //   double tau_motor  = g.data_buffers[g.current_data_buffer.load()].tau_motor.at(joint_idx_);
+    //   g.data_buffers[g.current_data_buffer.load()].has_data = false;
+    //   // if(q >= 0.99 && q <= 1.01)
+    //   // {
+    //   //   printf("elapsed_time: %.4f, time_ms:%lld, q0:%.4f, dq0:%.4f, tau_sensor0:%.4f, tau_motor0:%.4f\n",
+    //   //     elapsed_time, time_ms, q, dq, tau, tau_motor);
+    //   // }
 
-      if (csv_saving_)
-      {
-        std::array<double, col_size> row_data = {static_cast<double>(time_ms), q, dq, tau, tau_motor};
-        csv_saver.writeRow(row_data);
-        // file_ << time_ms << "," << q << "," << dq << "," << tau << "," << tau_motor << "\n";
-      }
-    }
+    //   if (csv_saving_)
+    //   {
+    //     std::array<double, col_size> row_data = {static_cast<double>(time_ms), q, dq, tau, tau_motor};
+    //     csv_saver.writeRow(row_data);
+    //     // file_ << time_ms << "," << q << "," << dq << "," << tau << "," << tau_motor << "\n";
+    //   }
+    // }
 
-    if (elapsed_time > total_time_)
-    {
-      m_globalData.high_freq.target_vel_rad.at(joint_idx_) = 0;
-      break;
-    }
+    // if (elapsed_time > total_time_)
+    // {
+    //   m_globalData.high_freq.target_vel_rad.at(joint_idx_) = 0;
+    //   break;
+    // }
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
-  }
+    // std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  } // TODO
 
   printf(COLOR_YELLOW "\nrun finish: joint_idx:%d  csv_sav:%d\n" COLOR_RESET, joint_idx_, csv_saving_);
 

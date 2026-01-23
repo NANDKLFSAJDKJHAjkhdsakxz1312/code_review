@@ -1,4 +1,4 @@
-#include "controller/my_robot_model.h"
+#include "controller/robot_model_self.h"
 
 #include <iomanip>
 #include <iostream>
@@ -54,7 +54,7 @@ SelfRobotModel::SelfRobotModel(ControllerData& data) : data_(data)
   // clang-format on
 }
 
-void SelfRobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7> rx)
+void SelfRobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7> rx, RobotArm arm)
 {
   printf(YELLOW "setModelParam:\n" RESET);
   m_ = m;
@@ -65,7 +65,7 @@ void SelfRobotModel::setModelParam(std::array<double, 7> m, std::array<double, 7
 }
 
 // 1.更新变换矩阵
-void SelfRobotModel::updateJoints(const std::array<double, 7>& q)
+void SelfRobotModel::updateJoints(const std::array<double, 7>& q, RobotArm arm)
 {
   q_ = q;
   for (int i = 0; i < 7; ++i)
@@ -113,7 +113,7 @@ const double SelfRobotModel::getJointZAxisIntersectionAngle(int32_t joint_idx)
   return std::acos(cos_angle);
 }
 
-double SelfRobotModel::getJointGravityTorque(int32_t joint_idx)
+double SelfRobotModel::getJointGravityTorque(int32_t joint_idx, RobotArm arm)
 {
   double tau_g = 0.0;
 
@@ -148,7 +148,7 @@ double SelfRobotModel::getJointGravityTorque(int32_t joint_idx)
   return -tau_g;
 }
 
-void SelfRobotModel::zeroJacobian(const std::array<double, 7>& q, std::array<double, 42>& output)
+void SelfRobotModel::zeroJacobian(const std::array<double, 7>& q, std::array<double, 42>& output, RobotArm arm)
 {
   // 1. 更新关节变换
   updateJoints(q);
@@ -263,7 +263,7 @@ void SelfRobotModel::setRpyXyz(std::array<double, 21> rpy, std::array<double, 21
   std::cout << XYZ_ << std::endl;
 }
 
-const std::array<double, 42> SelfRobotModel::spaceJacobianColumnMajor(const RobotState& s)
+const std::array<double, 42> SelfRobotModel::spaceJacobianColumnMajor(const RobotState& s, RobotArm arm)
 {
   std::array<double, 42> J{0.0};
 

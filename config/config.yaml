@@ -1,4 +1,4 @@
-current_config: 4
+current_config: 3
 
 config:
  - idx: 1
@@ -16,3 +16,8 @@ config:
  - idx: 4
    config_master_dir: config_master_upper_body.yaml
    config_device_dir: config_device_upper_body.yaml
+ 
+ - idx: 5
+   config_master_dir: config_master_single_ti5.yaml
+   config_device_dir: config_device_single_ti5.yaml
+

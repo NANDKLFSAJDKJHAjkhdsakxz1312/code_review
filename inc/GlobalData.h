@@ -13,7 +13,6 @@
 #include "communication/MotionProtocol.h"
 #include "device/device.h"
 #include "spdlog/spdlog.h"
-#include "controller/controller_data.h"
 // 前向声明
 class HumanoidRobot;
 class CalculateClass;
@@ -663,12 +662,5 @@ inline GlobalData &global_data()
 {
   return GlobalData::getInstance();
 }
-
-// ******************** Zhang Fan ******************************
-namespace controller {
-
-extern ControllerData controller_data;
-
-}  // namespace controller
 
 #endif  // GLOBAL_DATA_H

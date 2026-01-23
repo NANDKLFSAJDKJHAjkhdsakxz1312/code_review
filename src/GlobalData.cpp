@@ -48,7 +48,3 @@ bool GlobalData::validateDataConsistency() const {
     // 实现数据一致性检查
     return initialized_ && high_freq_.sequenceId >= 0;
 }
-
-namespace controller{
-ControllerData controller_data;
-}// namespace controller

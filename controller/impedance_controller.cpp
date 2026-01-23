@@ -1,11 +1,12 @@
 #include "controller/impedance_controller.h"
 
-#include <fstream>
 #include <iomanip>
-#include <iostream>
 #include <memory>
+#include <fstream>
+#include <iostream>
 #include <sstream>
 #include <string>
+#include <cmath>
 
 #include "controller/control_loop.h"
 #include "controller/message.h"
@@ -14,7 +15,8 @@
 
 namespace controller {
 
-Robot::Robot(ControllerData& data, RobotState& state, std::unique_ptr<SelfRobotModel>& robot)
+
+Robot::Robot(ControllerData& data, RobotState& state, std::unique_ptr<RobotModelBase>& robot)
     : data_(data), robot_state_(state), robot_model_(robot)
 {
   try
@@ -22,7 +24,7 @@ Robot::Robot(ControllerData& data, RobotState& state, std::unique_ptr<SelfRobotM
     // warning_message("测试用Controller构造函数");
 
     // 读取URDF文件内容
-    std::string urdf_content = readUrdfFile("../data/right_arm.urdf");
+    // std::string urdf_content = readUrdfFile("../data/duo_arm.urdf");
 
     // std::cout << urdf_content << std::endl;
 
@@ -415,32 +417,30 @@ Torques Robot::cartesianImpedanceController(const RobotState& state, Duration pe
 
 Torques Robot::jointImpedanceController(RobotState& state, Duration period)
 {
-  std::array<double, 7> tau_d_calculated{0, 0, 0, 0, 0, 0, 0};
+  std::array<double, 7> tau_d_calculated{0.0};
 
-  const auto q        = data_.data_buffers[data_.current_data_buffer.load()].q;
-  const auto dq       = data_.data_buffers[data_.current_data_buffer.load()].dq;
-  const auto& k_gains = data_.k_gains;
-  const auto& d_gains = data_.d_gains;
+  // auto& data = data_.hr_data.data_buffers;
+  // auto& current = data_.hr_data.current_data_buffer;
 
-  for (int i = 0; i < 7; ++i)
-  {
-    state.q[i]  = q.at(i);
-    state.dq[i] = dq[i];
-  }
+  // const auto q        = data[current.load()].q;
+  // const auto dq       = data[current.load()].dq;
+  // const auto& k_gains = data_.k_gains;
+  // const auto& d_gains = data_.d_gains;
 
-  for (size_t i = 0; i < 7; i++)
-  {
-    state.q_d[i]        = data_.q_save.at(i).load();
-    const auto k_gain   = k_gains.at(i).load();
-    const auto d_gain   = d_gains.at(i).load();
-    const auto delta_q  = state.q_d[i] - state.q[i];
-    tau_d_calculated[i] = k_gain * delta_q - d_gain * state.dq[i];
-    // if (i == 0)
-    // {
-    //   printf("delta_q:%.3f, k_gain:%.3f, d_gain:%.3f, dq:%.3f, tau_d_calculated0:%.3f\n",
-    //     delta_q, k_gain, d_gain, state.dq[i], tau_d_calculated[i]);
-    // }
-  }
+  // for (int i = 0; i < 7; ++i)
+  // {
+  //   state.q[i]  = q.at(i);
+  //   state.dq[i] = dq[i];
+  // }
+
+  // for (size_t i = 0; i < 7; i++)
+  // {
+  //   state.q_d[i]        = data_.q_save.at(i).load();
+  //   const auto k_gain   = k_gains.at(i).load();
+  //   const auto d_gain   = d_gains.at(i).load();
+  //   const auto delta_q  = state.q_d[i] - state.q[i];
+  //   tau_d_calculated[i] = k_gain * delta_q - d_gain * state.dq[i];
+  // }
 
   return tau_d_calculated;
 }

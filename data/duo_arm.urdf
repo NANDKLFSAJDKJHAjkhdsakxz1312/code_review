@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
-     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     Commit Version: 1.6.0-1-g15f4949  Build Version: 1.6.7594.29634
      For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
 <robot
-  name="right_arm_2025_10_27">
+  name="arms2">
 
   <link name="world"/>
 
@@ -11,17 +11,17 @@
     name="base_link">
     <inertial>
       <origin
-        xyz="0.20632 0.006009 0.051347"
+        xyz="0 0 0"
         rpy="0 0 0" />
       <mass
-        value="0.60961" />
+        value="1.0" />
       <inertia
-        ixx="0.00058135"
+        ixx="0.000388549459863434"
         ixy="0"
         ixz="0"
-        iyy="0.00086076"
+        iyy="0.00069751477259277"
         iyz="0"
-        izz="0.00060028" />
+        izz="0.000386991578495622" />
     </inertial>
     <visual>
       <origin
@@ -29,7 +29,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/base_link.STL" />
+          filename="package://arms2/meshes/base_link.STL" />
       </geometry>
       <material
         name="">
@@ -43,32 +43,32 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/base_link.STL" />
+          filename="package://arms2/meshes/base_link.STL" />
       </geometry>
     </collision>
   </link>
 
   <joint name="world_to_base" type="fixed">
-      <parent link="world"/>
-      <child link="base_link"/>
-      <origin xyz="0 -0.5 1" rpy="0 0 0"/>
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 1" rpy="0 0 0"/>
   </joint>
 
   <link
-    name="right_link1">
+    name="right_Link1">
     <inertial>
       <origin
-        xyz="-5.9833E-05 -0.0035832 -0.013919"
+        xyz="0 0.0289 0"
         rpy="0 0 0" />
       <mass
-        value="0.63821" />
+        value="2.8" />
       <inertia
-        ixx="0.00058043"
+        ixx="0.00171852947982891"
         ixy="0"
         ixz="0"
-        iyy="0.00077354"
+        iyy="0.000741190118182744"
         iyz="0"
-        izz="0.00057027" />
+        izz="0.00150692526764172" />
     </inertial>
     <visual>
       <origin
@@ -76,7 +76,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link1.STL" />
+          filename="package://arms2/meshes/right_Link1.STL" />
       </geometry>
       <material
         name="">
@@ -90,43 +90,43 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link1.STL" />
+          filename="package://arms2/meshes/right_Link1.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint1"
+    name="a_right_joint1"
     type="revolute">
     <origin
-      xyz="0 -0.095 0"
-      rpy="1.5708 -1.5708 0" />
+      xyz="0 -0.3 0"
+      rpy="0 0 0" />
     <parent
       link="base_link" />
     <child
-      link="right_link1" />
+      link="right_Link1" />
     <axis
-      xyz="0 0 1" />
+      xyz="0 -1 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="right_link2">
+    name="right_Link2">
     <inertial>
       <origin
-        xyz="0.0880636289268785 5.1171777370046E-05 -0.000584577018640092"
+        xyz="0 0 -0.0763"
         rpy="0 0 0" />
       <mass
-        value="0.6441554271655" />
+        value="1.5" />
       <inertia
-        ixx="0.000682165624953426"
+        ixx="0.000501689811182199"
         ixy="0"
         ixz="0"
-        iyy="0.000567824972601914"
+        iyy="0.000480520339089955"
         iyz="0"
-        izz="0.000584305489307923" />
+        izz="0.000533109672760743" />
     </inertial>
     <visual>
       <origin
@@ -134,12 +134,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link2.STL" />
+          filename="package://arms2/meshes/right_Link2.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.898039215686275 0.917647058823529 0.929411764705882 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -148,43 +148,43 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link2.STL" />
+          filename="package://arms2/meshes/right_Link2.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint2"
+    name="a_right_joint2"
     type="revolute">
     <origin
       xyz="0 0 0"
-      rpy="1.5708 3.1416 0" />
+      rpy="0 0 0" />
     <parent
-      link="right_link1" />
+      link="right_Link1" />
     <child
-      link="right_link2" />
+      link="right_Link2" />
     <axis
-      xyz="0 0 1" />
+      xyz="-1 0 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="right_link3">
+    name="right_Link3">
     <inertial>
       <origin
-        xyz="-0.00246731960702777 0.00112588011633179 0.30462576725559"
+        xyz="0 0 -0.2891"
         rpy="0 0 0" />
       <mass
-        value="1.05967580816653" />
+        value="3.0" />
       <inertia
-        ixx="0.00205358512473416"
+        ixx="0.00175009425055596"
         ixy="0"
         ixz="0"
-        iyy="0.00174296844075011"
+        iyy="0.00201454837988439"
         iyz="0"
-        izz="0.000811654300551334" />
+        izz="0.000797971882770795" />
     </inertial>
     <visual>
       <origin
@@ -192,12 +192,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link3.STL" />
+          filename="package://arms2/meshes/right_Link3.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.529411764705882 0.549019607843137 0.549019607843137 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -206,43 +206,43 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link3.STL" />
+          filename="package://arms2/meshes/right_Link3.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint3"
+    name="a_right_joint3"
     type="revolute">
     <origin
       xyz="0 0 0"
-      rpy="1.5708 3.1416 1.5708" />
+      rpy="0 0 0" />
     <parent
-      link="right_link2" />
+      link="right_Link2" />
     <child
-      link="right_link3" />
+      link="right_Link3" />
     <axis
       xyz="0 0 1" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="right_link4">
+    name="right_Link4">
     <inertial>
       <origin
-        xyz="0.0651149208087055 0.000762021039375012 0.00271129091872006"
+        xyz="0 0 -0.0625"
         rpy="0 0 0" />
       <mass
-        value="0.308254132996032" />
+        value="0.8" />
       <inertia
-        ixx="0.000156182990100684"
+        ixx="0.000176149107516922"
         ixy="0"
         ixz="0"
-        iyy="0.000197034173488991"
+        iyy="0.000179211468424246"
         iyz="0"
-        izz="0.00020715812620026" />
+        izz="0.0001397304097157" />
     </inertial>
     <visual>
       <origin
@@ -250,12 +250,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link4.STL" />
+          filename="package://arms2/meshes/right_Link4.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.898039215686275 0.917647058823529 0.929411764705882 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -264,43 +264,43 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link4.STL" />
+          filename="package://arms2/meshes/right_Link4.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint4"
+    name="a_right_joint4"
     type="revolute">
     <origin
-      xyz="0 0 0.36"
-      rpy="3.1416 -1.5708 0" />
+      xyz="0 0 -0.36"
+      rpy="0 0 0" />
     <parent
-      link="right_link3" />
+      link="right_Link3" />
     <child
-      link="right_link4" />
+      link="right_Link4" />
     <axis
-      xyz="0 0 1" />
+      xyz="0 -1 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="right_link5">
+    name="right_Link5">
     <inertial>
       <origin
-        xyz="0.000613311330190922 -0.000362495987494049 0.24417644803383"
+        xyz="0 0 0.0529"
         rpy="0 0 0" />
       <mass
-        value="0.378295866710128" />
+        value="1.2" />
       <inertia
-        ixx="0.000491527473079604"
+        ixx="0.000544659088161589"
         ixy="0"
         ixz="0"
-        iyy="0.000459797107430469"
+        iyy="0.000495477802240215"
         iyz="0"
-        izz="0.000162451518794509" />
+        izz="0.000207058323657453" />
     </inertial>
     <visual>
       <origin
@@ -308,12 +308,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link5.STL" />
+          filename="package://arms2/meshes/right_Link5.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.686274509803922 0.686274509803922 0.686274509803922 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -322,101 +322,101 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link5.STL" />
+          filename="package://arms2/meshes/right_Link5.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint5"
+    name="a_right_joint5"
+    type="revolute">
+    <origin
+      xyz="0 0 -0.28286"
+      rpy="0 0 0" />
+    <parent
+      link="right_Link4" />
+    <child
+      link="right_Link5" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="99"
+      velocity="9" />
+  </joint>
+  <link
+    name="right_Link6">
+    <inertial>
+      <origin
+        xyz="0 0 -0.0522"
+        rpy="0 0 0" />
+      <mass
+        value="0.5" />
+      <inertia
+        ixx="0.000165210868211877"
+        ixy="0"
+        ixz="0"
+        iyy="0.000188745815839525"
+        iyz="0"
+        izz="0.000123242899708734" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://arms2/meshes/right_Link6.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://arms2/meshes/right_Link6.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="a_right_joint6"
     type="revolute">
     <origin
       xyz="0 0 0"
-      rpy="0 1.5708 0" />
+      rpy="0 0 0" />
     <parent
-      link="right_link4" />
+      link="right_Link5" />
     <child
-      link="right_link5" />
+      link="right_Link6" />
     <axis
-      xyz="0 0 1" />
+      xyz="1 0 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="right_link6">
+    name="right_Link7">
     <inertial>
       <origin
-        xyz="0.0503777671082076 0.00185483068472242 0.00165167746443444"
+        xyz="0 0 -0.0452"
         rpy="0 0 0" />
       <mass
-        value="0.205911766481261" />
+        value="0.5" />
       <inertia
-        ixx="0.000162011660637893"
-        ixy="0"
-        ixz="-0"
-        iyy="0.000231567217217249"
-        iyz="0"
-        izz="0.000139109234496285" />
-    </inertial>
-    <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link6.STL" />
-      </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.898039215686275 0.917647058823529 0.929411764705882 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link6.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint
-    name="joint6"
-    type="revolute">
-    <origin
-      xyz="0 0 0.288"
-      rpy="3.1416 -1.5708 0" />
-    <parent
-      link="right_link5" />
-    <child
-      link="right_link6" />
-    <axis
-      xyz="0 0 1" />
-    <limit
-      lower="-3.14"
-      upper="3.14"
-      effort="100"
-      velocity="1" />
-  </joint>
-  <link
-    name="right_link7">
-    <inertial>
-      <origin
-        xyz="0.040938 -0.0014202 -0.0011748"
-        rpy="0 0 0" />
-      <mass
-        value="0.14138" />
-      <inertia
-        ixx="0.00017996"
+        ixx="6.49318403463077E-05"
         ixy="0"
         ixz="0"
-        iyy="0.00021439"
+        iyy="6.19285394154109E-05"
         iyz="0"
-        izz="0.00011972" />
+        izz="7.94499127742865E-05" />
     </inertial>
     <visual>
       <origin
@@ -424,12 +424,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link7.STL" />
+          filename="package://arms2/meshes/right_Link7.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.89804 0.91765 0.92941 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -438,44 +438,44 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/right_link7.STL" />
+          filename="package://arms2/meshes/right_Link7.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint7"
+    name="a_right_joint7"
     type="revolute">
     <origin
-      xyz="0.062 0 0"
-      rpy="-1.5708 0 0" />
+      xyz="0 0 -0.067"
+      rpy="0 0 0" />
     <parent
-      link="right_link6" />
+      link="right_Link6" />
     <child
-      link="right_link7" />
+      link="right_Link7" />
     <axis
-      xyz="0 0 1" />
+      xyz="0 1 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
 
     <link
-    name="left_link1">
+    name="left_Link1">
     <inertial>
       <origin
-        xyz="-5.9833E-05 -0.0035832 -0.013919"
+        xyz="0 -0.0289 0"
         rpy="0 0 0" />
       <mass
-        value="0.63821" />
+        value="2.8" />
       <inertia
-        ixx="0.00058043"
+        ixx="0.00165663209416861"
         ixy="0"
         ixz="0"
-        iyy="0.00077354"
+        iyy="0.000697852317578885"
         iyz="0"
-        izz="0.00057027" />
+        izz="0.00146264616664705" />
     </inertial>
     <visual>
       <origin
@@ -483,7 +483,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link1.STL" />
+          filename="package://arms2/meshes/left_Link1.STL" />
       </geometry>
       <material
         name="">
@@ -497,43 +497,43 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link1.STL" />
+          filename="package://arms2/meshes/left_Link1.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint1"
+    name="b_left_joint1"
     type="revolute">
     <origin
-      xyz="0 -0.095 0"
-      rpy="1.5708 -1.5708 0" />
+      xyz="0 0.3 0"
+      rpy="0 0 0" />
     <parent
       link="base_link" />
     <child
-      link="left_link1" />
+      link="left_Link1" />
     <axis
-      xyz="0 0 1" />
+      xyz="0 1 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="left_link2">
+    name="left_Link2">
     <inertial>
       <origin
-        xyz="0.0880636289268785 5.1171777370046E-05 -0.000584577018640092"
+        xyz="0 0 -0.0763"
         rpy="0 0 0" />
       <mass
-        value="0.6441554271655" />
+        value="1.5" />
       <inertia
-        ixx="0.000682165624953426"
+        ixx="0.000514159764489833"
         ixy="0"
         ixz="0"
-        iyy="0.000567824972601914"
+        iyy="0.000490275921460942"
         iyz="0"
-        izz="0.000584305489307923" />
+        izz="0.000538205079639415" />
     </inertial>
     <visual>
       <origin
@@ -541,12 +541,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link2.STL" />
+          filename="package://arms2/meshes/left_Link2.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.898039215686275 0.917647058823529 0.929411764705882 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -555,43 +555,43 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link2.STL" />
+          filename="package://arms2/meshes/left_Link2.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint2"
+    name="b_left_joint2"
     type="revolute">
     <origin
       xyz="0 0 0"
-      rpy="1.5708 3.1416 0" />
+      rpy="0 0 0" />
     <parent
-      link="left_link1" />
+      link="left_Link1" />
     <child
-      link="left_link2" />
+      link="left_Link2" />
     <axis
-      xyz="0 0 1" />
+      xyz="-1 0 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="left_link3">
+    name="left_Link3">
     <inertial>
       <origin
-        xyz="-0.00246731960702777 0.00112588011633179 0.30462576725559"
+        xyz="0 0 -0.2891"
         rpy="0 0 0" />
       <mass
-        value="1.05967580816653" />
+        value="3.0" />
       <inertia
-        ixx="0.00205358512473416"
+        ixx="0.00174349614131127"
         ixy="0"
         ixz="0"
-        iyy="0.00174296844075011"
+        iyy="0.00200170738640055"
         iyz="0"
-        izz="0.000811654300551334" />
+        izz="0.000791498588061996" />
     </inertial>
     <visual>
       <origin
@@ -599,12 +599,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link3.STL" />
+          filename="package://arms2/meshes/left_Link3.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.529411764705882 0.549019607843137 0.549019607843137 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -613,43 +613,43 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link3.STL" />
+          filename="package://arms2/meshes/left_Link3.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint3"
+    name="b_left_joint3"
     type="revolute">
     <origin
       xyz="0 0 0"
-      rpy="1.5708 3.1416 1.5708" />
+      rpy="0 0 0" />
     <parent
-      link="left_link2" />
+      link="left_Link2" />
     <child
-      link="left_link3" />
+      link="left_Link3" />
     <axis
       xyz="0 0 1" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="left_link4">
+    name="left_Link4">
     <inertial>
       <origin
-        xyz="0.0651149208087055 0.000762021039375012 0.00271129091872006"
+        xyz="0 0 -0.0625"
         rpy="0 0 0" />
       <mass
-        value="0.308254132996032" />
+        value="0.8" />
       <inertia
-        ixx="0.000156182990100684"
+        ixx="0.00018414859349428"
         ixy="0"
         ixz="0"
-        iyy="0.000197034173488991"
+        iyy="0.000195334382858824"
         iyz="0"
-        izz="0.00020715812620026" />
+        izz="0.000148287701577302" />
     </inertial>
     <visual>
       <origin
@@ -657,12 +657,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link4.STL" />
+          filename="package://arms2/meshes/left_Link4.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.898039215686275 0.917647058823529 0.929411764705882 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -671,43 +671,43 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link4.STL" />
+          filename="package://arms2/meshes/left_Link4.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint4"
+    name="b_left_joint4"
     type="revolute">
     <origin
-      xyz="0 0 0.36"
-      rpy="3.1416 -1.5708 0" />
+      xyz="0 0 -0.36"
+      rpy="0 0 0" />
     <parent
-      link="left_link3" />
+      link="left_Link3" />
     <child
-      link="left_link4" />
+      link="left_Link4" />
     <axis
-      xyz="0 0 1" />
+      xyz="0 -1 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="left_link5">
+    name="left_Link5">
     <inertial>
       <origin
-        xyz="0.000613311330190922 -0.000362495987494049 0.24417644803383"
+        xyz="0 0 0.0529"
         rpy="0 0 0" />
       <mass
-        value="0.378295866710128" />
+        value="1.2" />
       <inertia
-        ixx="0.000491527473079604"
+        ixx="0.000521357726177031"
         ixy="0"
         ixz="0"
-        iyy="0.000459797107430469"
+        iyy="0.000479716445343067"
         iyz="0"
-        izz="0.000162451518794509" />
+        izz="0.000191863346736071" />
     </inertial>
     <visual>
       <origin
@@ -715,12 +715,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link5.STL" />
+          filename="package://arms2/meshes/left_Link5.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.686274509803922 0.686274509803922 0.686274509803922 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -729,101 +729,101 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link5.STL" />
+          filename="package://arms2/meshes/left_Link5.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint5"
+    name="b_left_joint5"
+    type="revolute">
+    <origin
+      xyz="0 0 -0.28286"
+      rpy="0 0 0" />
+    <parent
+      link="left_Link4" />
+    <child
+      link="left_Link5" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-3.14"
+      upper="3.14"
+      effort="99"
+      velocity="9" />
+  </joint>
+  <link
+    name="left_Link6">
+    <inertial>
+      <origin
+        xyz="0 0 -0.0522"
+        rpy="0 0 0" />
+      <mass
+        value="0.5" />
+      <inertia
+        ixx="0.000188716808070131"
+        ixy="0"
+        ixz="0"
+        iyy="0.000203091146971983"
+        iyz="0"
+        izz="0.000136608874044686" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://arms2/meshes/left_Link6.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://arms2/meshes/left_Link6.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="b_left_joint6"
     type="revolute">
     <origin
       xyz="0 0 0"
-      rpy="0 1.5708 0" />
+      rpy="0 0 0" />
     <parent
-      link="left_link4" />
+      link="left_Link5" />
     <child
-      link="left_link5" />
+      link="left_Link6" />
     <axis
-      xyz="0 0 1" />
+      xyz="-1 0 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
   <link
-    name="left_link6">
+    name="left_Link7">
     <inertial>
       <origin
-        xyz="0.0503777671082076 0.00185483068472242 0.00165167746443444"
+        xyz="0 0 -0.0452"
         rpy="0 0 0" />
       <mass
-        value="0.205911766481261" />
+        value="0.5" />
       <inertia
-        ixx="0.000162011660637893"
-        ixy="0"
-        ixz="-0"
-        iyy="0.000231567217217249"
-        iyz="0"
-        izz="0.000139109234496285" />
-    </inertial>
-    <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link6.STL" />
-      </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.898039215686275 0.917647058823529 0.929411764705882 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link6.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint
-    name="joint6"
-    type="revolute">
-    <origin
-      xyz="0 0 0.288"
-      rpy="3.1416 -1.5708 0" />
-    <parent
-      link="left_link5" />
-    <child
-      link="left_link6" />
-    <axis
-      xyz="0 0 1" />
-    <limit
-      lower="-3.14"
-      upper="3.14"
-      effort="100"
-      velocity="1" />
-  </joint>
-  <link
-    name="left_link7">
-    <inertial>
-      <origin
-        xyz="0.040938 -0.0014202 -0.0011748"
-        rpy="0 0 0" />
-      <mass
-        value="0.14138" />
-      <inertia
-        ixx="0.00017996"
+        ixx="6.48168835900832E-05"
         ixy="0"
         ixz="0"
-        iyy="0.00021439"
+        iyy="6.19064139322626E-05"
         iyz="0"
-        izz="0.00011972" />
+        izz="7.91649478864497E-05" />
     </inertial>
     <visual>
       <origin
@@ -831,12 +831,12 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link7.STL" />
+          filename="package://arms2/meshes/left_Link7.STL" />
       </geometry>
       <material
         name="">
         <color
-          rgba="0.89804 0.91765 0.92941 1" />
+          rgba="1 1 1 1" />
       </material>
     </visual>
     <collision>
@@ -845,26 +845,27 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://right_arm_2025_10_27/meshes/left_link7.STL" />
+          filename="package://arms2/meshes/left_Link7.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="joint7"
+    name="b_left_joint7"
     type="revolute">
     <origin
-      xyz="0.062 0 0"
-      rpy="-1.5708 0 0" />
+      xyz="0 0 -0.067"
+      rpy="0 0 0" />
     <parent
-      link="left_link6" />
+      link="left_Link6" />
     <child
-      link="left_link7" />
+      link="left_Link7" />
     <axis
-      xyz="0 0 1" />
+      xyz="0 1 0" />
     <limit
       lower="-3.14"
       upper="3.14"
-      effort="100"
-      velocity="1" />
+      effort="99"
+      velocity="9" />
   </joint>
+
 </robot>

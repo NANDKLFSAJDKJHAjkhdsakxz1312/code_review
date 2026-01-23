@@ -6,7 +6,7 @@
 
 #include "controller/controller_data.h"
 #include "controller/impedance_controller.h"
-#include "controller/my_robot_model.h"
+#include "controller/robot_model_base.h"
 #include "controller/csv_saver.hpp"
 
 namespace controller {
@@ -35,9 +35,9 @@ class ZeroForce {
   void loadParameters();
 
   void setGravity(int value);
-  void setGravity(std::array<double, NUM_OF_JOINTS> values);
+  void setGravity(std::array<double, JOINT_SIZE> values);
   void setFriction(int value);
-  void setFriction(std::array<double, NUM_OF_JOINTS> values);
+  void setFriction(std::array<double, JOINT_SIZE> values);
 
   void updateModelPosition();
 
@@ -48,7 +48,7 @@ class ZeroForce {
   inline bool setControlCmd();
 
   const double cutoff_frequency_ = 100.0;
-  // std::unique_ptr<SelfRobotModel> model_;
+  std::unique_ptr<RobotModelBase> model_;
   std::unique_ptr<Robot> controller_;
 
   ControllerData &data_;
@@ -65,19 +65,19 @@ class ZeroForce {
 
   std::atomic<double> friction_compensation_coeff_{0};
 
-  std::array<std::atomic<double>, NUM_OF_JOINTS> gravity_value_;     // 重力输出
-  std::array<std::atomic<double>, NUM_OF_JOINTS> friction_value_;    // 摩擦力输出
-  std::array<std::atomic<double>, NUM_OF_JOINTS> impedance_torque_;  // 阻抗输出
-  std::array<std::atomic<double>, NUM_OF_JOINTS> m_;                 // 质量
-  std::array<std::atomic<double>, NUM_OF_JOINTS> r_x_;               // 质心(x方向)
+  std::array<std::atomic<double>, JOINT_SIZE> gravity_value_;     // 重力输出
+  std::array<std::atomic<double>, JOINT_SIZE> friction_value_;    // 摩擦力输出
+  std::array<std::atomic<double>, JOINT_SIZE> impedance_torque_;  // 阻抗输出
+  std::array<std::atomic<double>, JOINT_SIZE> m_;                 // 质量
+  std::array<std::atomic<double>, JOINT_SIZE> r_x_;               // 质心(x方向)
 
-  std::array<std::atomic<double>, NUM_OF_JOINTS> fc_;       // 库仑摩擦力
-  std::array<std::atomic<double>, NUM_OF_JOINTS> k_gains_;  // 刚度
-  std::array<std::atomic<double>, NUM_OF_JOINTS> d_gains_;  // 阻尼
+  std::array<std::atomic<double>, JOINT_SIZE> fc_;       // 库仑摩擦力
+  std::array<std::atomic<double>, JOINT_SIZE> k_gains_;  // 刚度
+  std::array<std::atomic<double>, JOINT_SIZE> d_gains_;  // 阻尼
 
-  std::array<std::atomic<double>, NUM_OF_JOINTS> p_g_;
-  std::array<std::atomic<double>, NUM_OF_JOINTS> p_f_;
-  std::array<std::atomic<double>, NUM_OF_JOINTS> p_out_;
+  std::array<std::atomic<double>, JOINT_SIZE> p_g_;
+  std::array<std::atomic<double>, JOINT_SIZE> p_f_;
+  std::array<std::atomic<double>, JOINT_SIZE> p_out_;
 
   std::atomic<double> b_g{0.0};
   std::atomic<double> fv{0.0};

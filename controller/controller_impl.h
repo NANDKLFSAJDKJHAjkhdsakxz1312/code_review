@@ -4,7 +4,6 @@
 #include "controller/controller_api.h"
 #include "controller/controller_data.h"
 #include "controller/controller_thread.h"
-#include "controller/robot_state.h"
 
 namespace controller {
 
@@ -27,12 +26,13 @@ class Controller : public ControllerInterface {
   const bool runCartesianImpedance() override;                                                     // F7: 笛卡尔阻抗控制
   const bool returnToZero() override;                                                              // F8: 返回零位
   const bool playTraj() override;                                                                  // F9: 轨迹播放
+  void jogControl(JointSelect joint, Direction dir)override; 
 
   // 设置函数
   void quit() override; //S13: 销毁任务
   void start() override;                                              // S1: 启动任务
   void stop() override;                                               // S2: 停止任务
-  void enable(const OperationMode mode) override;                     // S3: 设置模式
+  bool enable(const OperationMode mode) override;                     // S3: 设置模式
   void disable() override;                                            // S4: 模式使能
   void setZeroPosition() override;                                    // S5: 设置零位
   void setEndEffector() override;                                     // S6: 设置末端执行器参数
@@ -44,6 +44,8 @@ class Controller : public ControllerInterface {
   void setCartesianImpedance(const std::array<double, 6>& K_x) override;  // S11: 设置笛卡尔刚度，临界阻尼
   void setCartesianImpedance(const std::array<double, 6>& K_x,
                              const std::array<double, 6>& D_x) override;  // S12: 设置笛卡尔刚度、阻尼
+  
+  const RobotState& getRobotState() override {return data_.state;} // G1
 
   const bool isThreadRunning() const { return thread_running_; }
   const MODE currentControlMode() const { return MODE::IDEL; }  // TODO
@@ -58,8 +60,6 @@ class Controller : public ControllerInterface {
   std::thread control_thread_;
   std::atomic<bool> thread_running_{false};
   ControllerData data_;
-
-  RobotState robot_state_;
 };
 
 }  // namespace controller
