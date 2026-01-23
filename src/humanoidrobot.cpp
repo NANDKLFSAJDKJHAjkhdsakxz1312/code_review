@@ -264,55 +264,67 @@ void HumanoidRobot::taskConfigCallback_set()
 
       success &= mainTask->try_register_pdo_entry(joint.data.control_word,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6040 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6040 + pdo_offset), 0, 16},
+                                                  false);
       success &= mainTask->try_register_pdo_entry(joint.data.error_code,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x603F + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x603F + pdo_offset), 0, 16},
+                                                  true);
       success &= mainTask->try_register_pdo_entry(joint.data.status_word,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6041 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6041 + pdo_offset), 0, 16},
+                                                  true);
       success &= mainTask->try_register_pdo_entry(joint.data.mode_of_operation,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6060 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6060 + pdo_offset), 0, 8},
+                                                  false);
 
-      success &= mainTask->try_register_pdo_entry(
-          joint.data.target_position,
-          joint.getSlaveId(),
-          {static_cast<uint16_t>(0x607a + pdo_offset), 0});  // int32_t 地址需完整计算
+      success &= mainTask->try_register_pdo_entry(joint.data.target_position,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x607a + pdo_offset), 0, 32},
+                                                  false);  // int32_t 地址需完整计算
       success &= mainTask->try_register_pdo_entry(joint.data.target_velocity,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x60FF + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x60FF + pdo_offset), 0, 32},
+                                                  false);
       success &= mainTask->try_register_pdo_entry(joint.data.target_torque,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6071 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6071 + pdo_offset), 0, 16},
+                                                  false);
       success &= mainTask->try_register_pdo_entry(joint.data.torque_motor_value,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6077 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16},
+                                                  true);
 
       success &= mainTask->try_register_pdo_entry(joint.data.position_actual_value,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x6064 + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x6064 + pdo_offset), 0, 32},
+                                                  true);
       success &= mainTask->try_register_pdo_entry(joint.data.velocity_actual_value,
                                                   joint.getSlaveId(),
-                                                  {static_cast<uint16_t>(0x606C + pdo_offset), 0});
+                                                  {static_cast<uint16_t>(0x606C + pdo_offset), 0, 32},
+                                                  true);
 
       if (joint.brand == JointBrand::SELF)
       {
         success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value,
                                                     joint.card_slave_id,
-                                                    {static_cast<uint16_t>(joint.torque_addr), 0});
+                                                    {static_cast<uint16_t>(joint.torque_addr), 0, 16},
+                                                    true);
         spdlog::debug("torque_addr PDO for : 0x{:04x}", joint.torque_addr);
 
         success &= mainTask->try_register_pdo_entry(joint.data.brake_ctrl,
                                                     joint.card_slave_id,
-                                                    {static_cast<uint16_t>(joint.brake_addr), 0});
+                                                    {static_cast<uint16_t>(joint.brake_addr), 0, 16},
+                                                    false);
         spdlog::debug("brake_addr PDO for : 0x{:04x}", joint.brake_addr);
       }
       else if (joint.brand == JointBrand::TI5)
       {
         success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value,
                                                     joint.getSlaveId(),
-                                                    {static_cast<uint16_t>(0x6077 + pdo_offset), 0});
+                                                    {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16},
+                                                    true);
       }
 
       if (!success)
@@ -343,73 +355,80 @@ void HumanoidRobot::taskConfigCallback_set()
       }
     });
 
-    m_deviceManager.getHandManager().forEachHand([&](Hand& hand, size_t index) {
-      if (hand.getSlaveId() < 0)
-      {
-        spdlog::error("手 {} 具有无效的从站 ID: {}", hand.getId(), hand.getSlaveId());
-      }
-      bool success = true;
+    // m_deviceManager.getHandManager().forEachHand([&](Hand& hand, size_t index) {
+    //   if (hand.getSlaveId() < 0)
+    //   {
+    //     spdlog::error("手 {} 具有无效的从站 ID: {}", hand.getId(), hand.getSlaveId());
+    //   }
+    //   bool success = true;
 
-      success &= mainTask->try_register_pdo_entry(hand.data.control_word, hand.getSlaveId(), {0x2003, 0});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointActualPosition1, hand.getSlaveId(), {0x2201, 1});
+    //   success &= mainTask->try_register_pdo_entry(hand.data.control_word, hand.getSlaveId(), {0x2003, 0});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointActualPosition1, hand.getSlaveId(), {0x2201, 1});
 
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTargetPosition1, hand.getSlaveId(), {0x2000, 1});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTargetPosition1, hand.getSlaveId(), {0x2000, 1});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTargetPosition2, hand.getSlaveId(), {0x2000, 2});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTargetPosition3, hand.getSlaveId(), {0x2000, 3});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTargetPosition4, hand.getSlaveId(), {0x2000, 4});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTargetPosition5, hand.getSlaveId(), {0x2000, 5});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTargetPosition6, hand.getSlaveId(), {0x2000, 6});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTargetPosition7, hand.getSlaveId(), {0x2000, 7});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTargetPosition1, hand.getSlaveId(), {0x2000, 1});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTargetPosition1, hand.getSlaveId(), {0x2000, 1});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTargetPosition2, hand.getSlaveId(), {0x2000, 2});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTargetPosition3, hand.getSlaveId(), {0x2000, 3});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTargetPosition4, hand.getSlaveId(), {0x2000, 4});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTargetPosition5, hand.getSlaveId(), {0x2000, 5});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTargetPosition6, hand.getSlaveId(), {0x2000, 6});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTargetPosition7, hand.getSlaveId(), {0x2000, 7});
 
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit1, hand.getSlaveId(), {0x2001, 1});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit2, hand.getSlaveId(), {0x2001, 2});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit3, hand.getSlaveId(), {0x2001, 3});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit4, hand.getSlaveId(), {0x2001, 4});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit5, hand.getSlaveId(), {0x2001, 5});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit6, hand.getSlaveId(), {0x2001, 6});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit7, hand.getSlaveId(), {0x2001, 7});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit1, hand.getSlaveId(), {0x2001, 1});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit2, hand.getSlaveId(), {0x2001, 2});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit3, hand.getSlaveId(), {0x2001, 3});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit4, hand.getSlaveId(), {0x2001, 4});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit5, hand.getSlaveId(), {0x2001, 5});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit6, hand.getSlaveId(), {0x2001, 6});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointTorqueLimit7, hand.getSlaveId(), {0x2001, 7});
 
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting1, hand.getSlaveId(), {0x2002, 1});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting2, hand.getSlaveId(), {0x2002, 2});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting3, hand.getSlaveId(), {0x2002, 3});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting4, hand.getSlaveId(), {0x2002, 4});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting5, hand.getSlaveId(), {0x2002, 5});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting6, hand.getSlaveId(), {0x2002, 6});
-      success &=
-          mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting7, hand.getSlaveId(), {0x2002, 7});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting1, hand.getSlaveId(), {0x2002,
+    //       1});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting2, hand.getSlaveId(), {0x2002,
+    //       2});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting3, hand.getSlaveId(), {0x2002,
+    //       3});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting4, hand.getSlaveId(), {0x2002,
+    //       4});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting5, hand.getSlaveId(), {0x2002,
+    //       5});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting6, hand.getSlaveId(), {0x2002,
+    //       6});
+    //   success &=
+    //       mainTask->try_register_pdo_entry(hand.data.jointVelocitySetting7, hand.getSlaveId(), {0x2002,
+    //       7});
 
-      if (!success)
-      {
-        spdlog::error("PDO注册失败 for 手掌: {}-从站 ID: {}", hand.getId(), hand.getSlaveId());
-      }
-      else
-      {
-        spdlog::info("PDO注册成功 for 手掌: {}-从站 ID: {}", hand.getId(), hand.getSlaveId());
-      }
-    });
+    //   if (!success)
+    //   {
+    //     spdlog::error("PDO注册失败 for 手掌: {}-从站 ID: {}", hand.getId(), hand.getSlaveId());
+    //   }
+    //   else
+    //   {
+    //     spdlog::info("PDO注册成功 for 手掌: {}-从站 ID: {}", hand.getId(), hand.getSlaveId());
+    //   }
+    // });
 
     // 更新关节参数到共享数据区,
     updateJointParamsToGlobal();
@@ -737,7 +756,6 @@ void HumanoidRobot::taskCycleCallback_set()
 
     fsm_cmd.operation_mode = mapControlTypeToOpMode(sta_cmd.control_type.load());
 
-
     // 3. 更新状态机
     if (fsm_)
     {
@@ -767,6 +785,13 @@ void HumanoidRobot::taskCycleCallback_set()
           for (int i = 0; i < NUM_OF_DUAL_ARMS_JOINTS && i < validNum; ++i)
           {
             m_deviceManager.getJointManager().setTargetPosition_RAD(i, ctl_cmd.q_d[i]);
+
+            // static int log_limit = 0;
+            // if (log_limit++ % 1000 == 0)
+            // {
+            //   spdlog::info("error_code is {}",
+            //                *m_deviceManager.getJointManager().getJoint(0)->data.error_code);
+            // }
           }
           break;
 
