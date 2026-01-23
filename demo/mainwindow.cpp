@@ -21,22 +21,6 @@ MainWindow::MainWindow(QWidget* parent)
 
   std::array<double, 7> q_zero   = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
   std::array<double, 6> pos_zero = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-
-  // robot_->runTargetJointMotion(q_zero, 0.05);  // F1: PP-J
-  // robot_->runZeroForceDrag();                  // F5: 拖动示教
-  // robot_->runJointImpedance();                 // F6: 关节阻抗控制
-  // robot_->runCartesianImpedance();             // F7: 笛卡尔阻抗控制
-  // robot_->returnToZero();                      // F8: 返回零位
-  // robot_->playTraj();                          // F9: 轨迹播放
-
-  // robot_->setZeroPosition();                          // S1: 设置零位
-  // robot_->setEndEffector();                           // S2: 设置末端执行器参数
-  // robot_->setDistanceBetweenArm(0.05);                // S3: 设置臂间距
-  // robot_->setCollisionBehavior();                     // S4: 设置碰撞行为
-  // robot_->setJointImpedance(q_zero);                  // S5: 设置关节刚度，临界阻尼
-  // robot_->setJointImpedance(q_zero, q_zero);          // S6: 设置关节刚度、阻尼
-  // robot_->setCartesianImpedance(pos_zero);            // S7: 设置笛卡尔刚度，临界阻尼
-  // robot_->setCartesianImpedance(pos_zero, pos_zero);  // S8: 设置笛卡尔刚度、阻尼
 }
 
 MainWindow::~MainWindow()
@@ -53,7 +37,7 @@ void MainWindow::initStatusTable()
 
   // 设置表头标签
   QStringList headers;
-  headers << "关节位置" << "关节速度" << "关节力矩";
+  headers << "关节位置" << "关节速度" << "电机力矩" << "传感器力矩" << "状态字" << "运行模式";
 
   // 设置表格行列数
   statusTable->setRowCount(14);
@@ -93,6 +77,23 @@ void MainWindow::updateStatusTable()
   {
     statusTable->item(i, 0)->setText(QString::number(state.right_arm.q.at(i), 'f', 3));
     statusTable->item(i + 7, 0)->setText(QString::number(state.left_arm.q.at(i), 'f', 3));
+
+    statusTable->item(i, 1)->setText(QString::number(state.right_arm.dq.at(i), 'f', 3));
+    statusTable->item(i + 7, 1)->setText(QString::number(state.left_arm.dq.at(i), 'f', 3));
+
+    statusTable->item(i, 2)->setText(QString::number(state.right_arm.tau_J.at(i), 'f', 3));
+    statusTable->item(i + 7, 2)->setText(QString::number(state.left_arm.tau_J.at(i), 'f', 3));
+
+    statusTable->item(i, 3)->setText(QString::number(state.right_arm.tau_Js.at(i), 'f', 3));
+    statusTable->item(i + 7, 3)->setText(QString::number(state.left_arm.tau_Js.at(i), 'f', 3));
+
+
+    statusTable->item(i, 4)->setText(QString("0x%1").arg(state.right_arm.status_word.at(i), 4, 16, QChar('0')));
+    statusTable->item(i + 7, 4)->setText(QString("0x%1").arg(state.left_arm.status_word.at(i), 4, 16, QChar('0')));
+
+
+    statusTable->item(i, 5)->setText(QString::number(state.right_arm.mode_of_operation.at(i)));
+    statusTable->item(i + 7, 5)->setText(QString::number(state.left_arm.mode_of_operation.at(i)));
   }
 }
 
@@ -101,20 +102,50 @@ void MainWindow::updateUI()
   auto state = robot_->getRobotState();
   switch (state.current_mode)
   {
-    case controller::RobotMode::kNotStart:
+    case controller::CurrentMode::kNotStart:
       ui->current_mode->setText("任务未启动");
       break;
 
-    case controller::RobotMode::kNotEnable:
+    case controller::CurrentMode::kNotEnable:
       ui->current_mode->setText("未使能");
       break;
 
-    case controller::RobotMode::kCSP:
+    case controller::CurrentMode::kCSP:
       ui->current_mode->setText("CSP使能");
       break;
 
-    case controller::RobotMode::kCST:
+    case controller::CurrentMode::kCST:
       ui->current_mode->setText("CST使能");
+      break;
+
+    default:
+      break;
+  }
+
+  switch (state.current_misiion)
+  {
+    case controller::CurrentMission::kUnavailable:
+      ui->current_mission->setText("不可用");
+      break;
+
+    case controller::CurrentMission::kHoming:
+      ui->current_mission->setText("标零中");
+      break;
+
+    case controller::CurrentMission::kIdle:
+      ui->current_mission->setText("空闲");
+      break;
+
+    case controller::CurrentMission::kJog:
+      ui->current_mission->setText("点动");
+      break;
+
+    case controller::CurrentMission::kJointImpedance:
+      ui->current_mission->setText("关节阻抗");
+      break;
+
+    case controller::CurrentMission::kDrag:
+      ui->current_mission->setText("零力拖动");
       break;
 
     default:
@@ -126,7 +157,7 @@ void MainWindow::updateUI()
 
 void MainWindow::on_btn_s1_clicked()
 {
-  robot_->start();
+  robot_->start(static_cast<controller::RobotArmMode>(ui->arm_mode->currentIndex()));
 }
 
 void MainWindow::on_btn_s2_clicked()
@@ -136,9 +167,15 @@ void MainWindow::on_btn_s2_clicked()
 
 void MainWindow::on_btn_s3_clicked()
 {
-  controller::OperationMode mode;
-  if (ui->radioButton_CSP->isChecked()) { mode = controller::OperationMode::kCSP; }
-  else if (ui->radioButton_CST->isChecked()) { mode = controller::OperationMode::kCST; }
+  controller::RequestMode mode;
+  if (ui->radioButton_CSP->isChecked())
+  {
+    mode = controller::RequestMode::kCSP;
+  }
+  else if (ui->radioButton_CST->isChecked())
+  {
+    mode = controller::RequestMode::kCST;
+  }
   robot_->enable(mode);
 }
 
@@ -147,14 +184,67 @@ void MainWindow::on_btn_s4_clicked()
   robot_->disable();
 }
 
-void MainWindow::on_btn_forward_clicked()
+void MainWindow::on_btn_s5_clicked()
+{
+  robot_->setZeroPosition();
+}
+
+void MainWindow::on_btn_f1_clicked()
+{
+  auto motion_callback =  [](const controller::RobotState& s, controller::Duration t) {
+        controller::JointPositions pos{0,0,0,0,0,0,0};
+        return pos;
+    };
+  robot_->runCycleJointMotion(motion_callback);
+}
+
+void MainWindow::on_btn_f2_clicked()
+{
+  robot_->returnToZero();
+}
+
+void MainWindow::on_btn_forward_pressed()
 {
   auto joint = static_cast<controller::JointSelect>(ui->comboBox->currentIndex());
   robot_->jogControl(joint, controller::Direction::kForward);
 }
 
-void MainWindow::on_btn_reverse_clicked() 
+void MainWindow::on_btn_forward_released()
+{
+  auto joint = static_cast<controller::JointSelect>(ui->comboBox->currentIndex());
+  robot_->jogControl(joint, controller::Direction::kStop);
+}
+
+void MainWindow::on_btn_reverse_pressed()
 {
   auto joint = static_cast<controller::JointSelect>(ui->comboBox->currentIndex());
   robot_->jogControl(joint, controller::Direction::kReverse);
+}
+
+void MainWindow::on_btn_reverse_released()
+{
+  auto joint = static_cast<controller::JointSelect>(ui->comboBox->currentIndex());
+  robot_->jogControl(joint, controller::Direction::kStop);
+}
+
+// void MainWindow::on_btn_f4_clicked() {}
+
+void MainWindow::on_btn_f5_clicked()
+{
+  robot_->runZeroForceDrag();
+}
+
+// void MainWindow::on_btn_f6_clicked()
+// {
+//   robot_->runJointImpedance();
+// }
+
+// void MainWindow::on_btn_f7_clicked()
+// {
+//   robot_->runCartesianImpedance();
+// }
+
+void MainWindow::on_btn_f8_clicked()
+{
+  robot_->stopCurrentMisiion();
 }

@@ -225,7 +225,7 @@ inline void ZeroForce::sendControlCmd()
   }
 
   // printf("\n");
-  data_.hr_data.control_cmd[write_idx].control_type = HumanoidRobotData::ControlType::kCST;
+  // data_.hr_data.control_cmd[write_idx].control_type = HumanoidRobotData::ControlType::kCST;
   data_.hr_data.current_control_cmd.store(write_idx);
 }
 

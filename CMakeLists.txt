@@ -6,15 +6,14 @@ set(CMAKE_BUILD_TYPE Debug)
 
 set(CMAKE_CXX_VISIBILITY_PRESET hidden) # 默认隐藏所有符号
 set(CMAKE_VISIBILITY_INLINES_HIDDEN 1)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
-
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(Boost_FILESYSTEM_LIBRARY "/home/root/software/boost_1.85.0_install/lib/libboost_filesystem.so")
 set(Boost_SERIALIZATION_LIBRARY "/home/root/software/boost_1.85.0_install/lib/libboost_serialization.so")
@@ -93,55 +92,57 @@ endif()
 
 # ==================== ws_ZDL_EC_MoveCapture ====================
 
-add_executable(ws_ZDL_EC_MoveCapture
-    ui/mainwindow.ui
-    ui/mainwindow.h
-    ui/mainwindow.cpp
-    ui/main.cpp
+# add_executable(ws_ZDL_EC_MoveCapture
+#     ui/mainwindow.ui
+#     ui/mainwindow.h
+#     ui/mainwindow.cpp
+#     ui/main.cpp
 
-    src/GlobalData.cpp
-    src/humanoidrobot.cpp
+#     src/GlobalData.cpp
+#     src/humanoidrobot.cpp
 
-    motionCapture/excute_motion_capture_data.cpp
-    motionCapture/calculate.cpp
+#     motionCapture/excute_motion_capture_data.cpp
+#     motionCapture/calculate.cpp
 
-    controller/controller_thread.cpp
-    controller/identifier.cpp
-    controller/zero_force_drag.cpp
-    controller/impedance_controller.cpp
-    controller/lowpass_filter.cpp
-    controller/control_loop.cpp
-    controller/control_types.cpp
-    controller/duration.cpp
-    controller/rate_limiting.cpp
-    controller/controller_impl.cpp
-    controller/robot_model_self.cpp
-    controller/robot_model_pino.cpp
+#     controller/controller_thread.cpp
+#     controller/identifier.cpp
+#     controller/zero_force_drag.cpp
+#     controller/impedance_controller.cpp
+#     controller/lowpass_filter.cpp
+#     controller/control_loop.cpp
+#     controller/control_types.cpp
+#     controller/duration.cpp
+#     controller/rate_limiting.cpp
+#     controller/controller_impl.cpp
+#     controller/robot_model_self.cpp
+#     controller/robot_model_pino.cpp
 
-    communication/MotionCommunicator.cpp
-    device/joint_manager.cpp
-)
+#     communication/MotionCommunicator.cpp
+#     device/joint_manager.cpp
+#     fsm/robot_fsm.cpp
+# )
 
-target_include_directories(ws_ZDL_EC_MoveCapture
-  PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/inc
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/device
-    ${pinocchio_INCLUDE_DIRS}
-)
+# target_include_directories(ws_ZDL_EC_MoveCapture
+#   PUBLIC
+#     ${CMAKE_CURRENT_SOURCE_DIR}/inc
+#     ${CMAKE_CURRENT_SOURCE_DIR}/src
+#     ${CMAKE_CURRENT_SOURCE_DIR}/device
+#     ${CMAKE_CURRENT_SOURCE_DIR}/fsm
+#     ${pinocchio_INCLUDE_DIRS}
+# )
 
-target_link_libraries(ws_ZDL_EC_MoveCapture 
-  PRIVATE 
-    Qt5::Widgets
-    Qt5::Core
-    Qt5::Gui
-    EtherLab::ethercat
-    yaml-cpp::yaml-cpp
-    spdlog::spdlog
-    Eigen3::Eigen
-    pinocchio::pinocchio
-    zdl_ecmaster
-)
+# target_link_libraries(ws_ZDL_EC_MoveCapture
+#   PRIVATE 
+#     Qt5::Widgets
+#     Qt5::Core
+#     Qt5::Gui
+#     EtherLab::ethercat
+#     yaml-cpp::yaml-cpp
+#     spdlog::spdlog
+#     Eigen3::Eigen
+#     pinocchio::pinocchio
+#     zdl_ecmaster
+# )
 
 # ==================== demo ====================
 add_executable(demo
@@ -171,6 +172,7 @@ add_executable(demo
 
     communication/MotionCommunicator.cpp
     device/joint_manager.cpp
+    fsm/robot_fsm.cpp
 )
 
 target_include_directories(demo
@@ -178,6 +180,7 @@ target_include_directories(demo
     ${CMAKE_CURRENT_SOURCE_DIR}/inc
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/device
+    ${CMAKE_CURRENT_SOURCE_DIR}/fsm
     ${pinocchio_INCLUDE_DIRS}
 )
 

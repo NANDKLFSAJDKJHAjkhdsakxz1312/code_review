@@ -1,4 +1,4 @@
-spd_log_level: 2 # trace=0, debug=1, info=2, warn=3
+spd_log_level: 1 # trace=0, debug=1, info=2, warn=3
 
 joints: #固定架单左臂
   - joint_id: 0

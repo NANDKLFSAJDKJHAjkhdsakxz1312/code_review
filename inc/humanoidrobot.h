@@ -14,6 +14,7 @@
 #include "ecmaster/config_parser.h"
 #include "ecmaster/ecmaster.h"
 
+#include "fsm/robot_fsm.h"
 #include "controller/csv_saver.hpp"
 #include "humanoidrobot_data.h"
 
@@ -27,6 +28,8 @@ class HumanoidRobot {
   void executeReturnToZero();
   bool isReturnToZeroCompleted();
   void updateJointParamsToGlobal();
+  
+
 
  public:
   void requestReturnToZero();  // 请求回零操作
@@ -38,6 +41,7 @@ class HumanoidRobot {
  private:
   std::unique_ptr<ecmaster> mainTask;
   DeviceManager m_deviceManager;  // 设备管理器
+  std::unique_ptr<RobotFSM> fsm_; // 唯一的 FSM 实例
   GlobalData& m_globalData;       // 指向全局数据的指针
   void lockMemoryForRealtime();   // 锁定内存，保证任务在运行时，不会被其他进程打断
 
@@ -56,10 +60,10 @@ class HumanoidRobot {
   void handleSinusoidalData();
   void handlePositionCheck();
   void handleTorque();
-  void handleVelocityDataUpdates();
+  //void handleVelocityDataUpdates();
   void handleReturnToZero();
   void updateReturnToZeroProgress();
-  void handleSdoTest();
+  //void handleSdoTest();
 
  public:
   void taskStart();  // 启动任务，启动主站
@@ -68,35 +72,35 @@ class HumanoidRobot {
   void resetEnableCounter();
   void taskInit();
 
-  // 【新接口】请求上使能
-  // 返回值: true 表示成功进入使能序列，false 表示硬件未准备好（如电机离线）
-  bool requestEnable(OP_MODE mode);
+  // // 【新接口】请求上使能
+  // // 返回值: true 表示成功进入使能序列，false 表示硬件未准备好（如电机离线）
+  // bool requestEnable(OP_MODE mode);
 
-  // 【新接口】请求下使能（急停）
-  void requestDisable();
+  // // 【新接口】请求下使能（急停）
+  // void requestDisable();
 
  private:
-  std::atomic<uint8_t> enable_sequence_index{0};
-  std::atomic<uint8_t> enable_cycle_counter{0};   // 上使能周期计数器
-  std::atomic<uint8_t> disable_cycle_counter{0};  // 下使能周期计数器
-  std::atomic<uint8_t> disable_attempts{0};       // 下使能发送次数
+  // std::atomic<uint8_t> enable_sequence_index{0};
+  // std::atomic<uint8_t> enable_cycle_counter{0};   // 上使能周期计数器
+  // std::atomic<uint8_t> disable_cycle_counter{0};  // 下使能周期计数器
+  // std::atomic<uint8_t> disable_attempts{0};       // 下使能发送次数
 
-  void handleEnableSequence();
-  void handleEnableProgress();
-  void handleDisableProgress();
-  void handleEnableError();
-  void handleHandEnable();
-  void handleHandDisable();
+  // void handleEnableSequence();
+  // void handleEnableProgress();
+  // void handleDisableProgress();
+  // void handleEnableError();
+  // void handleHandEnable();
+  // void handleHandDisable();
 
   // 检查硬件是否具备使能条件 (原 UI 中的 check)
-  bool isHardwareReady();
+  //bool isHardwareReady();
 
  public:
   // 【新接口】外部请求触发回原
-  bool requestHoming();
+  //bool requestHoming();
 
   // 在 1kHz 周期中调用，处理回原状态机
-  void handleHomingSequence();
+  //void handleHomingSequence();
 
  private:
   // 回原状态机变量
@@ -109,7 +113,7 @@ class HumanoidRobot {
  public:
   void saveZeroPosition() { m_deviceManager.saveZeroPosition(); }
 
-  [[nodiscard]] const std::array<double, NUM_OF_JOINTS> getZeroPositionRAD()
+  [[nodiscard]] const std::array<double, MAX_NUM_OF_JOINTS> getZeroPositionRAD()
   {
     return m_deviceManager.getZeroPositionRAD();
   }

@@ -1,7 +1,7 @@
 master:
   id: 0 # 填写实际的主站ID（必须唯一）
   cpu_set: 6 #指定ethercat的实时任务绑定到哪个核心
-  frequency: 125
+  frequency: 1000
 
 slaves:
   - position: 0

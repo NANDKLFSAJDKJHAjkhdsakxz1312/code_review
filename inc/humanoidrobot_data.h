@@ -3,29 +3,38 @@
 #include <array>
 #include <atomic>
 
-struct HumanoidRobotData {
+static const size_t NUM_OF_DUAL_ARMS_JOINTS = 14;
 
-  enum class ControlType{ kNotEnable, kCSP, kCSV, kCST, kHoming };
+struct HumanoidRobotData {
+  enum class ControlType { kNotEnable, kCSP, kCSV, kCST, kHoming };
 
   struct RealtimeData {
     bool has_data     = false;
     long long time_ms = 0;
 
-    std::array<double, 14> q;
-    std::array<double, 14> dq;
-    std::array<double, 14> ddq;
-    std::array<double, 14> tau;
-    std::array<double, 14> tau_motor;
+    std::array<double, NUM_OF_DUAL_ARMS_JOINTS> q;
+    std::array<double, NUM_OF_DUAL_ARMS_JOINTS> dq;
+    std::array<double, NUM_OF_DUAL_ARMS_JOINTS> ddq;
+    std::array<double, NUM_OF_DUAL_ARMS_JOINTS> tau;
+    std::array<double, NUM_OF_DUAL_ARMS_JOINTS> tau_motor;
+
+    std::array<bool, NUM_OF_DUAL_ARMS_JOINTS> is_joint_overrun;
+    std::array<uint16_t, NUM_OF_DUAL_ARMS_JOINTS> status_words;
+    std::array<int8_t, NUM_OF_DUAL_ARMS_JOINTS> mode_of_operation;
   };
+
 
   struct ControlCmd {
-    ControlType control_type{ControlType::kNotEnable};
-    std::array<double, 14> tau_d;
-    std::array<double, 14> q_d;
-    std::array<double, 14> dq_d;
+    std::array<double, NUM_OF_DUAL_ARMS_JOINTS> tau_d;
+    std::array<double, NUM_OF_DUAL_ARMS_JOINTS> q_d;
+    std::array<double, NUM_OF_DUAL_ARMS_JOINTS> dq_d;
   };
 
-  bool allow_enable{false};
+  struct StateCmd{
+    std::atomic<bool> enable_req{false};
+    std::atomic<ControlType> control_type{ControlType::kNotEnable};
+    std::atomic<bool> hardware_ready{false};
+  }state_cmd;
 
   std::array<RealtimeData, 2> data_buffers;
   std::atomic<int> current_data_buffer;

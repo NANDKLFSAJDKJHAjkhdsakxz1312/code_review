@@ -55,6 +55,18 @@ PinoRobotModel::PinoRobotModel(const std::string& urdf)
   printf("\n");
 };
 
+std::array<double, 14> PinoRobotModel::gravity_14(RobotState& s,
+                                                  const std::array<double, 3>& gravity_earth) noexcept
+{
+  std::array<double, 14> output;
+  std::array<double, 14> q;
+  std::copy(s.right_arm.q.begin(), s.right_arm.q.end(), q.begin());
+  std::copy(s.left_arm.q.begin(), s.left_arm.q.end(), q.begin() + 7);
+
+  gravity(q, gravity_earth, s.left_arm.m_total, s.left_arm.F_x_Ctotal, output);
+
+  return output;
+};
 
 template <size_t N>
 void PinoRobotModel::gravity(const std::array<double, N>& q,
@@ -67,7 +79,6 @@ void PinoRobotModel::gravity(const std::array<double, N>& q,
 
   pinocchio::Data data(model_);
   Eigen::VectorXd q_vec = Eigen::Map<const Eigen::VectorXd>(q.data(), N);
-  printf("q_vec:%d\n",q_vec.size());
 
   std::array<double, 9> zero_inertia = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 

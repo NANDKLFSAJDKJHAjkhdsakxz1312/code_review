@@ -35,18 +35,7 @@ class PinoRobotModel : public RobotModelBase {
   // F1B
   std::array<double, 14> gravity_14(RobotState& s,
                                  const std::array<double, 3>& gravity_earth = {
-                                     {0., 0., -9.81}}) noexcept override
-  {
-    std::array<double, 14> output;
-    std::array<double, 14> q;
-    std::copy(s.right_arm.q.begin(), s.right_arm.q.end(), q.begin());
-    std::copy(s.left_arm.q.begin(), s.left_arm.q.end(), q.begin() + 7);
-
-    gravity(q, gravity_earth, s.left_arm.m_total, s.left_arm.F_x_Ctotal, output);
-
-    return output;
-  };
-  
+                                     {0., 0., -9.81}}) noexcept override;
 
   // F2
   std::array<double, 7> coriolis(const RobotState& s, RobotArm arm = RobotArm::kLeftArm) noexcept override

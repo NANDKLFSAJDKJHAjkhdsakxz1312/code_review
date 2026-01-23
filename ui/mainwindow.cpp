@@ -58,7 +58,7 @@ MainWindow::MainWindow(QWidget* parent)
   init_status_table();
   // 初始化滑条
   init_sliders();
-  if (NUM_OF_JOINTS == 7) { init_ident(); }
+  if (MAX_NUM_OF_JOINTS == 7) { init_ident(); }
 
   // 设置定时器更新状态表
   connect(statusUpdateTimer, &QTimer::timeout, this, &MainWindow::update_status_table_time);
@@ -113,7 +113,7 @@ void MainWindow::init_status_table()
   if (!statusTable) return;
 
   // 设置表格行列数
-  statusTable->setRowCount(NUM_OF_JOINTS);
+  statusTable->setRowCount(MAX_NUM_OF_JOINTS);
   statusTable->setColumnCount(COL_COUNT);
 
   // 设置表头标签
@@ -130,14 +130,14 @@ void MainWindow::init_status_table()
   statusTable->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
 
   // 初始化行标题（关节ID）
-  for (int i = 0; i < NUM_OF_JOINTS; ++i)
+  for (int i = 0; i < MAX_NUM_OF_JOINTS; ++i)
   {
     QTableWidgetItem* item = new QTableWidgetItem(QString::number(i));
     statusTable->setVerticalHeaderItem(i, item);
   }
 
   // 初始化所有单元格
-  for (int row = 0; row < NUM_OF_JOINTS; ++row)
+  for (int row = 0; row < MAX_NUM_OF_JOINTS; ++row)
   {
     for (int col = 0; col < COL_COUNT; ++col)
     {
@@ -161,12 +161,12 @@ void MainWindow::update_status_table_time()
   // printf("mainwindow->update_status_table_time->tau0=%d\n",allJointData[0].torque_actual_value);
 
   // 更新每一行
-  for (int i = 0; i < NUM_OF_JOINTS; ++i)
+  for (int i = 0; i < MAX_NUM_OF_JOINTS; ++i)
   {
     update_status_table_row(i, allJointData[i]);
   }
 
-  if (NUM_OF_JOINTS == 7)
+  if (MAX_NUM_OF_JOINTS == 7)
   {
     updateIdStatus();  // fan
   }
@@ -177,7 +177,7 @@ void MainWindow::update_status_table_row(int jointIndex,
 {
   QTableWidget* statusTable = ui->statusTable;
 
-  if (!statusTable || jointIndex < 0 || jointIndex >= NUM_OF_JOINTS) return;
+  if (!statusTable || jointIndex < 0 || jointIndex >= MAX_NUM_OF_JOINTS) return;
 
   statusTable->item(jointIndex, COL_JOINT_ID)->setText(QString::number(jointIndex));
 
@@ -236,10 +236,10 @@ void MainWindow::update_status_table_row(int jointIndex,
 void MainWindow::init_sliders()
 {
   // 预分配空间
-  jointSliders.reserve(NUM_OF_JOINTS);
-  jointLabels.reserve(NUM_OF_JOINTS);
+  jointSliders.reserve(MAX_NUM_OF_JOINTS);
+  jointLabels.reserve(MAX_NUM_OF_JOINTS);
 
-  for (int jointId = 0; jointId < NUM_OF_JOINTS; jointId++)
+  for (int jointId = 0; jointId < MAX_NUM_OF_JOINTS; jointId++)
   {
     // 构造滑条对象名称
     QString sliderName = QString("slider_joint%1").arg(jointId);
@@ -277,7 +277,7 @@ void MainWindow::update_sliders_time()
   auto allJointData = m_globalData.mid_freq.getAllJointData();
 
   // 更新每个关节对应的滑条（直接使用存储的指针）
-  for (int jointId = 0; jointId < NUM_OF_JOINTS; jointId++)
+  for (int jointId = 0; jointId < MAX_NUM_OF_JOINTS; jointId++)
   {
     // 检查索引有效性
     if (jointId >= jointSliders.size() || jointId >= jointLabels.size()) continue;
@@ -821,8 +821,8 @@ void MainWindow::on_btn_homing_method_clicked()
 {
   if (!myRobot) return;
 
-  // 调用接口，逻辑判断由 Robot 内部处理
-  bool success = myRobot->requestHoming();
+  // // 调用接口，逻辑判断由 Robot 内部处理
+  // bool success = myRobot->requestHoming();
 }
 
 void MainWindow::initLogger()
@@ -1151,7 +1151,7 @@ void MainWindow::on_btn_saving_zero_clicked()
 
 void MainWindow::on_id_pos_save_clicked()
 {
-  if (NUM_OF_JOINTS != 7)
+  if (MAX_NUM_OF_JOINTS != 7)
   {
     printf("\n\033[31mon_id_pos_save_clicked: NUM_OF_JOINTS != 7\033[0m\n");
     return;

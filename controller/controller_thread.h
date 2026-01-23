@@ -28,14 +28,17 @@ class ControllerThread {
   void not_enable_case();
   void CSP_case();
   void CSV_case();
-  void CST_case();
   bool defaultOpBehavior();
   void updateRobotState();
   void updateModelPosition();
+  void setDefaultHRData();
+
+  void CST_case();
+  [[nodiscard]] const std::array<double, JOINT_SIZE> zeroForceDrag();
+  inline void sendTauCmd(std::array<double, JOINT_SIZE>& tau_cmd);
 
   [[nodiscard]] inline bool checkSignal();
   inline void update();
-  inline void sendControlCmd(std::array<double, JOINT_SIZE> tau_cmd);
   std::string readUrdfFile(const std::string& filepath);
 
   ControllerData& data_;
@@ -50,8 +53,11 @@ class ControllerThread {
   std::unique_ptr<Robot> robot_;
   std::unique_ptr<RobotModelBase> robot_model_;
 
+  uint print_count = 0;
+
   bool cst_test_is_runing_{false};
-  static constexpr std::array<double, 7>  TAU_LIMIT{100, 100, 100, 100, 30, 30, 20};
+  static constexpr std::array<double, JOINT_SIZE> TAU_LIMIT
+  {60, 60, 60, 60, 30, 30, 20, 60, 60, 60, 60, 30, 30, 20}; // N*m, (right, left)
 };
 
 }  // namespace controller

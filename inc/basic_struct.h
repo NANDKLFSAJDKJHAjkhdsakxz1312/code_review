@@ -7,8 +7,8 @@
 #include "spdlog/sinks/basic_file_sink.h"
 
 // 实际上需要连接和读取的关节(与UI和配置文件中保持一致)
-static const size_t NUM_OF_JOINTS = 7;
-static const size_t NUM_OF_HANDS  = 2;
+static const size_t MAX_NUM_OF_JOINTS = 24;
+static const size_t MAX_NUM_OF_HANDS  = 2;
 
 // 总共有多少个关节(取决于轨迹规划算法用了多少个关节)
 static const size_t BODY_JOINTS_NUM = 16;  // 取决于文件数据或在线数据有多少关节

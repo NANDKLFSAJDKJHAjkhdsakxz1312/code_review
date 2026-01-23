@@ -2,13 +2,18 @@
 
 #include <array>
 #include <functional>
+#include <memory>
 
 #include "controller/control_types.h"
 #include "controller/robot_state.h"
 
 namespace controller {
 
-enum class OperationMode { kCSP = 0, kCST = 1 };
+using JointPositionsFunction  = std::function<JointPositions(const RobotState&, Duration)>;
+using JointVelocitiesFunction = std::function<JointVelocities(const RobotState&, Duration)>;
+using CartesianPoseFunction   = std::function<CartesianPose(const RobotState&, Duration)>;
+using TorquesFunction         = std::function<Torques(const RobotState&, Duration)>;
+
 /**
  * @class ControllerInterface
  * @brief 机器人控制器接口类
@@ -19,71 +24,55 @@ enum class OperationMode { kCSP = 0, kCST = 1 };
 
 class ControllerInterface {
  public:
-  using JointPositionsFunction   = std::function<JointPositions(const RobotState&, Duration)>;
-  using JointVelocitiesFunction  = std::function<JointVelocities(const RobotState&, Duration)>;
-  using CartesianPoseFunction    = std::function<CartesianPose(const RobotState&, Duration)>;
-  using TorquesFunction          = std::function<Torques(const RobotState&, Duration)>;
   virtual ~ControllerInterface() = default;
 
   /************************************功能函数*********************************/
-  /**
-   * @brief 关节目标位置运动 (PP-J)
-   * @param q_goal 目标关节位置，7维数组
-   * @param vel 运动速度
-   * @note 底层集成控制，点到点运动
-   */
-  virtual const bool runTargetJointMotion(const std::array<double, 7> q_goal, const double vel) = 0;
 
   /**
-   * @brief 关节周期位置运动 (CSP-J)
+   * @brief F1：关节周期位置运动 (CSP-J)
    * @param motion_generator_callback 位置生成回调函数
    * @note 底层集成控制，周期位置控制模式
    */
   virtual const bool runCycleJointMotion(JointPositionsFunction motion_generator_callback) = 0;
 
   /**
-   * @brief 关节周期速度运动 (CSV-J)
-   * @param vel_generator_callback 速度生成回调函数
-   * @note 底层集成控制，周期速度控制模式
+   * @brief F2：返回零位
+   * @note 运动到预设的零位位置
    */
-  virtual const bool runCycleJointVelocities(JointVelocitiesFunction vel_generator_callback) = 0;
+  virtual const bool returnToZero() = 0;
 
   /**
-   * @brief 关节周期力控制 (CST-J)
+   * @brief F3：点动控制
+   * @param joint 目标关节枚举值
+   * @param dir 点动方向（正向/反向）
+   * @note  仅在 CSP 模式下可用
+   */
+  virtual void jogControl(JointSelect joint, Direction dir) = 0;
+
+  /**
+   * @brief F4：关节周期力控制 (CST-J)
    * @param control_callback 力矩控制回调函数
    * @note 底层集成控制，周期力矩控制模式
    */
   virtual const bool runCycleForce(TorquesFunction control_callback) = 0;
 
   /**
-   * @brief 拖动示教
+   * @brief F5：拖动示教
    * @note 零力拖动模式，用于手动示教
    */
   virtual const bool runZeroForceDrag() = 0;
 
   /**
-   * @brief 轨迹播放
-   * @note 轨迹播放模式，用于轨迹播放
-   */
-  virtual const bool playTraj() = 0;
-
-  /**
-   * @brief 关节阻抗控制
+   * @brief F6：关节阻抗控制
    * @note 启用关节空间阻抗控制
    */
   virtual const bool runJointImpedance() = 0;
 
   /**
-   * @brief 笛卡尔阻抗控制
+   * @brief F7：笛卡尔阻抗控制
    * @note 启用笛卡尔空间阻抗控制
    */
   virtual const bool runCartesianImpedance() = 0;
-
-  /**
-   * @brief 返回零位
-   * @note 运动到预设的零位位置
-   */
-  virtual const bool returnToZero() = 0;
 
   /************************************设置函数*********************************/
 
@@ -95,23 +84,22 @@ class ControllerInterface {
   /**
    * @brief 启动任务
    */
-  virtual void start() = 0;
+  virtual void start(RobotArmMode mode) = 0;
 
   /**
    * @brief 停止任务
    */
-  virtual void stop() = 0;  
+  virtual void stop() = 0;
 
   /**
    * @brief 操作模式上使能
    */
-  virtual bool enable(const OperationMode mode) = 0;
+  virtual bool enable(const RequestMode mode) = 0;
 
   /**
    * @brief 操作模式下使能
    */
   virtual void disable() = 0;
-
 
   /**
    * @brief 设置零位
@@ -161,15 +149,14 @@ class ControllerInterface {
   virtual void setDistanceBetweenArm(const double dis) = 0;
 
   /**
+   * @brief 结束当前任务
+   */
+  virtual void stopCurrentMisiion() = 0;
+
+  /**
    * @brief 获取机器人状态
    */
   virtual const RobotState& getRobotState() = 0;
-
-  /**
-   * @brief 点动控制
-   */
-  virtual void jogControl(JointSelect joint, Direction dir) = 0;
-
 };
 
 

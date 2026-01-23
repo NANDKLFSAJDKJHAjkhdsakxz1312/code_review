@@ -17,22 +17,26 @@ class Controller : public ControllerInterface {
   Controller& operator=(const Controller&) = delete;
 
   // 功能函数
-  const bool runTargetJointMotion(const std::array<double, 7> q_goal, const double vel) override;  // F1: PP-J
-  const bool runCycleJointMotion(JointPositionsFunction motion_generator_callback) override;       // F2: CSP-J
-  const bool runCycleJointVelocities(JointVelocitiesFunction vel_generator_callback) override;     // F3: CSV-J
-  const bool runCycleForce(TorquesFunction control_callback) override;                             // F4: CST-J
-  const bool runZeroForceDrag() override;                                                          // F5: 拖动示教
-  const bool runJointImpedance() override;                                                         // F6: 关节阻抗控制
-  const bool runCartesianImpedance() override;                                                     // F7: 笛卡尔阻抗控制
-  const bool returnToZero() override;                                                              // F8: 返回零位
-  const bool playTraj() override;                                                                  // F9: 轨迹播放
-  void jogControl(JointSelect joint, Direction dir)override; 
+  // const bool runTargetJointMotion(const std::array<double, 7> q_goal, const double vel) override;  // F1:
+  // PP-J
+  const bool runCycleJointMotion(JointPositionsFunction motion_generator_callback) override;  // F2: CSP-J
+  // const bool runCycleJointVelocities(JointVelocitiesFunction vel_generator_callback) override;     // F3:
+  // CSV-J
+  const bool runCycleForce(TorquesFunction control_callback) override;  // F4: CST-J
+  const bool runZeroForceDrag() override;                               // F5: 拖动示教
+  const bool runJointImpedance() override;                              // F6: 关节阻抗控制
+  const bool runCartesianImpedance() override;                          // F7: 笛卡尔阻抗控制
+  const bool returnToZero() override;                                   // F8: 返回零位
+  // const bool playTraj() override;                                                                  // F9:
+  // 轨迹播放
+  void jogControl(JointSelect joint, Direction dir) override;
+  void stopCurrentMisiion() override;
 
   // 设置函数
-  void quit() override; //S13: 销毁任务
-  void start() override;                                              // S1: 启动任务
+  void quit() override;                                               // S13: 销毁任务
+  void start(RobotArmMode mode) override;                             // S1: 启动任务
   void stop() override;                                               // S2: 停止任务
-  bool enable(const OperationMode mode) override;                     // S3: 设置模式
+  bool enable(const RequestMode mode) override;                       // S3: 设置模式
   void disable() override;                                            // S4: 模式使能
   void setZeroPosition() override;                                    // S5: 设置零位
   void setEndEffector() override;                                     // S6: 设置末端执行器参数
@@ -44,8 +48,8 @@ class Controller : public ControllerInterface {
   void setCartesianImpedance(const std::array<double, 6>& K_x) override;  // S11: 设置笛卡尔刚度，临界阻尼
   void setCartesianImpedance(const std::array<double, 6>& K_x,
                              const std::array<double, 6>& D_x) override;  // S12: 设置笛卡尔刚度、阻尼
-  
-  const RobotState& getRobotState() override {return data_.state;} // G1
+
+  const RobotState& getRobotState() override { return data_.state; }  // G1
 
   const bool isThreadRunning() const { return thread_running_; }
   const MODE currentControlMode() const { return MODE::IDEL; }  // TODO

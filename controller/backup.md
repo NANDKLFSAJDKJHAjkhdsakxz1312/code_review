@@ -1,3 +1,12 @@
+systemctl start ethercat
+ethercat sl
+
+find . -type f -print0 | xargs -0 touch
+
+git push --force-with-lease origin
+
+
+
 # 可用，必须使用x86-64架构
 "CMAKE_AUTOUIC_EXECUTABLE": "/home/fan/software/wanghuo/sysroots/x86_64-ucassdk-linux/usr/bin/uic",
 "CMAKE_AUTOMOC_EXECUTABLE": "/home/fan/software/wanghuo/sysroots/x86_64-ucassdk-linux/usr/bin/moc",

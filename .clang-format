@@ -33,9 +33,9 @@ SpaceInEmptyParentheses: false
 MaxEmptyLinesToKeep: 1
 
 # 单行代码块控制
-AllowShortBlocksOnASingleLine: true        # 允许短的块放在同一行
+AllowShortBlocksOnASingleLine: false        # 允许短的块放在同一行
 AllowShortIfStatementsOnASingleLine: true  # 禁止单行 if
-AllowShortLoopsOnASingleLine: false        # 禁止单行 for
+AllowShortLoopsOnASingleLine: true        # 禁止单行 for
 AllowShortFunctionsOnASingleLine: Inline   # 允许短的函数放在同一行 inline
 
 # 续行设置

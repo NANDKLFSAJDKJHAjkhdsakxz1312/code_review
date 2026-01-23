@@ -46,28 +46,36 @@ void ControllerThread::run()
     auto start_time = std::chrono::steady_clock::now();
     int elapsed_ms  = std::chrono::duration_cast<std::chrono::milliseconds>(start_time - begin_time).count();
 
-    if (checkSignal()) { break; }
+    if (checkSignal())
+    {
+      break;
+    }
 
-    if(data_.current_mode.load() != CurrentMode::kNotReady)
+    if (data_.current_mode.load() != CurrentModeLocal::kNotReady)
     {
       update();
     }
 
+    if(++print_count == 10)
+    {
+      print_count = 0;
+    }
+
     switch (data_.current_mode.load())
     {
-      case CurrentMode::kNotReady: {
+      case CurrentModeLocal::kNotReady: {
         not_ready_case();
         break;
       }
-      case CurrentMode::kNotEnable: {
+      case CurrentModeLocal::kNotEnable: {
         not_enable_case();
         break;
       }
-      case CurrentMode::kCSP: {
+      case CurrentModeLocal::kCSP: {
         CSP_case();
         break;
       }
-      case CurrentMode::kCST: {
+      case CurrentModeLocal::kCST: {
         CST_case();
         break;
       }
@@ -77,7 +85,10 @@ void ControllerThread::run()
     auto end_time = std::chrono::steady_clock::now();
     auto elapsed  = end_time - start_time;
 
-    if (elapsed < loop_period) { std::this_thread::sleep_for(loop_period - elapsed); }
+    if (elapsed < loop_period)
+    {
+      std::this_thread::sleep_for(loop_period - elapsed);
+    }
     // else
     // {
     // spdlog::warn("控制循环超时: {}us",
@@ -94,8 +105,8 @@ void ControllerThread::not_ready_case()
   humanoid_robot_->init_devicemanager(config::getDeviceConfig());
   humanoid_robot_->taskInit();
 
-  data_.current_mode.store(CurrentMode::kNotEnable);
-  data_.state.current_mode = RobotMode::kNotEnable;
+  data_.current_mode.store(CurrentModeLocal::kNotEnable);
+  data_.state.current_mode = CurrentMode::kNotEnable;
   data_.start_sig.store(false);
 }
 
@@ -108,41 +119,93 @@ void ControllerThread::not_enable_case()
     printf("data_.stop_sig.load()\n");
     humanoid_robot_->taskStop();
 
-    data_.current_mode.store(CurrentMode::kNotReady);
-    data_.state.current_mode = RobotMode::kNotStart;
+    data_.current_mode.store(CurrentModeLocal::kNotReady);
+    data_.state.current_mode = CurrentMode::kNotStart;
     data_.stop_sig.store(false);
     return;
+  }
+
+  // 设置零位信号
+  auto if_return_false = [&]() {
+    data_.homing_request.store(false);
+    data_.current_mission.store(CurrentMission::kUnavailable);
+    data_.state.current_misiion = CurrentMission::kUnavailable;
+  };
+
+  if (data_.homing_request.load())
+  {
+    data_.current_mission.store(CurrentMission::kHoming);
+    data_.state.current_misiion = CurrentMission::kHoming;
+
+    bool return_value = data_.hr_data.state_cmd.hardware_ready.load();
+    if (!return_value)
+    {
+      spdlog::warn("硬件未就绪，禁止设置零点");
+      if_return_false();
+      return;
+    }
+    
+    data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kHoming);
+    data_.hr_data.state_cmd.enable_req.store(true);
+
+    // return_value = humanoid_robot_->requestHoming();
+    // if (!return_value)
+    // {
+    //   spdlog::warn("设置零点失败");
+    //   if_return_false();
+    //   return;
+    // }
+
+    // 延迟1秒
+    std::thread([this]() {
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+      data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kNotEnable);
+      data_.hr_data.state_cmd.enable_req.store(false);
+      data_.current_mission.store(CurrentMission::kUnavailable);
+      data_.state.current_misiion = CurrentMission::kUnavailable;
+      spdlog::info("设置零点完成");
+    }).detach();
+
+    data_.homing_request.store(false);  // 清除请求标志
   }
 
   // 使能信号
   if (data_.enable_sig.load())
   {
     // printf("data_.enable_sig.load()\n");
-    bool return_value = false;
+    bool return_value = data_.hr_data.state_cmd.hardware_ready.load();
+    if (!return_value)
+    {
+      spdlog::warn("硬件未就绪，禁止使能");
+      return;
+    }
+
     if (data_.enable_mode.load() == RequsetMode::kCSP)
     {
-      printf("RequsetMode::kCSP\n");
-      return_value = humanoid_robot_->requestEnable(OP_MODE::CSP_Mode);
-      if(return_value)
-      {
-        printf("当前模式: CSP\n");
-         data_.current_mode.store(CurrentMode::kCSP);
-         data_.state.current_mode = RobotMode::kCSP;
-      }
+      setDefaultHRData();
+      data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kCSP);
+      data_.hr_data.state_cmd.enable_req.store(true);
+      printf("当前模式: CSP\n");
+
+      data_.current_mission.store(CurrentMission::kIdle);
+      data_.state.current_misiion = CurrentMission::kIdle;
+
+      data_.current_mode.store(CurrentModeLocal::kCSP);
+      data_.state.current_mode = CurrentMode::kCSP;
     }
     else if (data_.enable_mode.load() == RequsetMode::kCST)
     {
-      printf("RequsetMode::kCST\n");
-      return_value = humanoid_robot_->requestEnable(OP_MODE::CST_Mode);
-       if(return_value)
-      {
-        printf("当前模式: CST\n");
-         data_.current_mode.store(CurrentMode::kCST);
-         data_.state.current_mode = RobotMode::kCST;
-      }
-    }
+      setDefaultHRData();
+      data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kCST);
+      data_.hr_data.state_cmd.enable_req.store(true);
+      printf("当前模式: CST\n");
 
-    if (!return_value) { spdlog::warn("硬件未就绪，禁止使能"); }
+      data_.current_mission.store(CurrentMission::kIdle);
+      data_.state.current_misiion = CurrentMission::kIdle;
+
+      data_.current_mode.store(CurrentModeLocal::kCST);
+      data_.state.current_mode = CurrentMode::kCST;
+    }
 
     data_.enable_sig.store(false);
     data_.enable_sus.store(return_value);
@@ -154,158 +217,128 @@ bool ControllerThread::defaultOpBehavior()
 {
   if (data_.disable_flg.load())
   {
-    humanoid_robot_->requestDisable();
+    data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kNotEnable);
+    data_.hr_data.state_cmd.enable_req.store(false);
     data_.disable_flg.store(false);
-    data_.current_mode.store(CurrentMode::kNotEnable);
-    data_.state.current_mode = RobotMode::kNotEnable;
+    data_.current_mission.store(CurrentMission::kUnavailable);
+    data_.state.current_misiion = CurrentMission::kUnavailable;
+
+    data_.current_mode.store(CurrentModeLocal::kNotEnable);
+    data_.state.current_mode = CurrentMode::kNotEnable;
+
     printf("已下使能\n");
     return false;
   }
   return true;
 }
 
+void ControllerThread::setDefaultHRData()
+{
+  printf("setDefaultHRData\n");
+  auto& hr_data           = data_.hr_data;
+  const auto current_data = hr_data.data_buffers[hr_data.current_data_buffer.load()];
+  const auto& current_q   = current_data.q;
+  std::array<double, JOINT_SIZE> zero{0.0};
+
+  int index = 1 - hr_data.current_control_cmd.load();
+
+  hr_data.control_cmd[index].q_d   = current_q;
+  hr_data.control_cmd[index].dq_d  = zero;
+  hr_data.control_cmd[index].tau_d = zero;
+
+  hr_data.current_control_cmd.store(index);
+
+  hr_data.control_cmd[1 - index].q_d   = current_q;
+  hr_data.control_cmd[1 - index].dq_d  = zero;
+  hr_data.control_cmd[1 - index].tau_d = zero;
+}
+
 void ControllerThread::CSP_case()
 {
-  if (!defaultOpBehavior()) { return; }
-  // 点动超时检查
-  if (data_.jog_sig.load())
+  if (!defaultOpBehavior())
   {
-    auto now       = std::chrono::steady_clock::now();
-    auto last_call = data_.jog_last_call.load();
-    auto elapsed   = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_call);
+    return;
+  }
 
-    if (elapsed > std::chrono::milliseconds(100))
-    {  // 100ms超时
-      data_.jog_sig.store(false);
-      // printf("点动超时停止\n");
-    }
-    else
-    {
-      auto joint = data_.jog_joint.load();
+  auto current_mission = data_.current_mission.load();
+  switch (current_mission)
+  {
+    case CurrentMission::kJog: {
+      auto joint     = data_.jog_joint.load();
       auto direction = data_.jog_direction.load();
       jog_controller_->move(joint, direction);
-      // printf("点动已请求\n");
+      break;
     }
 
+    case CurrentMission::kReturnToZero: {
+      break;
+    }
+
+    default:
+      break;
   }
 }
 
 void ControllerThread::CSV_case()
 {
-  if (!defaultOpBehavior()) { return; }
+  if (!defaultOpBehavior())
+  {
+    return;
+  }
 }
 
 // CST 模式功能：补偿/阻抗
 void ControllerThread::CST_case()
 {
-  if (!defaultOpBehavior()) { return; }
-  if (data_.cst_test_enable.load()) { zero_force_->startSinTorque(); }
-
-  const bool impedance_enabled    = data_.impedance_enable.load();
-  const bool ca_impedance_enabled = data_.cartesian_impedance_enable.load();
-  const bool gravity_enabled      = data_.gravity_compensator_enable.load();
-  const bool friction_enabled     = data_.friction_compensator_enable.load();
-
-  auto reset_impendance_controller = [this]() {
-    robot_.reset();
-    for (auto i = 0; i < JOINT_SIZE; ++i)
-    {
-      data_.tau_impedance.at(i).store(0.0);
+  if (!defaultOpBehavior())
+  {
+    return;
+  }
+  
+  auto current_mission = data_.current_mission.load();
+  std::array<double, JOINT_SIZE> tau_gravity{0.0};
+  switch (current_mission)
+  {
+    case CurrentMission::kDrag: {
+      tau_gravity = zeroForceDrag();
+      break;
     }
-  };
 
-  // 关节阻抗控制
-  // if (impedance_enabled)
-  // {
-  //   if (!robot_)
-  //   {
-  //     robot_ = std::make_unique<Robot>(data_, robot_state_, robot_model_);
-  //     robot_->setDefaultBehavior();
-  //   }
-  //   if (!robot_->runJointImpedanceOnce())
-  //   {
-  //     data_.impedance_enable.store(false);
-  //     reset_impendance_controller();
-  //     spdlog::info("runJointImpedance ENDED by motion_cbk");
-  //   }
-  //   // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
-  // }
+    case CurrentMission::kJointImpedance: {
+      break;
+    }
 
-  // 笛卡尔阻抗控制
-  // if (ca_impedance_enabled)
-  // {
-  //   if (!robot_)
-  //   {
-  //     robot_ = std::make_unique<Robot>(data_, robot_state_, robot_model_);
-  //     robot_->setDefaultBehavior();
-  //     robot_state_.O_T_EE_c = robot_model_->getOTEE_ColumnMajor();
-  //   }
-  //   if (!robot_->runCartesianImpedanceOnce())
-  //   {
-  //     data_.cartesian_impedance_enable.store(false);
-  //     reset_impendance_controller();
-  //     spdlog::info("runCartesianImpedance ENDED by motion_cbk");
-  //   }
-  //   // spdlog::trace("tau_impedance0:{:.3f}", data_.tau_impedance.at(0).load());
-  // }
+    case CurrentMission::kCartImpedance: {
+      break;
+    }
 
-  // if (!impedance_enabled && !ca_impedance_enabled)
-  // {
-  //   if (robot_)
-  //   {
-  //     reset_impendance_controller();
-  //     spdlog::info("Impedance ENDED by user");
-  //   }
-  // }
+    default:
+      break;
+  }
 
-  // 重力补偿
-  // robot_model_->updateGravity(gravity_enabled);
+  std::array<double, JOINT_SIZE> tau_cmd{0.0};
+  for(auto i = 0; i<JOINT_SIZE; ++i)
+  {
+    tau_cmd.at(i) += tau_gravity.at(i);
+  }
 
-  // 摩擦力补偿
-  // if (friction_enabled && !impedance_enabled)
-  // {
-  //   if (impedance_enabled)
-  //   {
-  //     // zero_force_->frictionCompensatorForImpedance();
-  //     printf("TODO: controller_interface.cpp:66");
-  //   }
-  //   else
-  //   {
-  //     zero_force_->computeFriction();
-  //     const double f1 = data_.tau_friction.at(0).load();
-  //     const double f2 = data_.tau_friction.at(1).load();
-  //     const double f3 = data_.tau_friction.at(2).load();
-  //     const double f4 = data_.tau_friction.at(3).load();
-  //     if (fabs(f1 + f2 + f3 + f4) > 0.1) printf("tau_friction: %.3f  %.3f  %.3f  %.3f\n", f1, f2, f3, f4);
-  //   }
-  // }
-  // else
-  // {
-  //   for (auto i = 0; i < JOINT_SIZE; ++i)
-  //   {
-  //     data_.tau_friction.at(i).store(0.0);
-  //   }
-  // }
+  if (print_count == 0)
+  {
+    printf("tau_cmd:");
+    for (auto i = 0; i < tau_cmd.size(); ++i)
+    {
+      printf(" %.2f", tau_cmd.at(i));
+    }
+    printf("\n");
+  }
 
-  // 发送控制命令
-  // std::array<double, JOINT_SIZE> tau_out;
-  // for (auto i = 0; i < JOINT_SIZE; ++i)
-  // {
-  //   if (!data_.cst_test_is_runing.load())
-  //   {
-  //     const double tau_gravity_i    = data_.tau_gravity.at(i).load();
-  //     const double tau_friction_i   = data_.tau_friction.at(i).load();
-  //     const double tau_impendance_i = data_.tau_impedance.at(i).load();
+  sendTauCmd(tau_cmd);
 
-  //     tau_out.at(i) = tau_gravity_i + tau_friction_i + tau_impendance_i;
-  //   }
-  //   else
-  //   {
-  //     const double tau_test_i = data_.tau_test.at(i).load();
-  //     tau_out.at(i)           = tau_test_i;
-  //   }
-  // }
-  // sendControlCmd(tau_out);
+}
+
+const std::array<double, JOINT_SIZE> ControllerThread::zeroForceDrag()
+{
+  return robot_model_->gravity_14(data_.state);
 }
 
 inline bool ControllerThread::checkSignal()
@@ -342,11 +375,12 @@ inline void ControllerThread::update()
     spdlog::info("model_parameter_is_up_to_data");
   }
   updateModelPosition();
-
+  // spdlog::info("updateModelPosition()");
   updateRobotState();
+  // spdlog::info("updateRobotState()");
 }
 
-inline void ControllerThread::sendControlCmd(std::array<double, JOINT_SIZE> tau_cmd)
+inline void ControllerThread::sendTauCmd(std::array<double, JOINT_SIZE>& tau_cmd)
 {
   int write_idx = 1 - data_.hr_data.current_control_cmd.load();
 
@@ -370,18 +404,61 @@ inline void ControllerThread::sendControlCmd(std::array<double, JOINT_SIZE> tau_
   }
 
   // cout << endl;
-  data_.hr_data.control_cmd[write_idx].control_type = HumanoidRobotData::ControlType::kCST;
   data_.hr_data.current_control_cmd.store(write_idx);
 }
 
-// TODO 更新RobotState
 void ControllerThread::updateRobotState()
 {
   const auto buffer = data_.hr_data.data_buffers[data_.hr_data.current_data_buffer.load()];
+  const auto current_arm_mode = data_.current_arm_mode.load();
+  if(current_arm_mode == RobotArmMode::kDualArm)
+  {
   std::copy_n(buffer.q.begin(), 7, data_.state.right_arm.q.begin());
   std::copy_n(buffer.q.begin() + 7, 7, data_.state.left_arm.q.begin());
+
   std::copy_n(buffer.dq.begin(), 7, data_.state.right_arm.dq.begin());
   std::copy_n(buffer.dq.begin() + 7, 7, data_.state.left_arm.dq.begin());
+
+  std::copy_n(buffer.tau_motor.begin(), 7, data_.state.right_arm.tau_J.begin());
+  std::copy_n(buffer.tau_motor.begin() + 7, 7, data_.state.left_arm.tau_J.begin());
+
+  std::copy_n(buffer.tau.begin(), 7, data_.state.right_arm.tau_Js.begin());
+  std::copy_n(buffer.tau.begin() + 7, 7, data_.state.left_arm.tau_Js.begin());
+
+  std::copy_n(buffer.status_words.begin(), 7, data_.state.right_arm.status_word.begin());
+  std::copy_n(buffer.status_words.begin() + 7, 7, data_.state.left_arm.status_word.begin());
+
+  std::copy_n(buffer.mode_of_operation.begin(), 7, data_.state.right_arm.mode_of_operation.begin());
+  std::copy_n(buffer.mode_of_operation.begin() + 7, 7, data_.state.left_arm.mode_of_operation.begin());
+  }
+  else if (current_arm_mode == RobotArmMode::kLeftArmOnly)
+  {
+    std::copy_n(buffer.q.begin(), 7, data_.state.left_arm.q.begin());
+
+    std::copy_n(buffer.dq.begin(), 7, data_.state.left_arm.dq.begin());
+
+    std::copy_n(buffer.tau_motor.begin(), 7, data_.state.left_arm.tau_J.begin());
+
+    std::copy_n(buffer.tau.begin(), 7, data_.state.left_arm.tau_Js.begin());
+
+    std::copy_n(buffer.status_words.begin(), 7, data_.state.left_arm.status_word.begin());
+
+    std::copy_n(buffer.mode_of_operation.begin(), 7, data_.state.left_arm.mode_of_operation.begin());
+  }
+  else if (current_arm_mode == RobotArmMode::kRightArmOnly)
+  {
+    std::copy_n(buffer.q.begin(), 7, data_.state.right_arm.q.begin());
+
+    std::copy_n(buffer.dq.begin(), 7, data_.state.right_arm.dq.begin());
+
+    std::copy_n(buffer.tau_motor.begin(), 7, data_.state.right_arm.tau_J.begin());
+
+    std::copy_n(buffer.tau.begin(), 7, data_.state.right_arm.tau_Js.begin());
+
+    std::copy_n(buffer.status_words.begin(), 7, data_.state.right_arm.status_word.begin());
+
+    std::copy_n(buffer.mode_of_operation.begin(), 7, data_.state.right_arm.mode_of_operation.begin());
+  }
 }
 
 // TODO
@@ -395,8 +472,8 @@ void ControllerThread::updateModelPosition()
   //   q_out.at(i) = q.at(i) - controller_data.q_zero.at(i).load();
   // }
 
-  // printf("ControllerThread::updateModelPosition  q_zero0:%.3f, q_out0:%.3f\n",
-  // controller_data.q_zero.at(0).load(), q_out.at(0));
+  // printf("ControllerThread::updateModelPosition  q_zero0:%.3f, q_out0:%.3f\n", controller_data.q_zero.at(0).load(),
+  // q_out.at(0));
 
   // robot_model_->updateJoints(q_out);
 }
@@ -404,7 +481,10 @@ void ControllerThread::updateModelPosition()
 std::string ControllerThread::readUrdfFile(const std::string& filepath)
 {
   std::ifstream file(filepath);
-  if (!file.is_open()) { throw std::runtime_error("无法打开URDF文件: " + filepath); }
+  if (!file.is_open())
+  {
+    throw std::runtime_error("无法打开URDF文件: " + filepath);
+  }
 
   std::stringstream buffer;
   buffer << file.rdbuf();

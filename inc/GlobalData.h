@@ -37,25 +37,25 @@ class GlobalData {
   // 数据区访问接口
   // 高频数据区 (1000Hz) - 不使用互斥锁以保证实时性能
   struct HighFreqData {
-    double targetPositions[NUM_OF_JOINTS];     // 目标位置
-    double targetVelocity[NUM_OF_JOINTS];      // 目标速度
-    double targetAcceleration[NUM_OF_JOINTS];  // 目标加速度
+    double targetPositions[MAX_NUM_OF_JOINTS];     // 目标位置
+    double targetVelocity[MAX_NUM_OF_JOINTS];      // 目标速度
+    double targetAcceleration[MAX_NUM_OF_JOINTS];  // 目标加速度
     double timestamp;                          // 时间戳
 
     std::chrono::steady_clock::time_point start_time;
 
-    std::array<double, NUM_OF_JOINTS> target_pos_rad;
-    std::array<double, NUM_OF_JOINTS> target_vel_rad;
-    std::array<double, NUM_OF_JOINTS> target_acc_rad;
+    std::array<double, MAX_NUM_OF_JOINTS> target_pos_rad;
+    std::array<double, MAX_NUM_OF_JOINTS> target_vel_rad;
+    std::array<double, MAX_NUM_OF_JOINTS> target_acc_rad;
 
     std::atomic<uint32_t> sequenceId{0};  // 数据序列号
     std::atomic<bool> dataReady{false};   // 数据就绪标志
 
     // 线程安全的更新方法
-    void updateData(const double positions[NUM_OF_JOINTS], const double velocities[NUM_OF_JOINTS],
-                    const double accelerations[NUM_OF_JOINTS], double time)
+    void updateData(const double positions[MAX_NUM_OF_JOINTS], const double velocities[MAX_NUM_OF_JOINTS],
+                    const double accelerations[MAX_NUM_OF_JOINTS], double time)
     {
-      for (int i = 0; i < NUM_OF_JOINTS; ++i)
+      for (int i = 0; i < MAX_NUM_OF_JOINTS; ++i)
       {
         targetPositions[i]    = positions[i];
         targetVelocity[i]     = velocities[i];
@@ -67,13 +67,13 @@ class GlobalData {
     }
 
     // 线程安全的读取方法
-    bool getData(double positions[NUM_OF_JOINTS], double velocities[NUM_OF_JOINTS], double accelerations[NUM_OF_JOINTS],
+    bool getData(double positions[MAX_NUM_OF_JOINTS], double velocities[MAX_NUM_OF_JOINTS], double accelerations[MAX_NUM_OF_JOINTS],
                  double &time, uint32_t &lastSeqId)
     {
       if (!dataReady.load() || sequenceId.load() == lastSeqId)
         return false;
 
-      for (int i = 0; i < NUM_OF_JOINTS; ++i)
+      for (int i = 0; i < MAX_NUM_OF_JOINTS; ++i)
       {
         positions[i]     = targetPositions[i];
         velocities[i]    = targetVelocity[i];
@@ -173,17 +173,17 @@ class GlobalData {
     };
 
     // 存储所有关节显示数据的数组
-    std::array<JointDataDisplay, NUM_OF_JOINTS> joint_data_display;
+    std::array<JointDataDisplay, MAX_NUM_OF_JOINTS> joint_data_display;
 
     // 批量更新所有关节数据
-    void updateAllJointData(const std::array<JointDataDisplay, NUM_OF_JOINTS> &data)
+    void updateAllJointData(const std::array<JointDataDisplay, MAX_NUM_OF_JOINTS> &data)
     {
       std::lock_guard<std::mutex> lock(mid_mutex);
       joint_data_display = data;
     }
 
     // 获取所有关节数据（用于界面显示）
-    std::array<JointDataDisplay, NUM_OF_JOINTS> getAllJointData() const
+    std::array<JointDataDisplay, MAX_NUM_OF_JOINTS> getAllJointData() const
     {
       std::lock_guard<std::mutex> lock(mid_mutex);
       return joint_data_display;
@@ -193,7 +193,7 @@ class GlobalData {
     void updateJointData(int index, const JointDataDisplay &data)
     {
       std::lock_guard<std::mutex> lock(mid_mutex);
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         joint_data_display[index] = data;
       }
@@ -203,7 +203,7 @@ class GlobalData {
     JointDataDisplay getJointData(int index) const
     {
       std::lock_guard<std::mutex> lock(mid_mutex);
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         return joint_data_display[index];
       }
@@ -217,9 +217,9 @@ class GlobalData {
     mutable std::mutex low_mutex;  // 低频互斥锁
 
     std::atomic<OP_MODE> m_mode{CSP_Mode};                                   // 运行模式
-    std::array<std::atomic<int32_t>, NUM_OF_JOINTS> slider_target_position;  // 滑块目标位置
-    std::array<std::atomic<bool>, NUM_OF_JOINTS> slider_position_updated;    // 滑块位置更新状态
-    std::array<bool, NUM_OF_JOINTS> joint_control_status;
+    std::array<std::atomic<int32_t>, MAX_NUM_OF_JOINTS> slider_target_position;  // 滑块目标位置
+    std::array<std::atomic<bool>, MAX_NUM_OF_JOINTS> slider_position_updated;    // 滑块位置更新状态
+    std::array<bool, MAX_NUM_OF_JOINTS> joint_control_status;
 
     std::atomic<EnableState> m_enable_state{EnableState::DISABLED};  // 使能状态
 
@@ -235,7 +235,7 @@ class GlobalData {
 
     // 正弦波测试控制相关
     std::atomic<bool> m_torqueTestEnabled{false};                  // 正弦波测试启用标志
-    std::array<std::atomic<double>, NUM_OF_JOINTS> m_torqueValue;  // 正弦波幅度
+    std::array<std::atomic<double>, MAX_NUM_OF_JOINTS> m_torqueValue;  // 正弦波幅度
 
     // 正弦波测试控制函数
     bool isSinusoidalTestEnabled() const { return m_sinusoidalTestEnabled.load(); }
@@ -246,7 +246,7 @@ class GlobalData {
 
     void setSinusoidalTestJointId(int jointId)
     {
-      if (jointId >= 0 && jointId < NUM_OF_JOINTS)
+      if (jointId >= 0 && jointId < MAX_NUM_OF_JOINTS)
       {
         m_sinusoidalTestJointId.store(jointId);
       }
@@ -273,12 +273,12 @@ class GlobalData {
 
     void incrementReturnToZeroCounter() { m_returnToZeroCycleCounter.fetch_add(1); }
 
-    std::array<std::atomic<int32_t>, NUM_OF_JOINTS> m_OriginalPositions;
+    std::array<std::atomic<int32_t>, MAX_NUM_OF_JOINTS> m_OriginalPositions;
 
     // 添加相关函数声明
     void setOriginnalPosition(int jointId, int32_t position)
     {
-      if (jointId >= 0 && jointId < NUM_OF_JOINTS)
+      if (jointId >= 0 && jointId < MAX_NUM_OF_JOINTS)
       {
         m_OriginalPositions[jointId].store(position);
       }
@@ -286,7 +286,7 @@ class GlobalData {
 
     int32_t getOriginnalPosition(int jointId) const
     {
-      if (jointId >= 0 && jointId < NUM_OF_JOINTS)
+      if (jointId >= 0 && jointId < MAX_NUM_OF_JOINTS)
       {
         return m_OriginalPositions[jointId].load();
       }
@@ -313,9 +313,9 @@ class GlobalData {
 
     // 关节参数存储
     struct JointParamsData {
-      std::array<std::atomic<int>, NUM_OF_JOINTS> offset;
-      std::array<std::atomic<int>, NUM_OF_JOINTS> ratio;
-      std::array<std::atomic<bool>, NUM_OF_JOINTS> round_flag;
+      std::array<std::atomic<int>, MAX_NUM_OF_JOINTS> offset;
+      std::array<std::atomic<int>, MAX_NUM_OF_JOINTS> ratio;
+      std::array<std::atomic<bool>, MAX_NUM_OF_JOINTS> round_flag;
 
       JointParamsData()
       {
@@ -333,7 +333,7 @@ class GlobalData {
     // 关节参数操作函数
     void setJointParam(int index, int offset, int ratio, bool round_flag)
     {
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         m_joint_params.offset[index].store(offset);
         m_joint_params.ratio[index].store(ratio);
@@ -343,7 +343,7 @@ class GlobalData {
 
     int getJointOffset(int index) const
     {
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         return m_joint_params.offset[index].load();
       }
@@ -352,7 +352,7 @@ class GlobalData {
 
     int getJointRatio(int index) const
     {
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         return m_joint_params.ratio[index].load();
       }
@@ -361,7 +361,7 @@ class GlobalData {
 
     bool getJointRoundFlag(int index) const
     {
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         return m_joint_params.round_flag[index].load();
       }
@@ -370,8 +370,8 @@ class GlobalData {
 
     // 滑块数据的构造函数，用于正确初始化原子数组
     struct SliderData {
-      std::array<std::atomic<int32_t>, NUM_OF_JOINTS> slider_target_position;
-      std::array<std::atomic<bool>, NUM_OF_JOINTS> slider_position_updated;
+      std::array<std::atomic<int32_t>, MAX_NUM_OF_JOINTS> slider_target_position;
+      std::array<std::atomic<bool>, MAX_NUM_OF_JOINTS> slider_position_updated;
 
       SliderData()
       {
@@ -390,7 +390,7 @@ class GlobalData {
 
     void setSliderTargetPosition(int motor_index, int32_t position)
     {
-      if (motor_index >= 0 && motor_index < NUM_OF_JOINTS)
+      if (motor_index >= 0 && motor_index < MAX_NUM_OF_JOINTS)
       {
         slider_target_position[motor_index].store(position);
         slider_position_updated[motor_index].store(true);
@@ -399,7 +399,7 @@ class GlobalData {
 
     bool getSliderPositionUpdatedStatus(int index) const
     {
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         return slider_position_updated[index].load();
       }
@@ -407,7 +407,7 @@ class GlobalData {
     }
     int32_t getSliderTargetPosition(int index) const
     {
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         return slider_target_position[index].load();
       }
@@ -415,7 +415,7 @@ class GlobalData {
     }
     void setSliderPositionUpdatedStatus(int index, bool status)
     {
-      if (index >= 0 && index < NUM_OF_JOINTS)
+      if (index >= 0 && index < MAX_NUM_OF_JOINTS)
       {
         slider_position_updated[index].store(status);
       }
