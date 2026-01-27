@@ -61,7 +61,7 @@ slaves: #双臂脖子双手整机 (右臂+右手+左臂+左手+脖子)
     
   - position: 8
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00005002
     name: "Device5002"
     need_dc: true
@@ -123,7 +123,7 @@ slaves: #双臂脖子双手整机 (右臂+右手+左臂+左手+脖子)
     
   - position: 17
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00005002
     name: "Device5002"
     need_dc: true
@@ -145,7 +145,7 @@ slaves: #双臂脖子双手整机 (右臂+右手+左臂+左手+脖子)
 old neck:    
   - position: 18
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00005001
     name: "ZDL-Robotics PowerA"
 
@@ -166,7 +166,7 @@ old neck:
  
   # - position: 6
   #   alias: 0
-  #   vendor_id: 0x000004d8
+  #   vendor_id: 0x0000116d
   #   product_code: 0x00005002
   #   name: "Device5002"
   #   need_dc: true

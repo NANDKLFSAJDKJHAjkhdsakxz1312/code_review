@@ -5,7 +5,7 @@
 
 #include "controller/controller_data.h"
 #include "controller/robot_model_base.h"
-#include "controller/robot_state.h"
+#include <controller/include/robot_state.h> 
 
 namespace controller {
 
@@ -14,20 +14,8 @@ class SelfRobotModel : public RobotModelBase {
   explicit SelfRobotModel(ControllerData& data);
   ~SelfRobotModel() = default;
 
-  // F1
-  std::array<double, 7> gravity_7(RobotState& s,
-                                const std::array<double, 3>& gravity_earth = {{0., 0., -9.81}}
-                               ) noexcept override
-  {
-    std::array<double, 7> output = {0.0};
-
-    // gravity(s.q, gravity_earth, s.m_total, s.F_x_Ctotal, output);
-
-    return output;
-  };  // fan gravity
-
   // F1B
-  std::array<double, 14> gravity_14(RobotState& s,
+  std::array<double, 14> gravity(RobotState& s,
                                  const std::array<double, 3>& gravity_earth = {
                                      {0., 0., -9.81}}) noexcept override
   {

@@ -2,6 +2,27 @@
     "version": 3,
     "configurePresets": [
         {
+            "name": "local-build",
+            "displayName": "wanghuo local-build",
+            "description": "wanghuo local-build",
+            "generator": "Unix Makefiles",
+            "binaryDir": "${sourceDir}/build",
+            "cacheVariables": {
+                "CMAKE_EXE_LINKER_FLAGS": "-Wl,-rpath-link,/home/root/software/boost_1.85.0_install/lib -Wl,-rpath-link,/home/root/software/console_bridge1.0.2_install/lib64 -Wl,-rpath-link,/home/root/software/urdfdom5.0.4_install/lib64",
+                "CMAKE_SHARED_LINKER_FLAGS": "-Wl,-rpath-link,/home/root/software/boost_1.85.0_install/lib -Wl,-rpath-link,/home/root/software/console_bridge1.0.2_install/lib64 -Wl,-rpath-link,/home/root/software/urdfdom5.0.4_install/lib64",
+                "Eigen3_DIR": "/home/root/software/eigen340_install/share/eigen3/cmake",
+                "spdlog_DIR": "/home/root/software/spdlog1.16.0_install/lib64/cmake/spdlog",
+                "yaml-cpp_DIR": "/home/root/software/yaml-cpp_0.70_install/lib64/cmake/yaml-cpp",
+                "pinocchio_DIR": "/home/root/software/pinocchio380_install/lib64/cmake/pinocchio",
+                "urdfdom_headers_DIR": "/home/root/software/urdfdom_headers2.0.2_install/lib64/urdfdom_headers/cmake",
+                "urdfdom_DIR": "/home/root/software/urdfdom5.0.4_install/lib64/urdfdom/cmake",
+                "EtherCAT_DIR": "/home/root/software/ethercat_igh1.6_install/lib/cmake/ethercat",
+                "EtherCAT_INCLUDE_DIR": "/home/root/software/ethercat_igh1.6_install/include",
+                "EtherCAT_LIBRARY": "/home/root/software/ethercat_igh1.6_install/lib/libethercat.so.1.2.0"
+            },
+            "environment": {}
+        },
+        {
             "name": "armv8a-cross",
             "displayName": "ARMv8a Cross Compile",
             "description": "Cross compile for ARMv8a target",
@@ -36,7 +57,7 @@
                 "yaml-cpp_DIR": "/home/root/software/yaml-cpp_0.70_install/lib64/cmake/yaml-cpp",
                 "pinocchio_DIR": "/home/root/software/pinocchio380_install/lib64/cmake/pinocchio",
                 "urdfdom_headers_DIR": "/home/root/software/urdfdom_headers2.0.2_install/lib64/urdfdom_headers/cmake",
-                "urdfdom_DIR" : "/home/root/software/urdfdom5.0.4_install/lib64/urdfdom/cmake",
+                "urdfdom_DIR": "/home/root/software/urdfdom5.0.4_install/lib64/urdfdom/cmake",
                 "EtherCAT_DIR": "/home/root/software/ethercat_igh1.6_install/lib/cmake/ethercat",
                 "EtherCAT_INCLUDE_DIR": "/home/root/software/ethercat_igh1.6_install/include",
                 "EtherCAT_LIBRARY": "/home/root/software/ethercat_igh1.6_install/lib/libethercat.so.1.2.0"
@@ -54,11 +75,19 @@
     ],
     "buildPresets": [
         {
+            "name": "local-build",
+            "configurePreset": "local-build",
+            "displayName": "local-build",
+            "description": "local-build",
+            "jobs": 4
+        },
+        {
             "name": "armv8a-release",
             "configurePreset": "armv8a-cross",
             "displayName": "Build ARMv8a Release",
             "description": "Build with optimizations for ARMv8a",
             "jobs": 6
         }
+
     ]
 }

@@ -6,49 +6,42 @@ master:
 slaves:
   - position: 0
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00009001
     name: "ZDL-Robotics Driver"
     need_dc: true
 
   - position: 1
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00009002
     name: "ZDL-Robotics HUB"
     need_dc: true
 
   - position: 2
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00009001
     name: "ZDL-Robotics Driver"
     need_dc: true
 
   - position: 3
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00009002
     name: "ZDL-Robotics HUB"
     need_dc: true
 
   - position: 4
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00009001
     name: "ZDL-Robotics Driver"
     need_dc: true
 
   - position: 5
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00009002
     name: "ZDL-Robotics HUB"
     need_dc: true
-
-  # - position: 6
-  #   alias: 0
-  #   vendor_id: 0x000004d8
-  #   product_code: 0x00005002
-  #   name: "Device5002"
-  #   need_dc: true

@@ -3,7 +3,7 @@
 #include <array>
 #include <string>
 
-#include "controller/robot_state.h"
+#include <controller/include/robot_state.h> 
 
 namespace controller {
 
@@ -25,13 +25,8 @@ class RobotModelBase {
  public:
   virtual ~RobotModelBase() = default;
 
-  // F1A
-  virtual std::array<double, 7> gravity_7(RobotState& s,
-                                          const std::array<double, 3>& gravity_earth = {
-                                              {0., 0., -9.81}}) noexcept = 0;
-
   // F1B
-  virtual std::array<double, 14> gravity_14(RobotState& s,
+  virtual std::array<double, 14> gravity(RobotState& s,
                                             const std::array<double, 3>& gravity_earth = {
                                                 {0., 0., -9.81}}) noexcept = 0;
 

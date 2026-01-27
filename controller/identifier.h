@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "GlobalData.h"
+#include "controller/device/GlobalData.h"
 namespace controller {
 
 constexpr int JOINT_COUNTS = 7;

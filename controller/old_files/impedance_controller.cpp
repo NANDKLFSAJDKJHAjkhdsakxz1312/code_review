@@ -11,38 +11,37 @@
 #include "controller/control_loop.h"
 #include "controller/message.h"
 #include "controller/rate_limiting.h"
-#include "controller/robot_state.h"
 
 namespace controller {
 
-Robot::Robot(ControllerData& data, std::unique_ptr<RobotModelBase>& robot_model)
-    : data_(data), robot_state_(data_.state), robot_model_(robot_model)
+Robot::Robot(RobotStateLocal& state, std::unique_ptr<RobotModelBase>& robot_model):
+    local_state_(state), robot_model_(robot_model)
 {
   if (JOINT_SIZE != 14)
   {
     printf("impedance_controller.cpp: Robot::Robot ERROR\n");
   }
 
-  for (auto i = 0; i < 7; ++i)
-  {
-    joint_k_gains_.at(i)     = data_.right_arm.joint_k_gains.at(i).load();
-    joint_k_gains_.at(i + 7) = data_.left_arm.joint_k_gains.at(i).load();
-    joint_d_gains_.at(i)     = data_.right_arm.joint_d_gains.at(i).load();
-    joint_d_gains_.at(i + 7) = data_.left_arm.joint_d_gains.at(i).load();
-  }
+  // for (auto i = 0; i < 7; ++i)
+  // {
+  //   joint_k_gains_.at(i)     = data_.right_arm.joint_k_gains.at(i).load();
+  //   joint_k_gains_.at(i + 7) = data_.left_arm.joint_k_gains.at(i).load();
+  //   joint_d_gains_.at(i)     = data_.right_arm.joint_d_gains.at(i).load();
+  //   joint_d_gains_.at(i + 7) = data_.left_arm.joint_d_gains.at(i).load();
+  // }
 
   left_stiffness_  = Eigen::Matrix<double, 6, 6>::Zero();
   left_damping_    = Eigen::Matrix<double, 6, 6>::Zero();
   right_stiffness_ = Eigen::Matrix<double, 6, 6>::Zero();
   right_damping_   = Eigen::Matrix<double, 6, 6>::Zero();
 
-  for (auto i = 0; i < 6; ++i)
-  {
-    left_stiffness_(i, i)  = data_.left_arm.cartesian_k_gains[i].load();
-    left_damping_(i, i)    = data_.left_arm.cartesian_d_gains[i].load();
-    right_stiffness_(i, i) = data_.right_arm.cartesian_k_gains[i].load();
-    right_damping_(i, i)   = data_.right_arm.cartesian_d_gains[i].load();
-  }
+  // for (auto i = 0; i < 6; ++i)
+  // {
+  //   left_stiffness_(i, i)  = data_.left_arm.cartesian_k_gains[i].load();
+  //   left_damping_(i, i)    = data_.left_arm.cartesian_d_gains[i].load();
+  //   right_stiffness_(i, i) = data_.right_arm.cartesian_k_gains[i].load();
+  //   right_damping_(i, i)   = data_.right_arm.cartesian_d_gains[i].load();
+  // }
   spdlog::info("ImpendanceController 构造完成");
 }
 
@@ -60,8 +59,8 @@ std::string Robot::readUrdfFile(const std::string& filepath)
   return buffer.str();
 }
 
-void Robot::control(std::function<Torques(RobotState&, Duration)> control_callback,
-                    std::function<CartesianPose(RobotState&, Duration)> motion_generator_callback,
+void Robot::control(std::function<Torques(RobotStateLocal&, Duration)> control_callback,
+                    std::function<CartesianPose(RobotStateLocal&, Duration)> motion_generator_callback,
                     bool limit_rate,
                     double cutoff_frequency)
 {
@@ -89,15 +88,15 @@ void Robot::control(std::function<Torques(RobotState&, Duration)> control_callba
   runing_time_ = 0.0;
   ControlLoop<CartesianPose> loop(std::move(control_callback),
                                   std::move(motion_generator_callback),
-                                  data_,
+                                  local_state_,
                                   limit_rate,
                                   cutoff_frequency);
 
   loop.run();
 };
 
-void Robot::control(std::function<Torques(RobotState&, Duration)> control_callback,
-                    std::function<JointVelocities(RobotState&, Duration)> motion_generator_callback,
+void Robot::control(std::function<Torques(RobotStateLocal&, Duration)> control_callback,
+                    std::function<JointVelocities(RobotStateLocal&, Duration)> motion_generator_callback,
                     bool limit_rate,
                     double cutoff_frequency)
 {
@@ -125,14 +124,14 @@ void Robot::control(std::function<Torques(RobotState&, Duration)> control_callba
   runing_time_ = 0.0;
   ControlLoop<JointVelocities> loop(std::move(control_callback),
                                     std::move(motion_generator_callback),
-                                    data_,
+                                    local_state_,
                                     limit_rate,
                                     cutoff_frequency);
 
   loop.run();
 };
 
-std::array<double, 42> Robot::zeroJacobian(Frame frame, const RobotState& robot_state) const
+std::array<double, 42> Robot::zeroJacobian(Frame frame, const RobotStateLocal& robot_state) const
 {
   return zeroJacobian(frame,
                       robot_state.right_arm.q,
@@ -227,7 +226,7 @@ void Robot::setModelParam(std::array<double, 7> m, std::array<double, 7> rx)
 //   cout << "damping:\n" << damping_ << "\n";
 // }
 
-CartesianPose Robot::cartesianPoseMotionGenerator(const RobotState& state, Duration period)
+CartesianPose Robot::cartesianPoseMotionGenerator(const RobotStateLocal& state, Duration period)
 {
   runing_time_ += period.toSec();
 
@@ -253,7 +252,7 @@ CartesianPose Robot::cartesianPoseMotionGenerator(const RobotState& state, Durat
 }
 
 // mark Robot::cartesianImpedanceController
-Torques Robot::cartesianImpedanceController(const RobotState& state, Duration period)
+Torques Robot::cartesianImpedanceController(const RobotStateLocal& state, Duration period)
 {
   std::cout << std::fixed << std::setprecision(3);
   auto get_cartesian_tau = [&](const std::array<double, 7>& q_array,
@@ -352,13 +351,15 @@ Torques Robot::cartesianImpedanceController(const RobotState& state, Duration pe
   return tau_d_array;
 }
 
-Torques Robot::jointImpedanceController(RobotState& state, Duration period)
+Torques Robot::jointImpedanceController(RobotStateLocal& state, Duration period)
 {
   std::array<double, 14> tau_d_calculated{0.0};
 
-  const auto current = data_.getCurrentStatusMapped();
-
-  std::array<double, 14> q_d;
+  std::array<double, 14> q, dq, q_d;
+  std::copy_n(state.left_arm.q.begin(), 7, q.begin());
+  std::copy_n(state.right_arm.q.begin(), 7, q.begin() + 7);
+  std::copy_n(state.left_arm.dq.begin(), 7, dq.begin());
+  std::copy_n(state.right_arm.dq.begin(), 7, dq.begin() + 7);
   std::copy_n(state.left_arm.q_d.begin(), 7, q_d.begin());
   std::copy_n(state.right_arm.q_d.begin(), 7, q_d.begin() + 7);
 
@@ -366,8 +367,8 @@ Torques Robot::jointImpedanceController(RobotState& state, Duration period)
   {
     const auto k           = joint_k_gains_.at(i);
     const auto d           = joint_d_gains_.at(i);
-    const auto delta_q     = q_d.at(i) - current.q.at(i);
-    tau_d_calculated.at(i) = k * delta_q - d * current.dq.at(i);
+    const auto delta_q     = q_d.at(i) - q.at(i);
+    tau_d_calculated.at(i) = k * delta_q - d * dq.at(i);
   }
 
   return tau_d_calculated;
@@ -378,14 +379,14 @@ bool Robot::runJointImpedanceOnce()
   if (!current_loop_ptr_)
   {
     auto control_cbk = getJointImpedanceControllerCallback();
-    std::function<JointVelocities(const RobotState&, Duration)> motion_cbk =
-        [this](const RobotState&, Duration period) -> JointVelocities {
+    std::function<JointVelocities(const RobotStateLocal&, Duration)> motion_cbk =
+        [this](const RobotStateLocal&, Duration period) -> JointVelocities {
       runing_time_ += period.toSec();
-      if (data_.current_mission != CurrentMission::kJointImpedance)
-      {
-        JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
-        return MotionFinished(j);
-      }
+      // if (local_state_.current_mission != CurrentMission::kJointImpedance)
+      // {
+      //   JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+      //   return MotionFinished(j);
+      // }
       return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
     };
 
@@ -393,7 +394,7 @@ bool Robot::runJointImpedanceOnce()
     double cutoff_frequency = kDefaultCutoffFrequency;
     current_loop_ptr_       = std::make_unique<ControlLoop<JointVelocities>>(control_cbk,
                                                                        motion_cbk,
-                                                                       data_,
+                                                                       local_state_,
                                                                        limit_rate,
                                                                        cutoff_frequency);
     spdlog::info("current_loop_ptr_ set as JointVelocities");
@@ -407,14 +408,14 @@ bool Robot::runCartesianImpedanceOnce()
   if (!current_loop_ptr_)
   {
     auto control_cbk = getCartesianImpedanceControllerCallback();
-    std::function<JointVelocities(const RobotState&, Duration)> motion_cbk =
-        [this](const RobotState&, Duration period) -> JointVelocities {
+    std::function<JointVelocities(const RobotStateLocal&, Duration)> motion_cbk =
+        [this](const RobotStateLocal&, Duration period) -> JointVelocities {
       runing_time_ += period.toSec();
-      if (!data_.cartesian_impedance_enable.load())
-      {
-        JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
-        return MotionFinished(j);
-      }
+      // if (!data_.cartesian_impedance_enable.load())
+      // {
+      //   JointVelocities j({0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0});
+      //   return MotionFinished(j);
+      // }
       return {{0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0}};
     };
 
@@ -423,7 +424,7 @@ bool Robot::runCartesianImpedanceOnce()
 
     current_loop_ptr_ = std::make_unique<ControlLoop<JointVelocities>>(control_cbk,
                                                                        motion_cbk,
-                                                                       data_,
+                                                                       local_state_,
                                                                        limit_rate,
                                                                        cutoff_frequency);
     spdlog::info("current_loop_ptr_ set as JointVelocities");

@@ -8,6 +8,8 @@ static const size_t NUM_OF_DUAL_ARMS_JOINTS = 14;
 struct HumanoidRobotData {
   enum class ControlType { kNotEnable, kCSP, kCSV, kCST, kHoming };
 
+  enum class CurrentArmMode { kDualArm, kLeftArmOnly, kRightArmOnly };
+  
   struct RealtimeData {
     bool has_data     = false;
     long long time_ms = 0;
@@ -34,6 +36,7 @@ struct HumanoidRobotData {
     std::atomic<bool> enable_req{false};
     std::atomic<ControlType> control_type{ControlType::kNotEnable};
     std::atomic<bool> hardware_ready{false};
+    std::atomic<CurrentArmMode> current_arm_mode{CurrentArmMode::kDualArm};
   }state_cmd;
 
   std::array<RealtimeData, 2> data_buffers;

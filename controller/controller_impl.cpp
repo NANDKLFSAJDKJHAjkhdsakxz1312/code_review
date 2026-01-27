@@ -2,7 +2,7 @@
 
 #include <spdlog/spdlog.h>
 
-#include "controller/controller_api.h"
+#include "controller/include/controller_api.h"
 
 namespace controller {
 
@@ -50,28 +50,18 @@ inline const bool Controller::checkIdel() const
 
 void Controller::emergencyStop()
 {
-  data_.hr_data.state_cmd.control_type.store(HumanoidRobotData::ControlType::kNotEnable);
-  data_.current_mission.store(CurrentMission::kUnavailable);
-  data_.state.current_misiion = CurrentMission::kUnavailable;
-
-  data_.current_mode.store(CurrentModeLocal::kNotReady);
-  data_.state.current_mode = CurrentMode::kNotStart;
-
-  data_.state.current_errors = RobotError::kEmergencyStop;
-
-  data_.controller_end_flg.store(true);
+  data_.e_stop_sig.store(true);
 }
 
-void Controller::start(RobotArmMode mode)
+void Controller::start(StartConfig config)
 {
   if (data_.current_mode.load() == CurrentModeLocal::kNotReady)
   {
-    data_.current_arm_mode.store(mode);
+    data_.current_arm_mode.store(config.arm_mode);
+    data_.config = config;
     data_.start_sig.store(true);
-    data_.state.left_arm  = RobotState::ArmState{};
-    data_.state.right_arm = RobotState::ArmState{};
 
-    spdlog::info("启动信号已发送，臂型选择：{}", static_cast<int>(mode));
+    spdlog::info("启动信号已发送，臂型选择：{}", static_cast<int>(config.arm_mode));
   }
   else
   {
@@ -81,14 +71,14 @@ void Controller::start(RobotArmMode mode)
 
 void Controller::stop()
 {
-  if (data_.current_mode.load() != CurrentModeLocal::kNotReady)
+  if (data_.current_mode.load() == CurrentModeLocal::kNotEnable)
   {
     data_.stop_sig.store(true);
     spdlog::info("停止信号已发送");
   }
   else
   {
-    spdlog::warn("已停止，请勿重复发送停止信号");
+    spdlog::warn("当前状态禁止发送停止信号");
   }
 }
 
@@ -133,12 +123,23 @@ bool Controller::enable(const RequestMode mode)
 
 void Controller::disable()
 {
-  auto main_case = [&]() { data_.disable_flg.store(true); };
+  auto main_case = [&]() {
+    data_.disable_flg.store(true);
+    data_.mission_start_sig.store(false);
+    data_.cartesian_impedance_enable.store(false);
+    data_.joint_impedance_enable.store(false);
+  };
 
   auto current_mode = data_.current_mode.load();
   switch (current_mode)
   {
-    default:
+    case CurrentModeLocal::kCSP:
+      main_case();
+      break;
+    case CurrentModeLocal::kCSV:
+      main_case();
+      break;
+    case CurrentModeLocal::kCST:
       main_case();
       break;
   }
@@ -169,21 +170,26 @@ void Controller::setZeroPosition()
   }
 }
 
-void Controller::setEndEffector() {}
-
-void Controller::setDistanceBetweenArm(const double dis) {}
-
-void Controller::setCollisionBehavior() {}
-
 const bool Controller::runCycleJointMotion(JointPositionsFunction motion_generator_callback)
 {
+  if (data_.current_mode != CurrentModeLocal::kCSP)
+  {
+    printf("非CSP模式!!");
+    return false;
+  }
   if (!checkIdel())
   {
     return false;
   }
+
   std::atomic_store(&data_.joint_positions_callback_,
                     std::make_shared<JointPositionsFunction>(motion_generator_callback));
-  return false;
+
+  data_.mission_start_sig.store(true);
+  data_.current_mission.store(CurrentMission::kUserCSP);
+
+  data_.user_csp_sig.store(true);
+  return true;
 }
 
 // const bool Controller::runCycleJointVelocities(JointVelocitiesFunction vel_generator_callback)
@@ -191,14 +197,24 @@ const bool Controller::runCycleJointMotion(JointPositionsFunction motion_generat
 //   return false;
 // }
 
-const bool Controller::runCycleForce(TorquesFunction control_callback)
+const bool Controller::runCycleTorque(TorquesFunction control_callback)
 {
+  if (data_.current_mode != CurrentModeLocal::kCST)
+  {
+    printf("非CST模式!!");
+    return false;
+  }
   if (!checkIdel())
   {
     return false;
   }
   std::atomic_store(&data_.torques_callback_, std::make_shared<TorquesFunction>(control_callback));
-  return false;
+
+  data_.mission_start_sig.store(true);
+  data_.current_mission.store(CurrentMission::kUserCST);
+
+  data_.user_cst_sig.store(true);
+  return true;
 }
 
 // const bool Controller::runTargetJointMotion(const std::array<double, 7> q_goal, const double vel)
@@ -214,43 +230,41 @@ const void Controller::setZeroForceDrag(bool status)
 
 const bool Controller::runJointImpedance(const JointImpedanceParameter& p)
 {
-  if (!checkIdel())
+  const auto current_mission = data_.current_mission.load();
+  if (current_mission != CurrentMission::kIdle && current_mission != CurrentMission::kDrag)
   {
+    spdlog::warn("非空闲/拖动状态，禁止设置");
     return false;
   }
 
-  for (auto i = 0; i < 7; ++i)
-  {
-    data_.left_arm.joint_k_gains.at(i) = p.left_arm_stiffness.at(i);  // 刚度 → k_gains
-    data_.left_arm.joint_d_gains.at(i) = p.left_arm_damping.at(i);    // 阻尼 → d_gains
+  data_.left_arm.joint_k_gains  = p.left_arm_stiffness;   // 刚度 → k_gains
+  data_.left_arm.joint_d_gains  = p.left_arm_damping;     // 阻尼 → d_gains
+  data_.right_arm.joint_k_gains = p.right_arm_stiffness;  // 刚度 → k_gains
+  data_.right_arm.joint_d_gains = p.right_arm_damping;    // 阻尼 → d_gains
 
-    data_.right_arm.joint_k_gains.at(i) = p.right_arm_stiffness.at(i);  // 刚度 → k_gains
-    data_.right_arm.joint_d_gains.at(i) = p.right_arm_damping.at(i);    // 阻尼 → d_gains
-  }
-
+  data_.mission_start_sig.store(true);
   data_.current_mission.store(CurrentMission::kJointImpedance);
-  data_.state.current_misiion = CurrentMission::kJointImpedance;
+
   return true;
 }
 
 const bool Controller::runCartesianImpedance(const CartesianImpedanceParameter& p)
 {
-  if (!checkIdel())
+  const auto current_mission = data_.current_mission.load();
+  if (current_mission != CurrentMission::kIdle && current_mission != CurrentMission::kDrag)
   {
+    spdlog::warn("非空闲/拖动状态，禁止设置");
     return false;
   }
 
-    for (auto i = 0; i < 6; ++i)
-  {
-    data_.left_arm.cartesian_k_gains.at(i) = p.left_arm_stiffness.at(i);  // 刚度 → k_gains
-    data_.left_arm.cartesian_d_gains.at(i) = p.left_arm_damping.at(i);    // 阻尼 → d_gains
+  data_.left_arm.stiffness  = p.left_arm_stiffness;   // 刚度 → k_gains
+  data_.left_arm.damping    = p.left_arm_damping;     // 阻尼 → d_gains
+  data_.right_arm.stiffness = p.right_arm_stiffness;  // 刚度 → k_gains
+  data_.right_arm.damping   = p.right_arm_damping;    // 阻尼 → d_gains
 
-    data_.right_arm.cartesian_k_gains.at(i) = p.right_arm_stiffness.at(i);  // 刚度 → k_gains
-    data_.right_arm.cartesian_d_gains.at(i) = p.right_arm_damping.at(i);    // 阻尼 → d_gains
-  }
-
+  data_.mission_start_sig.store(true);
   data_.current_mission.store(CurrentMission::kCartImpedance);
-  data_.state.current_misiion = CurrentMission::kCartImpedance;
+
   return true;
 }
 
@@ -264,7 +278,6 @@ const bool Controller::returnToZero()
   auto main_case = [&]() {
     // data_.return_to_zero_flg.store(true);
     data_.current_mission.store(CurrentMission::kReturnToZero);
-    data_.state.current_misiion = CurrentMission::kReturnToZero;
     printf("returnToZero request\n");
   };
 
@@ -304,7 +317,6 @@ void Controller::jogControl(JointSelect joint, Direction dir)
       data_.jog_joint.store(joint);
       data_.jog_direction.store(dir);
       data_.current_mission.store(CurrentMission::kJog);
-      data_.state.current_misiion = CurrentMission::kJog;
       break;
     }
 
@@ -318,7 +330,6 @@ void Controller::jogControl(JointSelect joint, Direction dir)
       data_.jog_joint.store(joint);
       data_.jog_direction.store(dir);
       data_.current_mission.store(CurrentMission::kIdle);
-      data_.state.current_misiion = CurrentMission::kIdle;
       break;
     }
 
@@ -335,5 +346,45 @@ void Controller::stopCurrentMisiion()
   }
   data_.stop_mission_sig.store(true);
 }
+
+const RobotState& Controller::getRobotState()
+{
+  if (data_.e_stop_sig.load())
+  {
+    state_                 = RobotState{};
+    state_.current_mode    = CurrentMode::kOther;
+    state_.current_mission = CurrentMission::kUnavailable;
+    state_.current_errors  = RobotError::kEmergencyStop;
+    return state_;
+  }
+  data_.ui_bridge_.read(state_);
+  auto current_mode = data_.current_mode.load();
+  switch (current_mode)
+  {
+    // enum class CurrentMode { kNotStart, kNotEnable, kCSP, kCST };
+    // CurrentModeLocal::kNotReady, kNotEnable, kCSP, kCSV, kCST, kHoming
+    case CurrentModeLocal::kNotReady:
+      state_.current_mode = CurrentMode::kNotStart;
+      break;
+
+    case CurrentModeLocal::kNotEnable:
+      state_.current_mode = CurrentMode::kNotEnable;
+      break;
+
+    case CurrentModeLocal::kCSP:
+      state_.current_mode = CurrentMode::kCSP;
+      break;
+
+    case CurrentModeLocal::kCST:
+
+      state_.current_mode = CurrentMode::kCST;
+      break;
+
+    default:
+      state_.current_mode = CurrentMode::kOther;
+      break;
+  }
+  return state_;
+}  // G1
 
 }  // namespace controller

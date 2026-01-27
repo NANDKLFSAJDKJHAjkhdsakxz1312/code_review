@@ -17,8 +17,8 @@
 #include "controller/identifier.h"
 #include "controller/zero_force_drag.h"
 #include "controller/controller_impl.h"
-#include "inc/GlobalData.h"
-#include "inc/humanoidrobot.h"
+#include "device/GlobalData.h"
+#include "device/humanoidrobot.h"
 #include "motionCapture/calculate.h"
 QT_BEGIN_NAMESPACE
 namespace Ui {

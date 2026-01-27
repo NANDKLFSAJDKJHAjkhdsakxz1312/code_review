@@ -7,8 +7,8 @@
 #include <atomic>
 #include <cmath>
 
-#include "inc/basic_struct.h"
-#include "device.h"
+#include "device/basic_struct.h"
+#include "device/device.h"
 
 
 class HandManager {
@@ -40,7 +40,7 @@ class HandManager {
 
       if (!config["hands"] || !config["hands"].IsSequence())
       {
-        spdlog::info("YAML配置文件中未找到hands节点, 跳过手部配置加载");
+        // spdlog::info("YAML配置文件中未找到hands节点, 跳过手部配置加载");
         return true;
       }
 

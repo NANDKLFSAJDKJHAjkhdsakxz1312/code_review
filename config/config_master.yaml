@@ -61,7 +61,7 @@ slaves:
     
   - position: 8
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00005002
     name: "Device5002"
     need_dc: true
@@ -123,14 +123,14 @@ slaves:
     
   - position: 17
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00005002
     name: "Device5002"
     need_dc: true
   
   - position: 18
     alias: 0
-    vendor_id: 0x000004d8
+    vendor_id: 0x0000116d
     product_code: 0x00005001
     name: "ZDL-Robotics PowerA"
 
@@ -151,7 +151,7 @@ slaves:
  
   # - position: 6
   #   alias: 0
-  #   vendor_id: 0x000004d8
+  #   vendor_id: 0x0000116d
   #   product_code: 0x00005002
   #   name: "Device5002"
   #   need_dc: true

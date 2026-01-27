@@ -176,37 +176,32 @@ add_executable(demo
     demo/mainwindow.cpp
     demo/main.cpp
 
-    src/GlobalData.cpp
-    src/humanoidrobot.cpp
-
-    motionCapture/excute_motion_capture_data.cpp
-    motionCapture/calculate.cpp
-
+    controller/control_types_local.cpp
     controller/controller_thread.cpp
     controller/identifier.cpp
     controller/zero_force_drag.cpp
-    controller/impedance_controller.cpp
+    controller/impedance_controller_new.cpp
     controller/lowpass_filter.cpp
-    controller/control_loop.cpp
-    controller/control_types.cpp
-    controller/duration.cpp
     controller/rate_limiting.cpp
     controller/controller_impl.cpp
     controller/robot_model_self.cpp
     controller/robot_model_pino.cpp
-
+    
+    controller/device/GlobalData.cpp
+    controller/device/humanoidrobot.cpp
+    controller/device/joint_manager.cpp
+    controller/device/robot_fsm.cpp
+    motionCapture/excute_motion_capture_data.cpp
+    motionCapture/calculate.cpp
     communication/MotionCommunicator.cpp
-    device/joint_manager.cpp
-    fsm/robot_fsm.cpp
+
     ${RESOURCES}
 )
 
 target_include_directories(demo
   PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/inc
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/device
-    ${CMAKE_CURRENT_SOURCE_DIR}/fsm
+    ${CMAKE_CURRENT_SOURCE_DIR}/controller
+    ${CMAKE_CURRENT_SOURCE_DIR}/controller/device
     ${pinocchio_INCLUDE_DIRS}
 )
 

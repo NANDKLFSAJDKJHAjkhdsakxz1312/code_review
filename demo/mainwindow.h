@@ -7,8 +7,7 @@
 #include <cstdint>
 #include <memory>
 
-#include <yaml-cpp/yaml.h>
-#include "controller/controller_api.h"
+#include "controller/include/controller_api.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -28,7 +27,6 @@ class MainWindow : public QMainWindow {
   void updateStatusTable();
   void updateUI();
 
-
  private:
   Ui::MainWindow* ui;
   std::unique_ptr<controller::ControllerInterface> robot_;
@@ -38,7 +36,11 @@ class MainWindow : public QMainWindow {
   void on_btn_e_stop_clicked();
   void on_btn_f1_clicked();
   void on_btn_f2_clicked();
-  // void on_btn_f4_clicked();
+  void on_btn_forward_pressed();
+  void on_btn_forward_released();
+  void on_btn_reverse_pressed();
+  void on_btn_reverse_released();
+  void on_btn_f4_clicked();
   void on_btn_f5_clicked();
   void on_btn_f6_clicked();
   void on_btn_f7_clicked();
@@ -48,9 +50,6 @@ class MainWindow : public QMainWindow {
   void on_btn_s3_clicked();
   void on_btn_s4_clicked();
   void on_btn_s5_clicked();
-  void on_btn_forward_pressed();
-  void on_btn_forward_released();
-  void on_btn_reverse_pressed();
-  void on_btn_reverse_released();
+
 };
 #endif  // MAINWINDOW_H

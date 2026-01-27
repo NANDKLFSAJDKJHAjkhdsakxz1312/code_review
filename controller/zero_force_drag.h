@@ -5,7 +5,7 @@
 #include <array>
 
 #include "controller/controller_data.h"
-#include "controller/impedance_controller.h"
+// #include "controller/impedance_controller.h"
 #include "controller/robot_model_base.h"
 #include "controller/csv_saver.hpp"
 
@@ -49,7 +49,7 @@ class ZeroForce {
 
   const double cutoff_frequency_ = 100.0;
   std::unique_ptr<RobotModelBase> model_;
-  std::unique_ptr<Robot> controller_;
+  // std::unique_ptr<Robot> controller_;
 
   ControllerData &data_;
 

@@ -1,8 +1,8 @@
 #pragma once
 
-#include <controller/control_types.h>  // Torques
-#include <controller/duration.h>       // Duration
-#include <controller/robot_state.h>    // RobotState
+#include <controller/control_types_local.h>  // Torques
+#include <controller/include/duration.h>       // Duration
+#include <controller/robot_state_local.h>    // RobotState
 #include "controller/my_control_types.h"
 #include "controller/controller_data.h"
 
@@ -22,23 +22,23 @@ public:
 template <typename T>
 class ControlLoop : public BaseControlLoop{
  public:
-  using ControlCallback         = std::function<Torques(RobotState &, Duration)>;
-  using MotionGeneratorCallback = std::function<T(RobotState &, Duration)>;
+  using ControlCallback         = std::function<Torques(RobotStateLocal &, Duration)>;
+  using MotionGeneratorCallback = std::function<T(RobotStateLocal &, Duration)>;
 
   ControlLoop(ControlCallback control_callback, MotionGeneratorCallback motion_callback,
-              ControllerData& data, bool limit_rate, double cutoff_frequency);
+              RobotStateLocal& state, bool limit_rate, double cutoff_frequency);
 
   void run();
 
   bool spinOnce() override;
 
  protected:
-  bool spinControl(RobotState &robot_state, Duration time_step);
-  bool spinMotion(RobotState &robot_state, Duration time_step);
+  bool spinControl(RobotStateLocal &robot_state, Duration time_step);
+  bool spinMotion(RobotStateLocal &robot_state, Duration time_step);
 
  private:
-  ControllerData& data_;
-  RobotState& robot_state_;
+  // ControllerData& data_;
+  RobotStateLocal& local_state_;
   const MotionGeneratorCallback motion_callback_;
   const ControlCallback         control_callback_;
 
@@ -49,7 +49,7 @@ class ControlLoop : public BaseControlLoop{
   std::chrono::steady_clock::time_point start_time_;
   Duration previous_time_{};
 
-  void convertMotion(const T &motion, RobotState &robot_state);
+  void convertMotion(const T &motion, RobotStateLocal &robot_state);
 
   bool initialized_filter_{false};
 };

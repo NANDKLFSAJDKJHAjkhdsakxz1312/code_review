@@ -8,8 +8,8 @@
 #include <atomic>
 #include <cmath>
 
-#include "device.h"
-#include "inc/basic_struct.h"
+#include "device/device.h"
+#include "device/basic_struct.h"
 
 // 实际上需要连接和读取的关节数量
 // static const size_t NUM_OF_JOINTS = 16;

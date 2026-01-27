@@ -1,27 +1,17 @@
-current_config: 3
+current_config: 0
+# 0:自动选择, 1:双臂, 2:左臂, 3:右臂
 
 config:
  - idx: 1
-   config_master_dir: config_master.yaml
-   config_device_dir: config_device.yaml
+   config_master_dir: config_galaxy_dual_arm_master.yaml
+   config_device_dir: config_galaxy_dual_arm_device.yaml
 
  - idx: 2
-   config_master_dir: config_industry_master.yaml
-   config_device_dir: config_industry_device.yaml # right arm
+   config_master_dir: config_galaxy_left_arm_master.yaml
+   config_device_dir: config_galaxy_single_arm_device.yaml
 
  - idx: 3
-   config_master_dir: config_industry_master.yaml
-   config_device_dir: config_industry_device_new.yaml # left arm
+   config_master_dir: config_galaxy_right_arm_master.yaml
+   config_device_dir: config_galaxy_single_arm_device.yaml
    
- - idx: 4
-   config_master_dir: config_master_upper_body.yaml
-   config_device_dir: config_device_upper_body.yaml
- 
- - idx: 5
-   config_master_dir: config_master_single_ti5.yaml
-   config_device_dir: config_device_single_ti5.yaml
-
- - idx: 6
-   config_master_dir: config_master_galaxy.yaml
-   config_device_dir: config_device_galaxy.yaml # dual arm
 

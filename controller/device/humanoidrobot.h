@@ -14,7 +14,7 @@
 #include "ecmaster/config_parser.h"
 #include "ecmaster/ecmaster.h"
 
-#include "fsm/robot_fsm.h"
+#include "device/robot_fsm.h"
 #include "controller/csv_saver.hpp"
 #include "humanoidrobot_data.h"
 

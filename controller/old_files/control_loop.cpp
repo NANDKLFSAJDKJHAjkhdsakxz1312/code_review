@@ -1,7 +1,7 @@
 #include "controller/control_loop.h"
 
 #include <controller/control_tools.h>  // checkFinite, checkMatrix, etc.
-#include <controller/control_types.h>
+#include <controller/control_types_local.h>
 #include <controller/lowpass_filter.h>
 #include <controller/rate_limiting.h>  // kDeltaT for lowpassFilter
 
@@ -20,11 +20,10 @@ namespace controller {
 // public
 template <typename T>
 ControlLoop<T>::ControlLoop(ControlCallback control_callback, MotionGeneratorCallback motion_callback,
-                            ControllerData& data, bool limit_rate, double cutoff_frequency)
+                            RobotStateLocal& state, bool limit_rate, double cutoff_frequency)
     : motion_callback_(std::move(motion_callback)),
       control_callback_(std::move(control_callback)),
-      data_(data),
-      robot_state_(data.state),
+      local_state_(state),
       limit_rate_(limit_rate),
       cutoff_frequency_(cutoff_frequency)
 {
@@ -49,14 +48,14 @@ try
   // 需要给一个初值
 
   // info_message("ControlLoop<T>::run()");
-  // robot_state_.O_T_EE[0]  = 1.0;
-  // robot_state_.O_T_EE[5]  = 1.0;
-  // robot_state_.O_T_EE[10] = 1.0;
-  // robot_state_.O_T_EE[15] = 1.0;
+  // local_state_.O_T_EE[0]  = 1.0;
+  // local_state_.O_T_EE[5]  = 1.0;
+  // local_state_.O_T_EE[10] = 1.0;
+  // local_state_.O_T_EE[15] = 1.0;
 
-  // robot_state_.O_T_EE[12] = 1.1;
-  // robot_state_.O_T_EE[13] = 1.2;
-  // robot_state_.O_T_EE[14] = 1.3;
+  // local_state_.O_T_EE[12] = 1.1;
+  // local_state_.O_T_EE[13] = 1.2;
+  // local_state_.O_T_EE[14] = 1.3;
 
   Duration previous_time{};
 
@@ -71,20 +70,20 @@ try
     while (cycle_flg)
     {
       // fan 设置Duration time
-      robot_state_.time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
+      local_state_.time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
           std::chrono::steady_clock::now() - start_time);
 
-      // if (robot_state_.time == previous_time)
+      // if (local_state_.time == previous_time)
       //   continue;
 
-      bool a = spinMotion(robot_state_, robot_state_.time - previous_time);
+      bool a = spinMotion(local_state_, local_state_.time - previous_time);
 
-      bool b = spinControl(robot_state_, robot_state_.time - previous_time);
+      bool b = spinControl(local_state_, local_state_.time - previous_time);
 
-      // printf("time_offset:%.3f\n", robot_state_.time - previous_time);
+      // printf("time_offset:%.3f\n", local_state_.time - previous_time);
       // todo 这里发送信号到PDO
       cycle_flg     = a && b;
-      previous_time = robot_state_.time;
+      previous_time = local_state_.time;
 
       // todo 905 update robot_state
     }
@@ -117,17 +116,17 @@ bool ControlLoop<T>::spinOnce()
 
   if (control_callback_)
   {
-    robot_state_.time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
+    local_state_.time = std::chrono::duration_cast<std::chrono::duration<uint64_t, std::milli>>(
         std::chrono::steady_clock::now() - start_time_);
 
-    bool a = spinMotion(robot_state_, robot_state_.time - previous_time_);
+    bool a = spinMotion(local_state_, local_state_.time - previous_time_);
 
-    bool b = spinControl(robot_state_, robot_state_.time - previous_time_);
+    bool b = spinControl(local_state_, local_state_.time - previous_time_);
 
 
     cycle_flg = a && b;
 
-    previous_time_ = robot_state_.time;
+    previous_time_ = local_state_.time;
   }
   else
   {
@@ -136,7 +135,7 @@ bool ControlLoop<T>::spinOnce()
 }
 
 template <typename T>
-bool ControlLoop<T>::spinControl(RobotState &robot_state, Duration time_step)
+bool ControlLoop<T>::spinControl(RobotStateLocal &robot_state, Duration time_step)
 {
   // spdlog::trace("spinControl");
   Torques control_output = control_callback_(robot_state, time_step);
@@ -154,16 +153,16 @@ bool ControlLoop<T>::spinControl(RobotState &robot_state, Duration time_step)
 
   // printf("spinControl control_output[0]=%.3f\n", control_output.tau_J.at(0));
   // send tau_J to controller_data
-  for (size_t i = 0; i < 14; ++i)
-  {
-    data_.tau_impedance.at(i) = control_output.tau_J.at(i);
-  }
-
+  // for (size_t i = 0; i < 14; ++i)
+  // {
+  //   // data_.tau_impedance.at(i) = control_output.tau_J.at(i);
+  // }
+  local_state_.tau_impedance = control_output.tau_J;
   return !control_output.motion_finished;
 }
 
 template <typename T>
-bool ControlLoop<T>::spinMotion(RobotState &robot_state, Duration time_step)
+bool ControlLoop<T>::spinMotion(RobotStateLocal &robot_state, Duration time_step)
 {
   T motion_output = motion_callback_(robot_state, time_step);
 
@@ -173,7 +172,7 @@ bool ControlLoop<T>::spinMotion(RobotState &robot_state, Duration time_step)
 }
 
 template <>
-void ControlLoop<JointPositions>::convertMotion(const JointPositions &motion, RobotState &robot_state)
+void ControlLoop<JointPositions>::convertMotion(const JointPositions &motion, RobotStateLocal &robot_state)
 {
   // std::array<double, 7> q_c = motion.q;
   // std::array<double, 7> previous_joint_position{};
@@ -204,7 +203,7 @@ void ControlLoop<JointPositions>::convertMotion(const JointPositions &motion, Ro
 }
 
 template <>
-void ControlLoop<JointVelocities>::convertMotion(const JointVelocities &motion, RobotState &robot_state)
+void ControlLoop<JointVelocities>::convertMotion(const JointVelocities &motion, RobotStateLocal &robot_state)
 {
   // std::array<double, 7> dq_c = motion.dq;
   // if (cutoff_frequency_ < kMaxCutoffFrequency)
@@ -224,7 +223,7 @@ void ControlLoop<JointVelocities>::convertMotion(const JointVelocities &motion, 
 }
 
 template <>
-void ControlLoop<CartesianPose>::convertMotion(const CartesianPose &motion, RobotState &robot_state)
+void ControlLoop<CartesianPose>::convertMotion(const CartesianPose &motion, RobotStateLocal &robot_state)
 {
   std::array<double, 16> O_T_EE_c = motion.O_T_EE;
 
@@ -281,7 +280,7 @@ void ControlLoop<CartesianPose>::convertMotion(const CartesianPose &motion, Robo
 }
 
 template <>
-void ControlLoop<CartesianVelocities>::convertMotion(const CartesianVelocities &motion, RobotState &robot_state)
+void ControlLoop<CartesianVelocities>::convertMotion(const CartesianVelocities &motion, RobotStateLocal &robot_state)
 {
   std::array<double, 6> O_dP_EE_c = motion.O_dP_EE;
   if (cutoff_frequency_ < kMaxCutoffFrequency)

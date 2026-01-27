@@ -10,44 +10,62 @@
 
 namespace controller {
 
-PinoRobotModel::PinoRobotModel(const std::string& urdf)
+PinoRobotModel::PinoRobotModel(const std::string& urdf, StartConfig& config)
 {
   pinocchio::urdf::buildModelFromXML(urdf, model_);
   data_ = pinocchio::Data(model_);
 
-  left_last_joint_index_          = model_.getJointId("b_left_joint7");
-  left_last_link_frame_index_     = model_.getFrameId("left_Link7");
-  left_initial_last_link_inertia_ = model_.inertias[left_last_joint_index_];
+  left_ee.last_joint_index_          = model_.getJointId("left_joint7");
+  left_ee.last_link_frame_index_     = model_.getFrameId("left_link7");
+  left_ee.initial_last_link_inertia_ = model_.inertias[left_ee.last_joint_index_];
 
-  right_last_joint_index_          = model_.getJointId("a_right_joint7");
-  right_last_link_frame_index_     = model_.getFrameId("right_Link7");
-  right_initial_last_link_inertia_ = model_.inertias[right_last_joint_index_];
+  right_ee.last_joint_index_          = model_.getJointId("right_joint7");
+  right_ee.last_link_frame_index_     = model_.getFrameId("right_link7");
+  right_ee.initial_last_link_inertia_ = model_.inertias[right_ee.last_joint_index_];
 
-  last_joint_index_          = model_.joints.back().id();
-  last_link_frame_index_     = model_.getFrameId(model_.frames.back().name);
-  initial_last_link_inertia_ = model_.inertias[last_joint_index_];
+  // last_joint_index_          = model_.joints.back().id();
+  // last_link_frame_index_     = model_.getFrameId(model_.frames.back().name);
+  // initial_last_link_inertia_ = model_.inertias[last_joint_index_];
 
-  // std::array<double, 2> q = {M_PI / 6, M_PI_4};
-  // Eigen::VectorXd q_eigen = Eigen::Map<const Eigen::VectorXd>(q.data(), 2);
-  // std::cout << "q_eigen: " << q_eigen.transpose() << "\n";
+  left_ee.m_total_    = config.left_end_effector.m;
+  left_ee.f_x_ctotal_ = config.left_end_effector.com;
+  auto l_i            = config.left_end_effector.inertia;
+  left_ee.i_total_    = {l_i.ixx, l_i.ixy, l_i.ixz, l_i.ixy, l_i.iyy, l_i.iyz, l_i.ixz, l_i.iyz, l_i.izz};
 
-  // // q_eigen 是 [0.523599, 0.785398]
+  right_ee.m_total_    = config.right_end_effector.m;
+  right_ee.f_x_ctotal_ = config.right_end_effector.com;
+  auto r_i             = config.right_end_effector.inertia;
+  left_ee.i_total_     = {r_i.ixx, r_i.ixy, r_i.ixz, r_i.ixy, r_i.iyy, r_i.iyz, r_i.ixz, r_i.iyz, r_i.izz};
 
-  // // 1. 必须：计算所有关节的雅可比并更新位姿
-  // pinocchio::computeJointJacobians(model_, data_, q_eigen);
+  // std::cout << YELLOW << "Pinocchio模型:\n" << RESET << model_ << std::endl;
 
-  // // 2. 必须：更新所有 Frame 的位姿（包括 fixed 类型的 ee_frame）
-  // pinocchio::updateFramePlacements(model_, data_);
+  // // 打印所有关节名称和索引
+  // for (pinocchio::JointIndex i = 0; i < model_.njoints; ++i)
+  // {
+  //   std::cout << "关节 " << i << ": " << model_.names[i] << " 质量: " << model_.inertias[i].mass() << " kg"
+  //             << std::endl;
+  // }
 
-  // // 3. 获取 ID
-  // auto ee_frame_id = model_.getFrameId("end_effector");
+  // // 测试重力
+  // RobotState robot_state;
+  // robot_state.left_arm.q          = {M_PI_2, 0, 0, 0, 0, 0, 0};
+  // robot_state.left_arm.m_total    = 12;         // 末端执行器+负载总质量
+  // robot_state.left_arm.F_x_Ctotal = {1, 1, 1};  // 末端执行器+负载合成质心
+  // robot_state.right_arm.q          = {-M_PI_2, 0, 0, 0, 0, 0, 0};
+  // robot_state.right_arm.m_total    = 12;         // 末端执行器+负载总质量
+  // robot_state.right_arm.F_x_Ctotal = {1, 1, 1};  // 末端执行器+负载合成质心
 
-  // // 4. 提取 Frame 雅可比
-  // pinocchio::Data::Matrix6x J(6, model_.nv);
-  // J.setZero();
-  // pinocchio::getFrameJacobian(model_, data_, ee_frame_id, pinocchio::LOCAL_WORLD_ALIGNED, J);
-
-  // std::cout << "正确的雅可比矩阵:\n" << J << std::endl;
+  // auto g           = gravity(robot_state);
+  // printf("g_left:");
+  // for (auto i = 0; i < g.size(); ++i)
+  // {
+  //   if(i == 7)
+  //   {
+  //     printf("\ng_right:");
+  //   }
+  //   printf(" %.3f", g.at(i));
+  // }
+  // printf("\n");
 };
 
 // mark updateEndEffectorPose
@@ -60,20 +78,31 @@ void PinoRobotModel::updateEndEffectorPose(RobotState& state)
   pinocchio::updateFramePlacements(model_, data_);
 }
 
-std::array<double, 14> PinoRobotModel::gravity_14(RobotState& s,
+std::array<double, 14> PinoRobotModel::gravity(RobotState& s,
                                                   const std::array<double, 3>& gravity_earth) noexcept
 {
   std::array<double, 14> output;
-  std::array<double, 14> q;
+  std::array<double, 14> q{0.0};
   std::copy(s.left_arm.q.begin(), s.left_arm.q.end(), q.begin());
   std::copy(s.right_arm.q.begin(), s.right_arm.q.end(), q.begin() + 7);
 
-  gravity(q, gravity_earth, s.left_arm.m_total, s.left_arm.F_x_Ctotal, output);
+  gravity(q,
+          gravity_earth,
+          s.left_arm.m_total,
+          s.left_arm.F_x_Ctotal,
+          s.right_arm.m_total,
+          s.right_arm.F_x_Ctotal,
+          output);
 
-  // printf("output:left/right:");
+  // printf("pino_q:right_0:");
+  // printf(" %.3f", q.at(7));
+  // printf("tau:");
+  // printf(" %.3f", output.at(7));
+  // printf("\n");
+  //     printf("tau:");
   // for (auto i = 0; i < 14; ++i)
   // {
-  //   printf(" %.2f", output.at(i));
+  //   printf(" %.3f", output.at(i));
   // }
   // printf("\n");
 
@@ -83,8 +112,10 @@ std::array<double, 14> PinoRobotModel::gravity_14(RobotState& s,
 template <size_t N>
 void PinoRobotModel::gravity(const std::array<double, N>& q,
                              const std::array<double, 3>& g_earth,
-                             double m_total,
-                             const std::array<double, 3>& f_x_ctotal,
+                             double m_total_left,
+                             const std::array<double, 3>& f_x_ctotal_left,
+                             double m_total_right,
+                             const std::array<double, 3>& f_x_ctotal_right,
                              std::array<double, N>& g_ne)
 {
   model_.gravity.linear(Eigen::Vector3d(g_earth[0], g_earth[1], g_earth[2]));
@@ -98,7 +129,14 @@ void PinoRobotModel::gravity(const std::array<double, N>& q,
     pinocchio::computeGeneralizedGravity(model, data, q_vec);
   };
 
-  computeDynamics(zero_inertia, m_total, f_x_ctotal, data, lambda_gravity);
+  computeDynamics(zero_inertia,
+                  m_total_left,
+                  f_x_ctotal_left,
+                  zero_inertia,
+                  m_total_right,
+                  f_x_ctotal_right,
+                  data,
+                  lambda_gravity);
 
   Eigen::VectorXd g_ne_vec = data.g;
 
@@ -106,35 +144,52 @@ void PinoRobotModel::gravity(const std::array<double, N>& q,
 }
 
 void PinoRobotModel::computeDynamics(
-    const std::array<double, 9>& i_total,
-    double m_total,
-    const std::array<double, 3>& f_x_ctotal,
+    const std::array<double, 9>& i_total_left,
+    double m_total_left,
+    const std::array<double, 3>& f_x_ctotal_left,
+    const std::array<double, 9>& i_total_right,
+    double m_total_right,
+    const std::array<double, 3>& f_x_ctotal_right,
     pinocchio::Data& data,
     const std::function<void(pinocchio::Model&, pinocchio::Data&)>& compute_func)
 {
-  // printf("computeDynamics\n");
-  // addInertiaToLastLink(i_total, m_total, f_x_ctotal);
+  addInertiaToLastLink(i_total_left,
+                       m_total_left,
+                       f_x_ctotal_left,
+                       i_total_right,
+                       m_total_right,
+                       f_x_ctotal_right);
 
-  // printf("compute_func\n");
   compute_func(model_, data);
-
-  model_.inertias[last_joint_index_] = initial_last_link_inertia_;
+  
+  model_.inertias[left_ee.last_joint_index_] = left_ee.initial_last_link_inertia_;
+  model_.inertias[right_ee.last_joint_index_] = right_ee.initial_last_link_inertia_;
 }
 
-void PinoRobotModel::addInertiaToLastLink(const std::array<double, 9>& i_total,
-                                          double m_total,
-                                          const std::array<double, 3>& f_x_ctotal)
+void PinoRobotModel::addInertiaToLastLink(const std::array<double, 9>& i_total_left,
+                                          double m_total_left,
+                                          const std::array<double, 3>& f_x_ctotal_left,
+                                          const std::array<double, 9>& i_total_right,
+                                          double m_total_right,
+                                          const std::array<double, 3>& f_x_ctotal_right)
 {
-  printf("addInertiaToLastLink\n");
-  Eigen::Matrix3d inertia_matrix = Eigen::Map<const Eigen::Matrix3d>(i_total.data(), 3, 3);
-  Eigen::Vector3d com(f_x_ctotal[0], f_x_ctotal[1], f_x_ctotal[2]);
-  pinocchio::Inertia inertia(m_total, com, inertia_matrix);
+  Eigen::Matrix3d inertia_matrix_left = Eigen::Map<const Eigen::Matrix3d>(i_total_left.data(), 3, 3);
+  Eigen::Vector3d com_left(f_x_ctotal_left[0], f_x_ctotal_left[1], f_x_ctotal_left[2]);
+  pinocchio::Inertia inertia_left(m_total_left, com_left, inertia_matrix_left);
 
-  model_.inertias[last_joint_index_] =
-      initial_last_link_inertia_ + model_.frames[last_link_frame_index_].placement.act(inertia);
+  model_.inertias[left_ee.last_joint_index_] =
+      left_ee.initial_last_link_inertia_ +
+      model_.frames[left_ee.last_link_frame_index_].placement.act(inertia_left);
+
+  Eigen::Matrix3d inertia_matrix_right = Eigen::Map<const Eigen::Matrix3d>(i_total_right.data(), 3, 3);
+  Eigen::Vector3d com_right(f_x_ctotal_right[0], f_x_ctotal_right[1], f_x_ctotal_right[2]);
+  pinocchio::Inertia inertia_right(m_total_right, com_right, inertia_matrix_right);
+
+  model_.inertias[right_ee.last_joint_index_] =
+      right_ee.initial_last_link_inertia_ +
+      model_.frames[right_ee.last_link_frame_index_].placement.act(inertia_right);
 }
 
-// mark getEndEfftorPose
 const EEPose PinoRobotModel::getEndEfftorPose(const std::array<double, 14> q)
 {
   // 转换为 Eigen 向量
@@ -146,10 +201,10 @@ const EEPose PinoRobotModel::getEndEfftorPose(const std::array<double, 14> q)
   pinocchio::updateFramePlacements(model_, data_);
 
   // 获取末端执行器的位姿（4x4 齐次变换矩阵）
-  const pinocchio::SE3& left_end_effector_pose_se3 = data_.oMf[left_last_link_frame_index_];
+  const pinocchio::SE3& left_end_effector_pose_se3 = data_.oMf[left_ee.last_link_frame_index_];
   const Eigen::Matrix4d& left_end_effector_pose    = left_end_effector_pose_se3.toHomogeneousMatrix();
 
-  const pinocchio::SE3& right_end_effector_pose_se3 = data_.oMf[right_last_link_frame_index_];
+  const pinocchio::SE3& right_end_effector_pose_se3 = data_.oMf[right_ee.last_link_frame_index_];
   const Eigen::Matrix4d& right_end_effector_pose    = right_end_effector_pose_se3.toHomogeneousMatrix();
 
   // 将 Eigen 矩阵转换为 std::array
@@ -208,15 +263,11 @@ const EEPoseAndJacobian PinoRobotModel::getEEData(const std::array<double, 14> q
   return res;
 }
 
-template void PinoRobotModel::gravity<7>(const std::array<double, 7>&,
-                                         const std::array<double, 3>&,
-                                         double m_total,
-                                         const std::array<double, 3>&,
-                                         std::array<double, 7>&);
-
 template void PinoRobotModel::gravity<14>(const std::array<double, 14>&,
                                           const std::array<double, 3>&,
-                                          double m_total,
+                                          double m_total_left,
+                                          const std::array<double, 3>&,
+                                          double m_total_right,
                                           const std::array<double, 3>&,
                                           std::array<double, 14>&);
 

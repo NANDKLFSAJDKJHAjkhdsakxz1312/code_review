@@ -210,7 +210,7 @@ bool JointManager::loadFromYaml(const std::string& config_path)
     }
 
     // Log all loaded joints
-    spdlog::info("成功加载{}个关节配置", jointCount_);
+    // spdlog::info("成功加载{}个关节配置", jointCount_);
 
     // 确定主要关节品牌（基于第一个有效关节）
     primary_brand_ = JointBrand::SELF;
@@ -222,7 +222,7 @@ bool JointManager::loadFromYaml(const std::string& config_path)
         break;
       }
     }
-    spdlog::info("确定关节品牌为: {}", static_cast<int>(primary_brand_));
+    // spdlog::info("确定关节品牌为: {}", static_cast<int>(primary_brand_));
 
     // 详细检查状态
     size_t validCount = 0;
@@ -242,7 +242,7 @@ bool JointManager::loadFromYaml(const std::string& config_path)
       }
     }
 
-    spdlog::info("统计: 关节数量={}, 有效关节数量={}", jointCount_, validCount);
+    // spdlog::info("统计: 关节数量={}, 有效关节数量={}", jointCount_, validCount);
 
     initialized_ = true;
     return true;
@@ -265,15 +265,15 @@ bool JointManager::loadJointParams(const YAML::Node& params_node, JointParam& jo
   }
   if (params_node["round_flag"])
   {
-    jointParams.round_flag = params_node["round_flag"].as<bool>(false);
+    jointParams.round_flag = params_node["round_flag"].as<bool>(true);
   }
   if (params_node["upper_limit_deg"])
   {
-    jointParams.upper_limit_deg = params_node["upper_limit_deg"].as<int>(999999);
+    jointParams.upper_limit_deg = params_node["upper_limit_deg"].as<int>(180);
   }
   if (params_node["lower_limit_deg"])
   {
-    jointParams.lower_limit_deg = params_node["lower_limit_deg"].as<int>(-999999);
+    jointParams.lower_limit_deg = params_node["lower_limit_deg"].as<int>(-180);
   }
 
   // 安全相关参数，必须存在，否则返回错误
@@ -281,32 +281,17 @@ bool JointManager::loadJointParams(const YAML::Node& params_node, JointParam& jo
 
   if (params_node["ratio"])
   {
-    jointParams.ratio = params_node["ratio"].as<int>(1);
-  }
-  else
-  {
-    spdlog::error("关节参数缺少 ratio 设置，这是一个安全关键参数");
-    success = false;
+    jointParams.ratio = params_node["ratio"].as<int>(101);
   }
 
   if (params_node["bits"])
   {
     jointParams.bits = params_node["bits"].as<int8_t>(16);
   }
-  else
-  {
-    spdlog::error("关节参数缺少 bits 设置，这是一个安全关键参数");
-    success = false;
-  }
 
   if (params_node["encoder_type"])
   {
     jointParams.encode_type = static_cast<EncodeType>(params_node["encoder_type"].as<int>(0));
-  }
-  else
-  {
-    spdlog::error("关节参数缺少 encoder_type 设置，这是一个安全关键参数");
-    success = false;
   }
 
   return success;
@@ -451,16 +436,17 @@ void JointManager::setTargetTorque_NM(int joint_id, double target_torque)
   if (joints_[joint_id].data.position_actual_value)
   {
     int32_t actual_position = *joints_[joint_id].data.position_actual_value;
-    if (!isPositionExceedingLimits(joint_id, actual_position))
+
+    // if (!isPositionExceedingLimits(joint_id, actual_position))
     {
       double target_torque_corrected        = target_torque * TORQUE_SCALE_SENSOR;
       *joints_[joint_id].data.target_torque = static_cast<int32_t>(target_torque_corrected);
     }
-    else
-    {
-      spdlog::warn("关节 {} 实际位置 {} 超出限位范围，目标力矩归零", joint_id, actual_position);
-      *joints_[joint_id].data.target_torque = 0;
-    }
+    // else
+    // {
+    //   // spdlog::warn("关节 {} 实际位置 {} 超出限位范围，目标力矩归零", joint_id, actual_position);
+    //   *joints_[joint_id].data.target_torque = 0;
+    // }
   }
 }
 

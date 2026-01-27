@@ -86,8 +86,8 @@ bool ZeroForce::startThread()
 
 void ZeroForce::startJointImpedanceThread()
 {
-  std::thread t([this]() { controller_->runJointImpedance(); });
-  t.detach();
+  // std::thread t([this]() { controller_->runJointImpedance(); });
+  // t.detach();
 }
 
 void ZeroForce::run()
@@ -119,7 +119,7 @@ void ZeroForce::updateModelPosition()
   //   current_q_.at(i) = q.at(i) - data_.q_zero.at(i).load();
   // }
   // model_->updateJoints(current_q_);
-  controller_->updateJoints(current_q_);
+  // controller_->updateJoints(current_q_);
 
   // printf(COLOR_YELLOW "JointZAxis");
   // for(auto i = 0; i < JOINT_SIZE; ++i)
@@ -213,7 +213,7 @@ void ZeroForce::gravityCompensator()
     double gravity_value;
 
     // gravity_value = model_->getJointGravityTorque(i);
-    gravity_value = controller_->getJointGravityTorque(i);
+    // gravity_value = controller_->getJointGravityTorque(i);
 
     gravity_value_.at(i).store(gravity_value);
   }

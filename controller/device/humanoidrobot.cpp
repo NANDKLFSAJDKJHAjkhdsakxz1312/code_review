@@ -3,14 +3,14 @@
 #include <sched.h>    /* sched_setscheduler() */
 #include <sys/mman.h> /* mlockall() */
 
-#include <QDebug>
-#include <QThread>
+// #include <QDebug>
+// #include <QThread>
 #include <algorithm>  // 必须包含这个以使用 std::clamp
 #include <csignal>
 #include <iomanip>
 #include <iostream>
 
-#include "config/get_config.hpp"
+#include "get_controller_config.hpp"
 // 在 HumanoidRobot.cpp 顶部或作为私有辅助函数
 int mapControlTypeToOpMode(HumanoidRobotData::ControlType type)
 {
@@ -83,7 +83,7 @@ HumanoidRobot::HumanoidRobot(HumanoidRobotData& data)
 {
   lockMemoryForRealtime();
   global_data_ptr = &m_globalData;
-  spdlog::info("starting_init_myrobot");
+  // spdlog::info("starting_init_myrobot");
 
   std::array<std::string, 15> headers{"time(s)",
                                       "q1(deg)",
@@ -156,7 +156,20 @@ bool HumanoidRobot::taskInfo_Set()
   try
   {
     // ... 加载配置 ...
-    auto config = ecmaster::loadConfig(config::getMasterConfig());
+    config::CurrentArmMode arm_mode;
+    switch (data_.state_cmd.current_arm_mode.load())
+    {
+      case HumanoidRobotData::CurrentArmMode::kDualArm:
+        arm_mode = config::CurrentArmMode::kDualArm;
+        break;
+      case HumanoidRobotData::CurrentArmMode::kLeftArmOnly:
+        arm_mode = config::CurrentArmMode::kLeftArmOnly;
+        break;
+      case HumanoidRobotData::CurrentArmMode::kRightArmOnly:
+        arm_mode = config::CurrentArmMode::kRightArmOnly;
+        break;
+    }
+    auto config = ecmaster::loadConfig(config::getMasterConfig(arm_mode));
     if (!config)
     {
       spdlog::error("Failed to load configuration");
@@ -1657,11 +1670,11 @@ void HumanoidRobot::updateJointParamsToGlobal()
                                         joint.params.round_flag
 
     );
-    spdlog::info("更新关节 {} 参数到共享数据区: offset={}, ratio={}, round_flag={}",
-                 index,
-                 joint.zero_position_CNT,
-                 joint.params.ratio,
-                 joint.params.round_flag);
+    // spdlog::info("更新关节 {} 参数到共享数据区: offset={}, ratio={}, round_flag={}",
+    //              index,
+    //              joint.zero_position_CNT,
+    //              joint.params.ratio,
+    //              joint.params.round_flag);
   });
 }
 

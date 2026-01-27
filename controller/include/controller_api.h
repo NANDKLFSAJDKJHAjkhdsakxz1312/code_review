@@ -4,14 +4,15 @@
 #include <functional>
 #include <memory>
 
-#include "controller/control_types.h"
-#include "controller/robot_state.h"
+#include "controller/include/control_types.h"
+#include <controller/include/robot_state.h> 
+
+// 只兼容 Linux/GCC/Clang
+#define CONTROLLER_API __attribute__((visibility("default")))
 
 namespace controller {
 
 using JointPositionsFunction  = std::function<JointPositions(const RobotState&, Duration)>;
-using JointVelocitiesFunction = std::function<JointVelocities(const RobotState&, Duration)>;
-using CartesianPoseFunction   = std::function<CartesianPose(const RobotState&, Duration)>;
 using TorquesFunction         = std::function<Torques(const RobotState&, Duration)>;
 
 /**
@@ -22,7 +23,7 @@ using TorquesFunction         = std::function<Torques(const RobotState&, Duratio
  * 所有具体控制器实现应继承此接口。
  */
 
-class ControllerInterface {
+class CONTROLLER_API ControllerInterface {
  public:
   virtual ~ControllerInterface() = default;
 
@@ -31,7 +32,7 @@ class ControllerInterface {
   /**
    * @brief 启动任务
    */
-  virtual void start(RobotArmMode mode) = 0;
+  virtual void start(StartConfig config) = 0;
 
   /**
    * @brief 停止任务
@@ -86,7 +87,7 @@ class ControllerInterface {
    * @param control_callback 力矩控制回调函数
    * @note 底层集成控制，周期力矩控制模式
    */
-  virtual const bool runCycleForce(TorquesFunction control_callback) = 0;
+  virtual const bool runCycleTorque(TorquesFunction control_callback) = 0;
 
   /**
    * @brief F5：拖动示教
@@ -114,28 +115,12 @@ class ControllerInterface {
   virtual void setZeroPosition() = 0;
 
   /**
-   * @brief 设置末端执行器参数
-   */
-  virtual void setEndEffector() = 0;
-
-  /**
-   * @brief 设置碰撞参数
-   */
-  virtual void setCollisionBehavior() = 0;
-
-  /**
-   * @brief 设置机械臂间的距离
-   * @param dis 要设置的机械臂间距值
-   */
-  virtual void setDistanceBetweenArm(const double dis) = 0;
-
-  /**
    * @brief 获取机器人状态
    */
   virtual const RobotState& getRobotState() = 0;
 };
 
 
-[[nodiscard]] std::unique_ptr<ControllerInterface> createController();
+[[nodiscard]] CONTROLLER_API std::unique_ptr<ControllerInterface> createController();
 
 }  // namespace controller
