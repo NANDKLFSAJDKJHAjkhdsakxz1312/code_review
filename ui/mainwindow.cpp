@@ -33,6 +33,10 @@ static void stop(int sig)
   {
     _exit(EXIT_FAILURE);
   }
+  if (sig == SIGSEGV || sig == SIGABRT || sig == SIGFPE || sig == SIGBUS || sig == SIGILL)
+  {
+    _exit(EXIT_FAILURE);
+  }
 }
 
 // mainwindow.cpp
@@ -58,6 +62,7 @@ MainWindow::MainWindow(QWidget* parent)
   init_status_table();
   // 初始化滑条
   init_sliders();
+    initLogger();
   if (MAX_NUM_OF_JOINTS == 7) { init_ident(); }
 
   // 设置定时器更新状态表
@@ -174,6 +179,8 @@ void MainWindow::update_status_table_time()
 
 void MainWindow::update_status_table_row(int jointIndex,
                                          const GlobalData::MidFreqData::JointDataDisplay& data)
+void MainWindow::update_status_table_row(int jointIndex,
+                                         const GlobalData::MidFreqData::JointDataDisplay& data)
 {
   QTableWidget* statusTable = ui->statusTable;
 
@@ -185,10 +192,16 @@ void MainWindow::update_status_table_row(int jointIndex,
 
   statusTable->item(jointIndex, COL_ERROR_CODE)
       ->setText(QString("0x%1").arg(data.error_code, 4, 16, QChar('0')));
+  statusTable->item(jointIndex, COL_ERROR_CODE)
+      ->setText(QString("0x%1").arg(data.error_code, 4, 16, QChar('0')));
 
   statusTable->item(jointIndex, COL_CONTROL_WORD)
       ->setText(QString("0x%1").arg(data.control_word, 4, 16, QChar('0')));
+  statusTable->item(jointIndex, COL_CONTROL_WORD)
+      ->setText(QString("0x%1").arg(data.control_word, 4, 16, QChar('0')));
 
+  statusTable->item(jointIndex, COL_STATUS_WORD)
+      ->setText(QString("0x%1").arg(data.status_word, 4, 16, QChar('0')));
   statusTable->item(jointIndex, COL_STATUS_WORD)
       ->setText(QString("0x%1").arg(data.status_word, 4, 16, QChar('0')));
 
@@ -205,9 +218,13 @@ void MainWindow::update_status_table_row(int jointIndex,
   double targetVelocityRadPerSec = (data.target_velocity * 2.0 * M_PI) / 65536.0;
   statusTable->item(jointIndex, COL_TARGET_VELOCITY)
       ->setText(QString::number(targetVelocityRadPerSec, 'f', 3));
+  statusTable->item(jointIndex, COL_TARGET_VELOCITY)
+      ->setText(QString::number(targetVelocityRadPerSec, 'f', 3));
 
   // statusTable->item(jointIndex, COL_TARGET_VELOCITY)->setText(QString::number(data.target_velocity));
   double actualVelocityRadPerSec = (data.velocity_actual_value * 2.0 * M_PI) / 65536.0 / 101.0f;
+  statusTable->item(jointIndex, COL_ACTUAL_VELOCITY)
+      ->setText(QString::number(actualVelocityRadPerSec, 'f', 3));
   statusTable->item(jointIndex, COL_ACTUAL_VELOCITY)
       ->setText(QString::number(actualVelocityRadPerSec, 'f', 3));
 
@@ -256,6 +273,8 @@ void MainWindow::init_sliders()
     if (slider)
     {
       // 使用lambda表达式捕获jointId，避免使用objectName
+      connect(slider, &QSlider::valueChanged,
+              [this, jointId](int value) { on_slider_moved(jointId, value); });
       connect(slider, &QSlider::valueChanged,
               [this, jointId](int value) { on_slider_moved(jointId, value); });
     }
@@ -538,6 +557,8 @@ void MainWindow::on_chk_processing_status_online_stateChanged(int arg1)
 
     // === D. UI 更新 ===
     ui->chk_processing_status_online->setText("在线运行(旧)...");
+    ui->chk_processing_status_online->setStyleSheet(
+        "background-color: #8B8000; color: white;");  // 暗黄色区分
     ui->chk_processing_status_online->setStyleSheet(
         "background-color: #8B8000; color: white;");  // 暗黄色区分
     spdlog::info("模式启动: [在线-Batch模式]");
@@ -838,6 +859,9 @@ void MainWindow::initLogger()
   std::vector<spdlog::sink_ptr> sinks{stdout_sink, file_sink};
 
   // 关键：使用 async_factory
+  auto logger =
+      std::make_shared<spdlog::async_logger>("multi_sink", sinks.begin(), sinks.end(), spdlog::thread_pool(),
+                                             spdlog::async_overflow_policy::overrun_oldest);
   auto logger =
       std::make_shared<spdlog::async_logger>("multi_sink", sinks.begin(), sinks.end(), spdlog::thread_pool(),
                                              spdlog::async_overflow_policy::overrun_oldest);

@@ -2,6 +2,17 @@ cmake_minimum_required(VERSION 3.16)
 
 #cmake_policy(SET CMP0167 OLD)  # 必须在 project() 前设置
 project(ws_ZDL_EC_MoveCapture LANGUAGES CXX)
+
+set(IGH_API_VERSION V1)   # V1 或 V2
+
+if(${IGH_API_VERSION} STREQUAL "V1")
+    add_definitions(-DCOMPILE_IGH_LIB_V1)
+elseif(${IGH_API_VERSION} STREQUAL "V2")
+    add_definitions(-DCOMPILE_IGH_LIB_V2)
+else()
+    message(FATAL_ERROR "[CMake ERROR] The IGH_API_VERSION is error")
+endif()
+
 set(CMAKE_BUILD_TYPE Debug)
 
 set(CMAKE_CXX_VISIBILITY_PRESET hidden) # 默认隐藏所有符号
@@ -38,7 +49,7 @@ set(YAML_CPP_PATH "${LOCAL_LIBRARY_BASE}/yaml-cpp0.8.0_install")
 set(SPDLOG_PATH "${LOCAL_LIBRARY_BASE}/spdlog1.16.0_install")
 set(pinocchio_PATH "${LOCAL_LIBRARY_BASE}/pinocchio380_install")
 set(boost_PATH "${LOCAL_LIBRARY_BASE}/boost_1.85.0_install") # for pinocchio
-
+set(ecmaster_PATH "${LOCAL_LIBRARY_BASE}/zdl_ecmaster")
 list(APPEND CMAKE_PREFIX_PATH 
     ${QT5_PATH}
     ${ETHERCAT_PATH}
@@ -47,6 +58,7 @@ list(APPEND CMAKE_PREFIX_PATH
     ${YAML_CPP_PATH}
     ${pinocchio_PATH}
     ${boost_PATH}
+    ${ecmaster_PATH}
 )
 
 message(STATUS "CMAKE_PREFIX_PATH = ${CMAKE_PREFIX_PATH}")
@@ -177,6 +189,7 @@ add_executable(demo
     demo/main.cpp
 
     controller/control_types_local.cpp
+    motionCapture/ringbuffer.cpp
     controller/controller_thread.cpp
     controller/identifier.cpp
     controller/zero_force_drag.cpp
@@ -197,6 +210,14 @@ add_executable(demo
 
     ${RESOURCES}
 )
+
+if(IGH_API_VERSION STREQUAL "V1")
+  target_compile_definitions(demo PRIVATE IGH_LIB_V1)
+elseif(IGH_API_VERSION STREQUAL "V2")
+  target_compile_definitions(demo PRIVATE IGH_LIB_V2)
+else()
+  message(FATAL_ERROR "IGH_API_VERSION must be V1 or V2")
+endif()
 
 target_include_directories(demo
   PUBLIC

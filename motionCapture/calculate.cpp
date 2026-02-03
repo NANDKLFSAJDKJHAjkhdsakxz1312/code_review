@@ -8,6 +8,19 @@ CalculateClass::CalculateClass() : m_globalData(GlobalData::getInstance())
 {
   m_batchCoeffs = new BatchSplineCoefficients();
 
+  // 【关键修复】预分配临时缓存，确保 vector 有足够的 capacity
+  // 假设最大关节数是 BODY_JOINTS_NUM (如 17)
+  m_tempBatchCoeffs = BatchSplineCoefficients(BODY_JOINTS_NUM);
+
+  // 如果是离线大 Batch，可能需要预留更多空间，这里以在线模式为主
+  // 确保内部 vector 不会在运行时扩容
+  for (auto& joint : m_tempBatchCoeffs.jointCoeffs)
+  {
+    // 预留足够空间，防止 assignment 时 realloc
+    // 在线模式通常是 2 个点生成 1 段 cubic，需要 4 个系数
+    // 离线模式很大，建议由 offlineCom 内部处理，消费者只负责 swap
+    joint.cubicCoeffs.resize(100);  // 预留大一点安全
+  }
   // 1. 重置关节数据
   for (int i = 0; i < BODY_JOINTS_NUM; ++i)
   {
@@ -44,10 +57,7 @@ CalculateClass::~CalculateClass()
   m_isRunning.store(false);
 
   // 2. 强制唤醒 RingBuffer 阻塞 (防止 Producer 卡在 push)
-  if (m_trajectoryData && m_trajectoryData->getRingBuffer())
-  {
-    m_trajectoryData->getRingBuffer()->cancel();
-  }
+  if (m_trajectoryData && m_trajectoryData->getRingBuffer()) { m_trajectoryData->getRingBuffer()->cancel(); }
 
   // 3. 等待线程结束
   if (m_producerThread)
@@ -86,10 +96,9 @@ CalculateClass::~CalculateClass()
 
   spdlog::info("CalculateClass 资源已彻底销毁");
 }
-void CalculateClass::startOffline(const std::string &filePath)
+void CalculateClass::startOffline(const std::string& filePath)
 {
-  if (m_isRunning.load())
-    return;  // 防止重复启动
+  if (m_isRunning.load()) return;  // 防止重复启动
 
   m_offlineFilePath = filePath;
   m_runMode         = MODE_OFFLINE;
@@ -104,8 +113,7 @@ void CalculateClass::startOffline(const std::string &filePath)
 
 void CalculateClass::startOnline()
 {
-  if (m_isRunning.load())
-    return;
+  if (m_isRunning.load()) return;
 
   m_runMode = MODE_ONLINE_LEGACY;
 
@@ -118,8 +126,7 @@ void CalculateClass::startOnline()
 
 void CalculateClass::startOnline_sw()
 {
-  if (m_isRunning.load())
-    return;
+  if (m_isRunning.load()) return;
 
   m_runMode = MODE_ONLINE_SLIDING_WINDOW;
 
@@ -130,15 +137,15 @@ void CalculateClass::startOnline_sw()
   pthread_create(&m_consumerThread, nullptr, &CalculateClass::consumerThreadFunc, this);
 }
 
-void *CalculateClass::producerThreadFunc(void *arg)
+void* CalculateClass::producerThreadFunc(void* arg)
 {
-  static_cast<CalculateClass *>(arg)->runProducer();
+  static_cast<CalculateClass*>(arg)->runProducer();
   return nullptr;
 }
 
-void *CalculateClass::consumerThreadFunc(void *arg)
+void* CalculateClass::consumerThreadFunc(void* arg)
 {
-  static_cast<CalculateClass *>(arg)->runConsumer();
+  static_cast<CalculateClass*>(arg)->runConsumer();
   return nullptr;
 }
 
@@ -148,6 +155,7 @@ void *CalculateClass::consumerThreadFunc(void *arg)
 void CalculateClass::runProducer()
 {
   setRealtimePriority();
+  setThreadAffinity(4); // 绑到 Core 4，远离 IGH (Core 6)
   spdlog::info("Producer 线程启动");
 
   try
@@ -172,10 +180,7 @@ void CalculateClass::runProducer()
       m_trajectoryData = new excute_motion_capture_data("");
 
       // 如果是滑动窗口模式，建议先重置一下状态
-      if (m_runMode == MODE_ONLINE_SLIDING_WINDOW)
-      {
-        m_trajectoryData->sw_resetRealtimeState();
-      }
+      if (m_runMode == MODE_ONLINE_SLIDING_WINDOW) { m_trajectoryData->sw_resetRealtimeState(); }
       else
       {
         m_trajectoryData->resetRealtimeState();
@@ -237,19 +242,16 @@ void CalculateClass::runProducer()
       {
         // Case 0: 离线模式
         case MODE_OFFLINE: {
-          m_trajectoryData->coefficentsCompute(m_isRunning);
+          m_trajectoryData->offlineCom(m_isRunning);
 
-          if (m_isRunning.load())
-          {
-            spdlog::info("播放完一轮...");
-          }
+          if (m_isRunning.load()) { spdlog::info("播放完一轮..."); }
           break;
         }
 
         // Case 1: 在线旧版 (Batch处理)
         case MODE_ONLINE_LEGACY: {
           // processRealtimeBatch 内部逻辑比较重，可能需要攒点
-          bool hasProcessed = m_trajectoryData->processRealtimeBatch(m_globalData);
+          // bool hasProcessed = m_trajectoryData->processRealtimeBatch(m_globalData);
 
           // if (!hasProcessed)
           // {
@@ -265,17 +267,16 @@ void CalculateClass::runProducer()
 
           if (!hasProcessed)
           {
-            // 没生成新轨迹：可能是没数据，也可能是在蓄水
-            // 稍微睡一会，避免 CPU 100%
-            std::this_thread::sleep_for(std::chrono::microseconds(500));
+            // 没数据时，睡久一点，让出 CPU 给 EtherCAT 主站
+            std::this_thread::sleep_for(std::chrono::microseconds(200));
           }
           else
           {
-            // 生成了轨迹：说明可能有一批数据积压，或者 Buffer 很充裕
-            // 不要 sleep，立即 yield 回去继续处理，确保 RingBuffer 尽快填满
-            std::this_thread::yield();
+            // 【修改】即使处理了数据，也不要狂暴 yield
+            // 稍微睡一小会儿（例如 10us），大大减轻内存总线压力
+            // 或者仅仅 yield，但必须确保 Producer 不在 Core 6
+            std::this_thread::sleep_for(std::chrono::microseconds(10));
           }
-          break;
         }
 
         default:
@@ -284,7 +285,7 @@ void CalculateClass::runProducer()
           break;
       }
     }
-  } catch (const std::exception &e)
+  } catch (const std::exception& e)
   {
     spdlog::error("Producer 异常: {}", e.what());
     m_isRunning.store(false);
@@ -298,6 +299,7 @@ void CalculateClass::runProducer()
 void CalculateClass::runConsumer()
 {
   setRealtimePriority();
+  setThreadAffinity(5); // 绑到 Core 5，远离 IGH 和 Producer
   spdlog::info("Consumer 线程启动");
 
   // 1. 等待生产者初始化完成
@@ -306,8 +308,7 @@ void CalculateClass::runConsumer()
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
 
-  if (!m_isRunning.load())
-    return;
+  if (!m_isRunning.load()) return;
 
   // 2. 初始化定时器
   struct timespec next_period;
@@ -336,7 +337,8 @@ void CalculateClass::runConsumer()
     // 【关键修复】：检查是否超时（Overrun）
     // 如果“现在”已经超过了“计划唤醒时间”，说明我们太慢了，或者刚才卡住了
     // 此时不要 sleep，也不要让 next 停留在过去，而是直接把 next 拉到现在
-    if (now.tv_sec > next_period.tv_sec || (now.tv_sec == next_period.tv_sec && now.tv_nsec > next_period.tv_nsec))
+    if (now.tv_sec > next_period.tv_sec ||
+        (now.tv_sec == next_period.tv_sec && now.tv_nsec > next_period.tv_nsec))
     {
       // 发生超时：重置时间基准，不再追赶
       // 可选：打印一条警告，证明 Loop 负载过高或刚才打印太多 Log
@@ -370,8 +372,7 @@ void CalculateClass::upSample()
   // 使用 static 变量来控制日志频率和状态
   static bool wasStarved = false;
 
-  if (!m_trajectoryData)
-    return;
+  if (!m_trajectoryData) return;
 
   // 1. 时间步进 (这部分逻辑不变)
   constexpr double kTimeStep = 0.001;  // 消费者是 1000Hz
@@ -422,7 +423,7 @@ CALCULATE_OUTPUT:
 
 bool CalculateClass::loadNextSegment()
 {
-  // 如果当前 Batch 中还有未播放的段，则直接切换
+  // 1. 如果当前 Batch 还有剩余段，直接切换
   if (!m_batchCoeffs->segmentDurations.empty())
   {
     if (m_state.currentType == QUINTIC_BRIDGE)
@@ -442,25 +443,26 @@ bool CalculateClass::loadNextSegment()
   // 当前 Batch 已播放完毕，需要从 RingBuffer 获取新的 Batch
   // -----------------------------------------------------------
 
-  BatchSplineCoefficients nextBatch;
-
-  // 【关键修改】：使用非阻塞的 try_pop
-  if (m_trajectoryData->getRingBuffer()->try_pop(nextBatch))
+  if (m_trajectoryData->getRingBuffer()->try_pop_rt(m_tempBatchCoeffs))
   {
-    *m_batchCoeffs            = nextBatch;  // 成功获取，拷贝到本地缓存
+    // 【关键优化】使用 swap 而不是赋值拷贝
+    // 赋值 (*m_batchCoeffs = m_tempBatchCoeffs) 会逐个拷贝 double，耗时且可能触发 realloc
+    // swap 只是交换指针，耗时几乎为 0 (纳秒级)
+    std::swap(*m_batchCoeffs, m_tempBatchCoeffs);
+
+    // 注意：swap 后 m_tempBatchCoeffs 变成了旧的数据（垃圾），下次会被 pop 覆盖，无需清理
+
     m_state.currentCubicIndex = -1;
 
+    // 检查维度安全性
     if (m_batchCoeffs->jointCoeffs.size() != BODY_JOINTS_NUM)
     {
       spdlog::error("Joint size mismatch in new batch!");
       return false;
     }
 
-    // 根据新 Batch 的类型决定是进入 Quintic 还是 Cubic
-    if (m_batchCoeffs->batchIndex > 0 && m_batchCoeffs->quinticDuration > 1e-6)
-    {
-      switchToQuinticBridge();
-    }
+    // 逻辑判定
+    if (m_batchCoeffs->batchIndex > 0 && m_batchCoeffs->quinticDuration > 1e-6) { switchToQuinticBridge(); }
     else
     {
       switchToCubicSegment(0);
@@ -495,7 +497,7 @@ void CalculateClass::calculatePolynomials(double t, bool forceZeroVelAcc)
 
   for (int i = 0; i < BODY_JOINTS_NUM; i++)
   {
-    const auto &coeffs = m_state.currentCoeffs[i];
+    const auto& coeffs = m_state.currentCoeffs[i];
 
     m_jointPosition[i] = posBasis.dot(coeffs);
 
@@ -521,8 +523,7 @@ void CalculateClass::switchToQuinticBridge()
   double duration = m_batchCoeffs->quinticDuration;
 
   // 容错处理
-  if (duration <= 1e-6)
-    duration = 0.01;
+  if (duration <= 1e-6) duration = 0.01;
   m_state.currentDuration = duration;
 
   for (int i = 0; i < BODY_JOINTS_NUM; i++)
@@ -552,7 +553,7 @@ void CalculateClass::switchToCubicSegment(int segmentIdx)
   // 提取并转换系数
   for (int i = 0; i < BODY_JOINTS_NUM; i++)
   {
-    const auto &srcVec = m_batchCoeffs->jointCoeffs[i].cubicCoeffs;
+    const auto& srcVec = m_batchCoeffs->jointCoeffs[i].cubicCoeffs;
     int startIndex     = 4 * segmentIdx;
 
     if (startIndex + 4 > (int)srcVec.size())
@@ -566,4 +567,18 @@ void CalculateClass::switchToCubicSegment(int segmentIdx)
     // 三次样条: 0, 0, a, b, c, d
     m_state.currentCoeffs[i] << 0.0, 0.0, cubic(0), cubic(1), cubic(2), cubic(3);
   }
+}
+
+// 辅助函数实现
+void CalculateClass::setThreadAffinity(int coreId)
+{
+    cpu_set_t cpuset;
+    CPU_ZERO(&cpuset);
+    CPU_SET(coreId, &cpuset);
+    int rc = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
+    if (rc != 0) {
+        spdlog::error("绑定核心 {} 失败: {}", coreId, strerror(rc));
+    } else {
+        spdlog::info("线程已绑定到 Core {}", coreId);
+    }
 }

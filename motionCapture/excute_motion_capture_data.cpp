@@ -3,7 +3,7 @@
 // 使用系统定义的关节数 (假设在 GlobalData.h 或其他地方定义了)
 // 如果没有全局定义，请取消下面的注释
 
-excute_motion_capture_data::excute_motion_capture_data(const std::string &_motion_capture_data_path)
+excute_motion_capture_data::excute_motion_capture_data(const std::string& _motion_capture_data_path)
 {
   start_excute_flag = false;
 
@@ -30,7 +30,7 @@ excute_motion_capture_data::excute_motion_capture_data(const std::string &_motio
     try
     {
       loadOfflineData(_motion_capture_data_path);
-    } catch (const std::exception &e)
+    } catch (const std::exception& e)
     {
       spdlog::error("离线数据加载失败: {}", e.what());
       // 即使加载失败，对象也已构造，析构函数会安全清理 RingBuffer
@@ -52,7 +52,7 @@ excute_motion_capture_data::~excute_motion_capture_data()
   }
 }
 
-void excute_motion_capture_data::loadOfflineData(const std::string &_path)
+void excute_motion_capture_data::loadOfflineData(const std::string& _path)
 {
   // 1. 读取TXT文件
   // 注意：getJointDataFromTxt 内部会修改 this->data, this->timeStamp 等
@@ -61,7 +61,7 @@ void excute_motion_capture_data::loadOfflineData(const std::string &_path)
   // [重要] 再次确认 jointNum
   // getJointDataFromTxt 会根据文件列数设置 jointNum (例如 16)
   // 但系统可能需要 17。这里我们保持 jointNum 为系统常量，但在处理数据时要注意防越界
-  // (之前的 coefficentsCompute 修复版已经处理了这个问题)
+  // (之前的 offlineCom 修复版已经处理了这个问题)
 
   // 2. 预先对所有关节进行滤波处理
   // 注意：filter函数需要根据实际文件读取的列数(data.size 或 viaPoints.size)来循环
@@ -105,7 +105,8 @@ void excute_motion_capture_data::loadOfflineData(const std::string &_path)
       coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].resize((BATCH_SIZE - 1) * 4, BATCH_NUM - 1);
       coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].setZero();
 
-      coefficientsOfTheLastCubicSplineSerie[jointIdx].resize((pointNum - 1 - BATCH_SIZE * (BATCH_NUM - 1)) * 4);
+      coefficientsOfTheLastCubicSplineSerie[jointIdx].resize((pointNum - 1 - BATCH_SIZE * (BATCH_NUM - 1)) *
+                                                             4);
       coefficientsOfTheLastCubicSplineSerie[jointIdx].setZero();
 
       temp_coefficentsOfFifthOrderSplineSeries[jointIdx].resize(6, BATCH_NUM - 1);
@@ -114,14 +115,11 @@ void excute_motion_capture_data::loadOfflineData(const std::string &_path)
   }
 }
 
-void excute_motion_capture_data::getJointDataFromTxt(const std::string &_motion_capture_data_path)
+void excute_motion_capture_data::getJointDataFromTxt(const std::string& _motion_capture_data_path)
 {
   std::string fileName = _motion_capture_data_path;
   std::ifstream file(fileName);
-  if (!file.is_open())
-  {
-    std::cerr << "Error opening file: " << fileName << std::endl;
-  }
+  if (!file.is_open()) { std::cerr << "Error opening file: " << fileName << std::endl; }
 
   std::string line;
   int totalColumns = 0;
@@ -129,8 +127,7 @@ void excute_motion_capture_data::getJointDataFromTxt(const std::string &_motion_
 
   while (std::getline(file, line))
   {
-    if (line.empty())
-      continue;
+    if (line.empty()) continue;
 
     std::istringstream iss(line);
     std::vector<double> rowBuffer;
@@ -153,8 +150,8 @@ void excute_motion_capture_data::getJointDataFromTxt(const std::string &_motion_
     // 列数校验
     if (rowBuffer.size() != totalColumns)
     {
-      std::cerr << "Column count mismatch at line: " << data[0].size() + 1 << " (expected " << totalColumns << ", got "
-                << rowBuffer.size() << ")" << std::endl;
+      std::cerr << "Column count mismatch at line: " << data[0].size() + 1 << " (expected " << totalColumns
+                << ", got " << rowBuffer.size() << ")" << std::endl;
       continue;
     }
 
@@ -168,16 +165,13 @@ void excute_motion_capture_data::getJointDataFromTxt(const std::string &_motion_
 
   // 转换为Eigen格式
   data.reserve(totalColumns);
-  for (auto &col : columnBuffers)
+  for (auto& col : columnBuffers)
   {
     data.push_back(Eigen::Map<Eigen::VectorXd>(col.data(), col.size()));
   }
 
   // 前置检查（重要！防止空容器访问）
-  if (data.empty())
-  {
-    throw std::runtime_error("Data container is empty!");
-  }
+  if (data.empty()) { throw std::runtime_error("Data container is empty!"); }
 
   // 提取时间戳（深拷贝）
   timeStamp = data[0];
@@ -188,18 +182,20 @@ void excute_motion_capture_data::getJointDataFromTxt(const std::string &_motion_
   viaPoints.insert(viaPoints.end(), data.begin() + 1, data.end());
 }
 
-Eigen::VectorXd excute_motion_capture_data::filter(const Eigen::VectorXd &input)
+Eigen::VectorXd excute_motion_capture_data::filter(const Eigen::VectorXd& input)
 {
-  if (input.size() == 0)
-    return input;
+  if (input.size() == 0) return input;
 
   // 滤波器系数
   const Eigen::VectorXd b = Eigen::Map<const Eigen::VectorXd>(
-      std::vector<double>{0.004824343357716, 0.019297373430865, 0.028946060146297, 0.019297373430865, 0.004824343357716}
+      std::vector<double>{0.004824343357716, 0.019297373430865, 0.028946060146297, 0.019297373430865,
+                          0.004824343357716}
           .data(),
       5);
   const Eigen::VectorXd a = Eigen::Map<const Eigen::VectorXd>(
-      std::vector<double>{1.0, -2.369513007182036, 2.313988414415877, -1.054665405878565, 0.187379492368184}.data(), 5);
+      std::vector<double>{1.0, -2.369513007182036, 2.313988414415877, -1.054665405878565, 0.187379492368184}
+          .data(),
+      5);
 
   const int filter_order = b.size() - 1;
 
@@ -232,7 +228,7 @@ Eigen::VectorXd excute_motion_capture_data::filter(const Eigen::VectorXd &input)
   return via_points;
 }
 
-void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isRunning)
+void excute_motion_capture_data::offlineCom(const std::atomic<bool>& isRunning)
 {
   if (!isRunning.load())
   {
@@ -251,14 +247,14 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
     // ----------------------------------------------------------------
     for (int jointIdx = 0; jointIdx < jointNum; jointIdx++)
     {
-      if (!isRunning.load())
-        return;
+      if (!isRunning.load()) return;
 
       // 重置存储矩阵
       coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].resize((BATCH_SIZE - 1) * 4, BATCH_NUM - 1);
       coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].setZero();
 
-      coefficientsOfTheLastCubicSplineSerie[jointIdx].resize((pointNum - 1 - BATCH_SIZE * (BATCH_NUM - 1)) * 4);
+      coefficientsOfTheLastCubicSplineSerie[jointIdx].resize((pointNum - 1 - BATCH_SIZE * (BATCH_NUM - 1)) *
+                                                             4);
       coefficientsOfTheLastCubicSplineSerie[jointIdx].setZero();
 
       temp_coefficentsOfFifthOrderSplineSeries[jointIdx].resize(6, BATCH_NUM - 1);
@@ -270,10 +266,9 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
     // ----------------------------------------------------------------
     for (int batchIdx = 0; batchIdx < BATCH_NUM; batchIdx++)
     {
-      if (!isRunning.load())
-        return;
+      if (!isRunning.load()) return;
 
-      spdlog::info("computing_cur_batchIdx: {}", batchIdx);
+      // spdlog::info("computing_cur_batchIdx: {}", batchIdx);
 
       // [关键修改] 使用系统关节数初始化，防止越界
       BatchSplineCoefficients batchCoeffs(SYSTEM_JOINT_NUM);
@@ -283,13 +278,17 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
       int startIdx = BATCH_SIZE * batchIdx;
       int currentBatchSize;  // 当前 Batch 的点数
 
-      if (batchIdx == (BATCH_NUM - 1))
-      {
-        currentBatchSize = pointNum - startIdx;
-      }
+      if (batchIdx == (BATCH_NUM - 1)) { currentBatchSize = pointNum - startIdx; }
       else
       {
         currentBatchSize = BATCH_SIZE;
+      }
+      // 为每个关节预分配这一段需要的内存
+      int numCubicCoeffs = (currentBatchSize - 1) * 4;
+      for (auto& joint : batchCoeffs.jointCoeffs)
+      {
+        joint.cubicCoeffs.resize(numCubicCoeffs);
+        joint.cubicCoeffs.setZero();
       }
 
       batchCoeffs.batchSize = currentBatchSize;
@@ -298,10 +297,7 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
 
       // [新增] 填充五次样条桥接时长 (Quintic Duration)
       // 如果不是第一段，五次样条时长 = 当前段起点时间 - 上一段终点时间
-      if (batchIdx > 0)
-      {
-        batchCoeffs.quinticDuration = timeStamp(startIdx) - timeStamp(startIdx - 1);
-      }
+      if (batchIdx > 0) { batchCoeffs.quinticDuration = timeStamp(startIdx) - timeStamp(startIdx - 1); }
       else
       {
         batchCoeffs.quinticDuration = 0.0;
@@ -344,9 +340,9 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
 
         if (batchIdx == (BATCH_NUM - 1))  // 最后一段
         {
-          velocityOfLeftStart =
-              (filteredDataForAllJoints[jointIdx](startIdx + 1) - filteredDataForAllJoints[jointIdx](startIdx - 1)) /
-              (timeStamp(startIdx + 1) - timeStamp(startIdx - 1));
+          velocityOfLeftStart = (filteredDataForAllJoints[jointIdx](startIdx + 1) -
+                                 filteredDataForAllJoints[jointIdx](startIdx - 1)) /
+                                (timeStamp(startIdx + 1) - timeStamp(startIdx - 1));
           velocityOfRightEnd = 0;
 
           // 计算
@@ -362,9 +358,9 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
           if (batchIdx == 0)
             velocityOfLeftStart = 0;
           else
-            velocityOfLeftStart =
-                (filteredDataForAllJoints[jointIdx](startIdx + 1) - filteredDataForAllJoints[jointIdx](startIdx - 1)) /
-                (timeStamp(startIdx + 1) - timeStamp(startIdx - 1));
+            velocityOfLeftStart = (filteredDataForAllJoints[jointIdx](startIdx + 1) -
+                                   filteredDataForAllJoints[jointIdx](startIdx - 1)) /
+                                  (timeStamp(startIdx + 1) - timeStamp(startIdx - 1));
 
           // 注意：这里取 startIdx + BATCH_SIZE 是为了利用下一段的开头来计算边界速度
           velocityOfRightEnd = (filteredDataForAllJoints[jointIdx](startIdx + BATCH_SIZE) -
@@ -373,9 +369,9 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
 
           // 计算
           coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].col(batchIdx) =
-              pathSegmentInterpolation_cubicSplines(filteredDataForAllJoints[jointIdx].segment(startIdx, BATCH_SIZE),
-                                                    timeStamp.segment(startIdx, BATCH_SIZE), velocityOfLeftStart,
-                                                    velocityOfRightEnd);
+              pathSegmentInterpolation_cubicSplines(
+                  filteredDataForAllJoints[jointIdx].segment(startIdx, BATCH_SIZE),
+                  timeStamp.segment(startIdx, BATCH_SIZE), velocityOfLeftStart, velocityOfRightEnd);
 
           // 保存
           batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs =
@@ -398,31 +394,33 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
           // 它的时长是 timeStamp(startIdx-1) - timeStamp(startIdx-2)
           double prev_last_seg_duration = timeStamp(startIdx - 1) - timeStamp(startIdx - 2);
 
-          Eigen::Vector4d prevCubicCoeffs = coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].block<4, 1>(
-              coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].rows() - 4, batchIdx - 1);
+          Eigen::Vector4d prevCubicCoeffs =
+              coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].block<4, 1>(
+                  coefficientsOfCubicSplineSeriesExceptTheLastOne[jointIdx].rows() - 4, batchIdx - 1);
 
           // 获取当前三次样条的第一段系数
           Eigen::Vector4d nextCubicCoeffs = batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs.head(4);
 
           // 调用 Helper 函数
-          Eigen::VectorXd quintic = calculateQuinticSplineCoefficients(pos_start, pos_end, gap_dur, prevCubicCoeffs,
-                                                                       prev_last_seg_duration, nextCubicCoeffs);
+          Eigen::VectorXd quintic = calculateQuinticSplineCoefficients(
+              pos_start, pos_end, gap_dur, prevCubicCoeffs, prev_last_seg_duration, nextCubicCoeffs);
 
           // 保存到临时存储和 Batch
           temp_coefficentsOfFifthOrderSplineSeries[jointIdx].col(batchIdx - 1) = quintic;
           batchCoeffs.jointCoeffs[jointIdx].quinticCoeffs                      = quintic;
 
-          // 调试日志 (仅针对最后一段)
-          if (batchIdx == (BATCH_NUM - 1) && jointIdx == 0)  // 减少日志量，只打第0个关节
-          {
-            spdlog::info("Last Batch Quintic Joint 0: {},{},{},{},{},{}", quintic(0), quintic(1), quintic(2),
-                         quintic(3), quintic(4), quintic(5));
-          }
+          // // 调试日志 (仅针对最后一段)
+          // if (batchIdx == (BATCH_NUM - 1) && jointIdx == 0)  // 减少日志量，只打第0个关节
+          // {
+          //   spdlog::info("Last Batch Quintic Joint 0: {},{},{},{},{},{}", quintic(0), quintic(1),
+          //   quintic(2),
+          //                quintic(3), quintic(4), quintic(5));
+          // }
         }
       }  // end joint loop
 
       // 4. 推送到缓冲区
-      ringBuffer->push(batchCoeffs);
+      ringBuffer->push_rt(batchCoeffs);
 
       if (!isRunning.load())
       {
@@ -453,8 +451,7 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
 
     for (int jointIdx = 0; jointIdx < SYSTEM_JOINT_NUM; jointIdx++)
     {
-      if (!isRunning.load())
-        return;
+      if (!isRunning.load()) return;
 
       if (jointIdx >= jointNum)
       {
@@ -469,13 +466,13 @@ void excute_motion_capture_data::coefficentsCompute(const std::atomic<bool> &isR
       batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs = coefficentsOfCubicSplineSeries[jointIdx];
       batchCoeffs.jointCoeffs[jointIdx].jointIndex  = jointIdx;
     }
-    ringBuffer->push(batchCoeffs);
+    ringBuffer->push_rt(batchCoeffs);
   }
 }
 
 Eigen::VectorXd excute_motion_capture_data::pathSegmentInterpolation_cubicSplines(
-    const Eigen::VectorXd &viaPointSeries_position, const Eigen::VectorXd &timeStampSeries, double startPoint_velocity,
-    double endPoint_velocity)
+    const Eigen::VectorXd& viaPointSeries_position, const Eigen::VectorXd& timeStampSeries,
+    double startPoint_velocity, double endPoint_velocity)
 {
   const int pointNum              = viaPointSeries_position.size();
   const int cubicSplineFittingNum = pointNum - 1;
@@ -557,11 +554,9 @@ Eigen::VectorXd excute_motion_capture_data::pathSegmentInterpolation_cubicSpline
  * @param nextCubicCoeffs   后一段三次样条的系数 [a, b, c, d] (用于计算下一段开头的速度和加速度)
  * @return Eigen::VectorXd  大小为6的向量，包含五次样条系数
  */
-Eigen::VectorXd excute_motion_capture_data::calculateQuinticSplineCoefficients(double startPos, double endPos,
-                                                                               double duration,
-                                                                               const Eigen::Vector4d &prevCubicCoeffs,
-                                                                               double prevDuration,
-                                                                               const Eigen::Vector4d &nextCubicCoeffs)
+Eigen::VectorXd excute_motion_capture_data::calculateQuinticSplineCoefficients(
+    double startPos, double endPos, double duration, const Eigen::Vector4d& prevCubicCoeffs,
+    double prevDuration, const Eigen::Vector4d& nextCubicCoeffs)
 {
   // 初始化 Ax = b
   // 五次样条有6个系数，所以矩阵大小为 6x6
@@ -576,8 +571,8 @@ Eigen::VectorXd excute_motion_capture_data::calculateQuinticSplineCoefficients(d
   // Cubic V(t) = 3at^2 + 2bt + c
   // Cubic Acc(t) = 6at + 2b
   // prevCubicCoeffs 顺序为 [a, b, c, d]
-  double v_start =
-      3 * prevCubicCoeffs(0) * pow(prevDuration, 2) + 2 * prevCubicCoeffs(1) * prevDuration + prevCubicCoeffs(2);
+  double v_start = 3 * prevCubicCoeffs(0) * pow(prevDuration, 2) + 2 * prevCubicCoeffs(1) * prevDuration +
+                   prevCubicCoeffs(2);
 
   double a_start = 6 * prevCubicCoeffs(0) * prevDuration + 2 * prevCubicCoeffs(1);
 
@@ -635,9 +630,9 @@ Eigen::VectorXd excute_motion_capture_data::calculateQuinticSplineCoefficients(d
 }
 
 void excute_motion_capture_data::upSamplingToGetPVAwithK(Eigen::VectorXd timeStamp, double k, int jointId,
-                                                         std::vector<Eigen::VectorXd> &position,
-                                                         std::vector<Eigen::VectorXd> &velocity,
-                                                         std::vector<Eigen::VectorXd> &acceleration)
+                                                         std::vector<Eigen::VectorXd>& position,
+                                                         std::vector<Eigen::VectorXd>& velocity,
+                                                         std::vector<Eigen::VectorXd>& acceleration)
 {
   const int BATCH_NUM  = timeStamp.size() / BATCH_SIZE;
   const double endTime = timeStamp[timeStamp.size() - 1] / k;
@@ -690,11 +685,14 @@ void excute_motion_capture_data::upSamplingToGetPVAwithK(Eigen::VectorXd timeSta
         const double t3 = pow(k, 3) * pow(currentT, 3);
         const double t2 = pow(k, 2) * pow(currentT, 2);
 
-        p_upsampling[i] = (Eigen::VectorXd(6) << t5, t4, t3, t2, k * currentT, 1.0).finished().dot(fifthCoeffs);
-        v_upsampling[i] =
-            (Eigen::VectorXd(6) << 5 * t4, 4 * t3, 3 * t2, 2 * k * currentT, 1.0, 0.0).finished().dot(fifthCoeffs);
-        a_upsampling[i] =
-            (Eigen::VectorXd(6) << 20 * t3, 12 * t2, 6 * k * currentT, 2.0, 0.0, 0.0).finished().dot(fifthCoeffs);
+        p_upsampling[i] =
+            (Eigen::VectorXd(6) << t5, t4, t3, t2, k * currentT, 1.0).finished().dot(fifthCoeffs);
+        v_upsampling[i] = (Eigen::VectorXd(6) << 5 * t4, 4 * t3, 3 * t2, 2 * k * currentT, 1.0, 0.0)
+                              .finished()
+                              .dot(fifthCoeffs);
+        a_upsampling[i] = (Eigen::VectorXd(6) << 20 * t3, 12 * t2, 6 * k * currentT, 2.0, 0.0, 0.0)
+                              .finished()
+                              .dot(fifthCoeffs);
       }
       // 最后的三次样条段
       else if (currentSplineIndex > cubicSeriesThreshold)
@@ -772,196 +770,13 @@ void excute_motion_capture_data::resetRealtimeState()
   m_realtimeBatchIndex = 0;
 
   // 2. [关键修复] 清空环形缓冲区中的旧数据
-  if (ringBuffer)
-  {
-    ringBuffer->clear();
-  }
+  if (ringBuffer) { ringBuffer->clear(); }
 
   // 3. 重置相关记录变量
   prevBatchCubicCoeffs.assign(BODY_JOINTS_NUM, Eigen::VectorXd());
   prevBatchEndPos = Eigen::VectorXd::Zero(BODY_JOINTS_NUM);
 
   spdlog::info("实时计算状态已重置 (Buffer已清空)");
-}
-
-bool excute_motion_capture_data::processRealtimeBatch(GlobalData &globalData)
-{
-  // ---------------------------------------------------------
-  // 1. 数据获取阶段：将新数据读入缓存队列
-  // ---------------------------------------------------------
-  while (globalData.getBodyBufferSize() >= BATCH_SIZE)
-  {
-    RawBatchData newBatch;
-    // 假设从 globalData 取出数据的方法
-    globalData.popBodyBatchData(BATCH_SIZE, newBatch.timeStamps, newBatch.jointPositions);
-
-    if (!newBatch.timeStamps.empty())
-    {
-      pendingBatches.push_back(newBatch);
-    }
-  }
-
-  // ---------------------------------------------------------
-  // 2. 数据处理阶段
-  // ---------------------------------------------------------
-
-  // 定义启动所需的最小缓冲数量 (安全气囊)
-  // 3 表示：正在处理第1个，依赖第2个计算导数，同时手里还攥着第3个防抖
-  const int STARTUP_BUFFER_THRESHOLD = 3;
-
-  while (pendingBatches.size() >= 2)
-  {
-    // ============================================================
-    // 【关键修改】启动缓冲逻辑 (Jitter Buffer)
-    // ============================================================
-    if (!hasProcessedFirstBatch)
-    {
-      if (pendingBatches.size() < STARTUP_BUFFER_THRESHOLD)
-      {
-        return true;  // 退出函数，等待更多数据
-      }
-      else
-      {
-        spdlog::info("缓冲完成 (Size={})，开始平滑处理流", pendingBatches.size());
-      }
-    }
-
-    RawBatchData &currentBatch = pendingBatches[0];
-    RawBatchData &nextBatch    = pendingBatches[1];
-
-    int pointsInCurrent = currentBatch.timeStamps.size();
-
-    // 准备输出结果
-    BatchSplineCoefficients batchCoeffs(BODY_JOINTS_NUM);
-
-    // [修改] 使用成员变量，不再使用 static 局部变量
-    // 如果是首个Batch，ensure index is 0 (虽然 reset 已经做了，双重保险)
-    if (!hasProcessedFirstBatch)
-    {
-      m_realtimeBatchIndex = 0;
-    }
-    batchCoeffs.batchIndex = m_realtimeBatchIndex++;
-
-    // --- [新增] Step A0: 填充段内三次样条时长 ---
-    batchCoeffs.segmentDurations.reserve(pointsInCurrent - 1);
-    for (int i = 0; i < pointsInCurrent - 1; ++i)
-    {
-      double dt = currentBatch.timeStamps[i + 1] - currentBatch.timeStamps[i];
-      if (dt < 1e-6)
-        dt = 0.01;  // 保护
-      batchCoeffs.segmentDurations.push_back(dt);
-    }
-
-    std::vector<Eigen::VectorXd> currentCubicCoeffs(BODY_JOINTS_NUM);
-
-    // --- Step A: 计算当前段的三次样条 ---
-    for (int jointIdx = 0; jointIdx < BODY_JOINTS_NUM; jointIdx++)
-    {
-      Eigen::VectorXd timeVec = Eigen::Map<Eigen::VectorXd>(currentBatch.timeStamps.data(), pointsInCurrent);
-      Eigen::VectorXd posVec(pointsInCurrent);
-      for (int i = 0; i < pointsInCurrent; i++)
-      {
-        posVec(i) = currentBatch.jointPositions[i](jointIdx);
-      }
-
-      double vStart = 0.0;
-      double vEnd   = 0.0;
-
-      // 1. 计算起始速度 vStart
-      if (!hasProcessedFirstBatch)
-      {
-        vStart = 0.0;  // 第一段起始速度为0
-      }
-      else
-      {
-        // 规则：本段第二个点 与 上一段最后一个点 的平均速度
-        // V_start = (Pos_curr[1] - Pos_prev[End]) / (Time_curr[1] - Time_prev[End])
-
-        double pos_curr_second = currentBatch.jointPositions[1](jointIdx);
-        double t_curr_second   = currentBatch.timeStamps[1];
-
-        double pos_prev_end = prevBatchEndPos(jointIdx);
-        double t_prev_end   = prevBatchEndTime;
-
-        vStart = (pos_curr_second - pos_prev_end) / (t_curr_second - t_prev_end);
-      }
-
-      // 2. 计算末端速度 vEnd
-      // 规则：本段倒数第二个点 与 下一段第一个点 的平均速度
-      // V_end = (Pos_next[0] - Pos_curr[End-2]) / (Time_next[0] - Time_curr[End-2])
-
-      double pos_next_first = nextBatch.jointPositions[0](jointIdx);
-      double t_next_first   = nextBatch.timeStamps[0];
-
-      double pos_curr_second_last = currentBatch.jointPositions[pointsInCurrent - 2](jointIdx);
-      double t_curr_second_last   = currentBatch.timeStamps[pointsInCurrent - 2];
-
-      vEnd = (pos_next_first - pos_curr_second_last) / (t_next_first - t_curr_second_last);
-
-      // 3. 执行三次样条插值
-      currentCubicCoeffs[jointIdx] = pathSegmentInterpolation_cubicSplines(posVec, timeVec, vStart, vEnd);
-
-      // 存入结果
-      batchCoeffs.jointCoeffs[jointIdx].cubicCoeffs = currentCubicCoeffs[jointIdx];
-      batchCoeffs.jointCoeffs[jointIdx].jointIndex  = jointIdx;
-    }
-
-    batchCoeffs.startTime = currentBatch.timeStamps.front();
-    batchCoeffs.endTime   = currentBatch.timeStamps.back();
-    batchCoeffs.batchSize = pointsInCurrent;
-
-    // --- Step B: 计算连接五次样条 (Gap Quintic) ---
-    if (hasProcessedFirstBatch)
-    {
-      // 五次样条时长 = 当前段起点时间 - 上一段终点时间
-      double gapDuration = currentBatch.timeStamps[0] - prevBatchEndTime;
-      if (gapDuration < 1e-5)
-        gapDuration = 0.001;  // 防止除零
-                              // --- [新增] 记录五次样条时长 ---
-      batchCoeffs.quinticDuration = gapDuration;
-
-      for (int jointIdx = 0; jointIdx < BODY_JOINTS_NUM; jointIdx++)
-      {
-        // 获取系数
-        // 1. 上一段三次样条序列中，最后一段多项式的系数 (尾部4个)
-        Eigen::Vector4d prevLastSegCoeffs = prevBatchCubicCoeffs[jointIdx].tail(4);
-
-        // 2. 当前段三次样条序列中，第一段多项式的系数 (头部4个)
-        Eigen::Vector4d currFirstSegCoeffs = currentCubicCoeffs[jointIdx].head(4);
-
-        // 3. 上一段最后一段的局部时长 (用于计算末端状态)
-        double prevLastSegDuration = prevBatchLastSegmentDuration;
-
-        // 4. 位置边界
-        double pos_start = prevBatchEndPos(jointIdx);
-        double pos_end   = currentBatch.jointPositions[0](jointIdx);
-
-        // 计算五次系数 (利用前后导数)
-        batchCoeffs.jointCoeffs[jointIdx].quinticCoeffs = calculateQuinticSplineCoefficients(
-            pos_start, pos_end, gapDuration, prevLastSegCoeffs, prevLastSegDuration, currFirstSegCoeffs);
-      }
-    }
-
-    // --- Step C: 推送结果 ---
-    this->ringBuffer->push(batchCoeffs);
-
-    // --- Step D: 更新状态 ---
-    prevBatchEndTime = currentBatch.timeStamps.back();
-    // 计算当前段最后一段多项式的时长 (用于下一轮的五次样条计算)
-    prevBatchLastSegmentDuration =
-        currentBatch.timeStamps[pointsInCurrent - 1] - currentBatch.timeStamps[pointsInCurrent - 2];
-
-    for (int i = 0; i < BODY_JOINTS_NUM; ++i)
-    {
-      prevBatchCubicCoeffs[i] = currentCubicCoeffs[i];
-      prevBatchEndPos(i)      = currentBatch.jointPositions.back()(i);
-    }
-
-    hasProcessedFirstBatch = true;
-    pendingBatches.pop_front();  // 移除当前处理完的batch
-  }
-
-  return true;
 }
 
 void excute_motion_capture_data::sw_resetRealtimeState()
@@ -972,18 +787,14 @@ void excute_motion_capture_data::sw_resetRealtimeState()
   sw_batchIndexCounter = 0;
 
   // --- [关键] 重置滤波器状态 ---
-  if (m_filter)
-  {
-    m_filter->reset();
-  }
+  if (m_filter) { m_filter->reset(); }
   // --------------------------
 
-  if (ringBuffer)
-    ringBuffer->clear();
+  if (ringBuffer) ringBuffer->clear();
   spdlog::info("[SlidingWindow] State & Filter Reset.");
 }
 
-bool excute_motion_capture_data::sw_processRealtimeMotion(GlobalData &globalData)
+bool excute_motion_capture_data::sw_processRealtimeMotion(GlobalData& globalData)
 {
   bool didWork = false;
 
@@ -1054,9 +865,9 @@ bool excute_motion_capture_data::sw_processRealtimeMotion(GlobalData &globalData
 
   while (sw_pointBuffer.size() >= 2)
   {
-    RawBatchData &targetPoint = sw_pointBuffer[0];  // 当前段的终点
-    RawBatchData &nextPoint   = sw_pointBuffer[1];  // 下一段的终点（用于计算切线）
-    RawBatchData &startPoint  = sw_lastProcessedPoint;
+    RawBatchData& targetPoint = sw_pointBuffer[0];  // 当前段的终点
+    RawBatchData& nextPoint   = sw_pointBuffer[1];  // 下一段的终点（用于计算切线）
+    RawBatchData& startPoint  = sw_lastProcessedPoint;
 
     BatchSplineCoefficients batchCoeffs(BODY_JOINTS_NUM);
     batchCoeffs.batchIndex = sw_batchIndexCounter++;
@@ -1136,7 +947,7 @@ bool excute_motion_capture_data::sw_processRealtimeMotion(GlobalData &globalData
     if (ringBuffer)
     {
       // 如果 RingBuffer 满了，这里应该有策略（通常是阻塞或丢弃，但在实时系统中尽量避免满）
-      ringBuffer->push(batchCoeffs);
+      ringBuffer->push_rt(batchCoeffs);
       didWork = true;
     }
 

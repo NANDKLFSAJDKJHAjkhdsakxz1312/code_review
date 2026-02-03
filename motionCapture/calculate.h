@@ -36,14 +36,14 @@ class CalculateClass {
   ~CalculateClass();
 
   // 显式启动接口
-  void startOffline(const std::string &filePath);
+  void startOffline(const std::string& filePath);
   void startOnline();
   void startOnline_sw();
 
  private:
   // 线程入口函数 (静态包装器)
-  static void *producerThreadFunc(void *arg);
-  static void *consumerThreadFunc(void *arg);
+  static void* producerThreadFunc(void* arg);
+  static void* consumerThreadFunc(void* arg);
 
   // 实际执行逻辑
   void runProducer();
@@ -61,11 +61,11 @@ class CalculateClass {
 
  private:
   // 引用全局数据
-  GlobalData &m_globalData;
+  GlobalData& m_globalData;
 
   // 核心数据对象
-  excute_motion_capture_data *m_trajectoryData = nullptr;
-  BatchSplineCoefficients *m_batchCoeffs       = nullptr;  // 消费者使用的当前Batch缓存
+  excute_motion_capture_data* m_trajectoryData = nullptr;
+  BatchSplineCoefficients* m_batchCoeffs       = nullptr;  // 消费者使用的当前Batch缓存
   RuntimeState m_state;
 
   // 线程句柄
@@ -85,4 +85,10 @@ class CalculateClass {
   double m_jointVelocity[BODY_JOINTS_NUM];
   double m_jointAcceleration[BODY_JOINTS_NUM];
   double m_t_global = 0.0;
+
+  // 【优化1】预分配的临时容器，避免在 loadNextSegment 中反复 malloc
+  BatchSplineCoefficients m_tempBatchCoeffs;
+
+  // 【优化2】设置线程亲和性的辅助函数
+  void setThreadAffinity(int coreId);
 };

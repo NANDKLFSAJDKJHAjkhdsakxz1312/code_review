@@ -1,3 +1,7 @@
+#if !defined(COMPILE_IGH_LIB_V1) && !defined(COMPILE_IGH_LIB_V2)
+    #define COMPILE_IGH_LIB_V1
+#endif
+
 #include "humanoidrobot.h"
 
 #include <sched.h>    /* sched_setscheduler() */
@@ -32,47 +36,6 @@ int mapControlTypeToOpMode(HumanoidRobotData::ControlType type)
 // 全局静态指针，用于信号处理函数访问任务对象
 // static ecmaster *task_ptr          = nullptr;
 static GlobalData* global_data_ptr = nullptr;
-
-// In implementation file
-// static void stop(int sig)
-// {
-//   spdlog::info("接收到信号: {}", sig);
-//   if (task_ptr)
-//   {
-//     if (global_data_ptr)
-//     {
-//       // 获取当前使能状态
-//       EnableState currentState = global_data_ptr->low_freq.getEnableState();
-//       if (currentState == EnableState::ENABLED || currentState == EnableState::ENABLING)
-//       {
-//         // 若当前已使能，设置为去使能状态
-//         global_data_ptr->low_freq.setEnableState(EnableState::DISABLING);
-//       }
-//     }
-
-//     // 使用异步信号安全的睡眠函数等待100ms, 等待状态机响应
-//     struct timespec ts;
-//     ts.tv_sec  = 0;
-//     ts.tv_nsec = 100000000L;  // 100ms
-//     nanosleep(&ts, NULL);
-//     task_ptr->stop();
-//     task_ptr = nullptr;
-
-//     spdlog::info("EtherCAT主站任务已停止, 信号: {}", sig);
-//   }
-//   else
-//   {
-//     spdlog::warn("无法停止任务: taskPtr指针为空, 信号: {}", sig);
-//   }
-
-//   // 对于崩溃信号，记录错误并退出
-//   if (sig == SIGSEGV || sig == SIGABRT || sig == SIGFPE || sig == SIGBUS || sig == SIGILL)
-//   {
-//     spdlog::critical("程序因信号 {} 崩溃，已执行清理操作", sig);
-//     // 重新发送信号以确保程序终止
-//     std::raise(sig);
-//   }
-// }
 
 HumanoidRobot::HumanoidRobot(HumanoidRobotData& data)
     : m_globalData(GlobalData::getInstance()),
@@ -274,7 +237,62 @@ void HumanoidRobot::taskConfigCallback_set()
 
       // 计算PDO地址偏移量，使用uint32_t避免溢出
       uint32_t pdo_offset = static_cast<uint32_t>(joint.sub_id) * 0x800;
+#ifdef COMPILE_IGH_LIB_V1
+      success &= mainTask->try_register_pdo_entry(joint.data.control_word,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x6040 + pdo_offset), 0, 16});
+      success &= mainTask->try_register_pdo_entry(joint.data.error_code,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x603F + pdo_offset), 0, 16});
+      success &= mainTask->try_register_pdo_entry(joint.data.status_word,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x6041 + pdo_offset), 0, 16});
+      success &= mainTask->try_register_pdo_entry(joint.data.mode_of_operation,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x6060 + pdo_offset), 0, 8});
 
+      success &= mainTask->try_register_pdo_entry(
+          joint.data.target_position,
+          joint.getSlaveId(),
+          {static_cast<uint16_t>(0x607a + pdo_offset), 0, 32});  // int32_t 地址需完整计算
+      success &= mainTask->try_register_pdo_entry(joint.data.target_velocity,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x60FF + pdo_offset), 0, 32});
+      success &= mainTask->try_register_pdo_entry(joint.data.target_torque,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x6071 + pdo_offset), 0, 16});
+      success &= mainTask->try_register_pdo_entry(joint.data.torque_motor_value,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16});
+
+      success &= mainTask->try_register_pdo_entry(joint.data.position_actual_value,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x6064 + pdo_offset), 0, 32});
+      success &= mainTask->try_register_pdo_entry(joint.data.velocity_actual_value,
+                                                  joint.getSlaveId(),
+                                                  {static_cast<uint16_t>(0x606C + pdo_offset), 0, 32});
+
+      if (joint.brand == JointBrand::SELF)
+      {
+        success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value,
+                                                    joint.card_slave_id,
+                                                    {static_cast<uint16_t>(joint.torque_addr), 0, 16});
+        spdlog::debug("torque_addr PDO for : 0x{:04x}", joint.torque_addr);
+
+        success &= mainTask->try_register_pdo_entry(joint.data.brake_ctrl,
+                                                    joint.card_slave_id,
+                                                    {static_cast<uint16_t>(joint.brake_addr), 0, 16});
+        spdlog::debug("brake_addr PDO for : 0x{:04x}", joint.brake_addr);
+      }
+      else if (joint.brand == JointBrand::TI5)
+      {
+        success &= mainTask->try_register_pdo_entry(joint.data.torque_actual_value,
+                                                    joint.getSlaveId(),
+                                                    {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16});
+      }
+
+#endif  // IGH_LIB_V1
+#ifdef COMPILE_IGH_LIB_V2
       success &= mainTask->try_register_pdo_entry(joint.data.control_word,
                                                   joint.getSlaveId(),
                                                   {static_cast<uint16_t>(0x6040 + pdo_offset), 0, 16});
@@ -326,11 +344,13 @@ void HumanoidRobot::taskConfigCallback_set()
                                                     joint.getSlaveId(),
                                                     {static_cast<uint16_t>(0x6077 + pdo_offset), 0, 16});
       }
+#endif  // IGH_LIB_V2
 
       if (!success)
       {
         spdlog::error("PDO注册失败 for 关节: {}-从站 ID: {}", joint.getId(), joint.getSlaveId());
       }
+
       else
       {
         spdlog::debug("PDO注册成功 for 关节: {}-从站 ID: {}", joint.getId(), joint.getSlaveId());
@@ -455,288 +475,6 @@ void HumanoidRobot::taskReceiveCallback_set()
   });
 }
 
-// void HumanoidRobot::taskCycleCallback_set()
-// {
-//   spdlog::debug("set_cycle_callback!!!");
-
-//   mainTask->set_cycle_callback([this]() {
-
-//     if (!data_.is_controller_enabled)
-//     {  // spdlog::info("in cycle call back");
-//       switch (m_globalData.low_freq.m_mode.load())
-//       {
-//         case CSP_Mode:
-//           // 处理零点返回
-//           handleReturnToZero();
-
-//           // 处理滑条控制更新
-//           handleSliderControlUpdates();
-
-//           // 处理轨迹数据更新
-//           handleTrajectoryDataUpdates();
-
-//           break;
-
-//         case CSV_Mode:
-//           // 处理正弦数据-测试
-//           handleSinusoidalData();
-
-//           runIdentifitionTraj();
-
-//           break;
-
-//         case CST_Mode:
-//           // 处理力矩数据-待开发测试
-//           // if (cstDefaultOutput()) break;
-
-//           handleTorque();
-
-//           // runZeroForceDrag();
-
-//           break;
-
-//         default:
-//           // spdlog::info("Not_Init, wrong operation mode");
-//           break;
-//       }
-
-//       switch (m_globalData.low_freq.m_handPose.load())
-//       {
-//         case 0:  // 回到原位
-//           // spdlog::info("try using pose ZERO");
-//           m_deviceManager.getHandManager().forEachHand([&](Hand& hand, size_t index) {
-//             *hand.data.jointTargetPosition1 = 0xFF;
-//             *hand.data.jointTargetPosition2 = 0xFF;
-//             *hand.data.jointTargetPosition3 = 0xFF;
-//             *hand.data.jointTargetPosition4 = 0xFF;
-//             *hand.data.jointTargetPosition5 = 0xFF;
-//             *hand.data.jointTargetPosition6 = 0xFF;
-//             *hand.data.jointTargetPosition7 = 0xFF;
-//             // spdlog::info("joint 1 position: 0x{:02x}", *hand.data.jointActualPosition1);
-//             // spdlog::info("can_status: 0x{:02x}", *hand.data.can_status);
-//           });
-//           break;
-//         case 1:  // 抓握水瓶
-//           // spdlog::info("try using pose grab bottle");
-//           m_deviceManager.getHandManager().forEachHand([&](Hand& hand, size_t index) {
-//             *hand.data.jointTargetPosition1 = 0xb0;
-//             *hand.data.jointTargetPosition2 = 0x00;
-//             *hand.data.jointTargetPosition3 = 0xb0;
-//             *hand.data.jointTargetPosition4 = 0xb0;
-//             *hand.data.jointTargetPosition5 = 0xb0;
-//             *hand.data.jointTargetPosition6 = 0xb0;
-//             *hand.data.jointTargetPosition7 = 0xff;
-//             // spdlog::info("can_status: 0x{:02x}", *hand.data.can_status);
-//           });
-//           break;
-//         case 2:  // 在线运动
-//         {
-//           // 静态变量，保持跨循环状态
-//           static std::array<HAND_DATA_TYPE, HAND_JOINTS_NUM> rightHandData;
-//           static std::array<HAND_DATA_TYPE, HAND_JOINTS_NUM> leftHandData;
-//           static uint32_t lastHandSeqID = 0;  // 记录上次处理的数据版本号
-
-//           // 尝试获取新数据
-//           // 如果没有新数据 (30Hz 还没来)，这里瞬间返回 false，不会阻塞，也不会执行后续的 if 块
-//           if (m_globalData.getNewHandData(rightHandData, leftHandData, lastHandSeqID))
-//           {
-//             // === 只有当有新数据帧时，才执行以下代码 ===
-//             // clamp 限制范围在 0.0 到 255.0 之间，防止溢出
-//             auto safeCast = [](HAND_DATA_TYPE val) -> uint8_t {
-//               // 假设输入已经是 0-255 的数值。如果是 0-1 或 弧度，需要在这里乘以系数。
-//               return static_cast<uint8_t>(std::clamp(val, 0.0, 255.0));
-//             };
-
-//             // --- 处理右手 ---
-//             Hand* rightHand = m_deviceManager.getHandManager().getHand(0);
-//             if (rightHand != nullptr)
-//             {
-//               *rightHand->data.jointTargetPosition1 = safeCast(rightHandData[0]);
-//               *rightHand->data.jointTargetPosition2 = safeCast(rightHandData[1]);
-//               *rightHand->data.jointTargetPosition3 = safeCast(rightHandData[2]);
-//               *rightHand->data.jointTargetPosition4 = safeCast(rightHandData[3]);
-//               *rightHand->data.jointTargetPosition5 = safeCast(rightHandData[4]);
-//               *rightHand->data.jointTargetPosition6 = safeCast(rightHandData[5]);
-//               *rightHand->data.jointTargetPosition7 = safeCast(rightHandData[6]);
-//             }
-
-//             // --- 处理左手 ---
-//             Hand* leftHand = m_deviceManager.getHandManager().getHand(1);
-//             if (leftHand != nullptr)
-//             {
-//               *leftHand->data.jointTargetPosition1 = safeCast(leftHandData[0]);
-//               *leftHand->data.jointTargetPosition2 = safeCast(leftHandData[1]);
-//               *leftHand->data.jointTargetPosition3 = safeCast(leftHandData[2]);
-//               *leftHand->data.jointTargetPosition4 = safeCast(leftHandData[3]);
-//               *leftHand->data.jointTargetPosition5 = safeCast(leftHandData[4]);
-//               *leftHand->data.jointTargetPosition6 = safeCast(leftHandData[5]);
-//               *leftHand->data.jointTargetPosition7 = safeCast(leftHandData[6]);
-//             }
-//             // 测试用，证明进入了手部数据处理的部分
-//             static int logCounter = 0;
-//             if (++logCounter >= 30)
-//             {
-//               spdlog::info("Hand data streaming... SeqID: {}", lastHandSeqID);
-//               logCounter = 0;
-//             }
-//           }
-//         }
-//         break;
-//         case 3:  // 周期运动 (Periodic Motion Test)
-//         {
-//           // === 频率控制: 1000Hz -> 50Hz ===
-//           // 使用 static 变量保存计数，每 20ms 进入一次逻辑
-//           static uint32_t tick_counter = 0;
-//           if (++tick_counter % 20 != 0)
-//           {
-//             // 如果不是第20次tick，直接跳出，维持上一帧数据或不做操作
-//             // 注意：若这里直接 break，需要确保硬件有看门狗或保持功能。
-//             // 如果需要每一毫秒都发指令，可以将下面的发送逻辑移到 if 外面，但计算逻辑在里面。
-//             // 这里假设 deviceManager 会缓存上一帧数据或仅需 50Hz 更新。
-//             break;
-//           }
-
-//           // === 运动逻辑参数 ===
-//           // 设定每个动作周期的帧数
-//           const int FRAMES_PER_STAGE = 200;
-//           const int TOTAL_STAGES     = 3;
-//           const double PI            = 3.14159265358979323846;
-
-//           // 静态变量记录当前帧位置
-//           static uint32_t frame_index = 0;
-
-//           // 计算当前处于哪个阶段 (0:四指+旋转, 1:拇指弯曲, 2:拇指横摆)
-//           int current_stage = (frame_index / FRAMES_PER_STAGE) % TOTAL_STAGES;
-
-//           // 计算当前阶段内的进度 (0 ~ FRAMES_PER_STAGE)
-//           int stage_progress = frame_index % FRAMES_PER_STAGE;
-
-//           // === 生成正弦波数据 ===
-//           // 目标：从 0xFF(全开) -> 0x00(全闭) -> 0xFF(全开)
-//           // 使用 cos 函数: cos(0)=1, cos(pi)=-1, cos(2pi)=1
-//           // 映射关系: angle 从 0 到 2*PI
-//           double angle = (double)stage_progress / (double)FRAMES_PER_STAGE * 2.0 * PI;
-
-//           // 计算值: (cos(angle) + 1) * 127.5
-//           // 结果范围: [0, 255] -> [0x00, 0xFF]
-//           // 加上 static_cast 强转
-//           uint8_t wave_value = static_cast<uint8_t>(117.5 * (std::cos(angle) + 1.0) + 20);
-
-//           // 默认所有关节复位到 0xFF (原点)
-//           uint8_t pos[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};  // 索引0不用，1-7对应关节
-
-//           // 根据阶段赋值
-//           switch (current_stage)
-//           {
-//             case 0:  // 阶段1: 四指(3,4,5,6) + 拇指(1)
-//               pos[3] = wave_value;
-//               pos[4] = wave_value;
-//               pos[5] = wave_value;
-//               pos[6] = wave_value;
-//               pos[1] = wave_value;
-//               break;
-
-//             case 1:  // 阶段2: 拇指rotate(7)
-//               pos[7] = wave_value;
-//               break;
-
-//             case 2:  // 阶段3: 拇指横摆(2)
-//               pos[2] = wave_value;
-//               break;
-//           }
-
-//           // === 下发数据 ===
-//           m_deviceManager.getHandManager().forEachHand([&](Hand& hand, size_t index) {
-//             *hand.data.jointTargetPosition1 = pos[1];
-//             *hand.data.jointTargetPosition2 = pos[2];
-//             *hand.data.jointTargetPosition3 = pos[3];
-//             *hand.data.jointTargetPosition4 = pos[4];
-//             *hand.data.jointTargetPosition5 = pos[5];
-//             *hand.data.jointTargetPosition6 = pos[6];
-//             *hand.data.jointTargetPosition7 = pos[7];
-//           });
-
-//           // 为了调试，可以每秒(50帧)打印一次日志
-//           // if (frame_index % 50 == 0) {
-//           //     spdlog::info("Periodic Test: Stage {}, Value {}, Freq check {}", current_stage,
-//           wave_value,
-//           //     tick_counter);
-//           // }
-
-//           // 推进帧数
-//           frame_index++;
-
-//           // 防止溢出 (可选，虽然 uint32 很大)
-//           if (frame_index >= FRAMES_PER_STAGE * TOTAL_STAGES) { frame_index = 0; }
-//         }
-//         break;
-//       }
-//     }
-//     else
-//     { auto cmd = data_.control_cmd[data_.current_control_cmd.load()];
-//       switch (cmd.control_type)
-//       {
-//         case HumanoidRobotData::ControlType::kNotEnable:
-
-//           break;
-//         case HumanoidRobotData::ControlType::kCSP:
-//           for (int i = 0; i < NUM_OF_DUAL_ARMS_JOINTS; ++i)
-//           {
-//             m_deviceManager.getJointManager().setTargetPosition_RAD(i,
-//                                                                     data_.control_cmd[cur_index].q_d.at(i));
-//           }
-//           break;
-//         case HumanoidRobotData::ControlType::kCSV:
-//           for (int i = 0; i < NUM_OF_DUAL_ARMS_JOINTS; ++i)
-//           {
-//             m_deviceManager.getJointManager().setTargetVelocity_RAD(i,
-//                                                                     data_.control_cmd[cur_index].dq_d.at(i));
-//           }
-//           break;
-//         case HumanoidRobotData::ControlType::kCST:
-//           for (int i = 0; i < NUM_OF_DUAL_ARMS_JOINTS; ++i)
-//           {
-//             m_deviceManager.getJointManager().setTargetTorque_NM(i,
-//             data_.control_cmd[cur_index].tau_d.at(i));
-//           }
-//           break;
-//         case HumanoidRobotData::ControlType::kHoming:
-
-//           break;
-//         default:
-//           break;
-//       }
-//     }
-//     // if (need_switch_mode)
-//     // {
-//     //   if (!mode_op_sdo->is_busy())
-//     //   {
-//     //     mode_op_sdo->write_async(9);  // CSV Mode
-//     //     need_switch_mode = false;
-//     //   }
-//     // }
-
-//     // // --- 读取示例 ---
-//     // // 比如：每 1000 个周期查一次错误码
-//     // static int count = 0;
-//     // if (count++ > 1000)
-//     // {
-//     //   count = 0;
-//     //   error_code_sdo->read_async();  // 仅仅发起请求，不阻塞
-//     // }
-
-//     // // 检查读取结果
-//     // if (error_code_sdo->get_state() == SdoState::Success)
-//     // {
-//     //   uint32_t err = error_code_sdo->get_value();
-//     //   if (err != 0)
-//     //   {
-//     //     // 处理报警...
-//     //   }
-//     // }
-//   });
-// }
-
 void HumanoidRobot::taskCycleCallback_set()
 {
   mainTask->set_cycle_callback([this]() {
@@ -856,417 +594,6 @@ void HumanoidRobot::lockMemoryForRealtime()
   }
 }
 
-// // ==========================================
-// // 1. 对外接口部分 (Trigger Logic)
-// // ==========================================
-// void HumanoidRobot::handleSdoTest()
-// {
-//   // 假设周期为 1ms，则 2000 代表 2秒一个测试大循环
-//   static uint32_t cycle_counter = 0;
-
-//   // 当前周期在 0~1999 之间的位置
-//   uint32_t phase = cycle_counter % 2000;
-
-//   // 用于切换写入值的变量 (偶数次循环写1000，奇数次写2000)
-//   static int32_t value_to_write = 1000;
-//   if (phase == 0) { value_to_write = (value_to_write == 1000) ? 2000 : 1000; }
-
-//   m_deviceManager.getJointManager().forEachJoint([&](Joint& joint, size_t index) {
-//     if (!joint.getId() == 0) { return; }
-//     // 获取 max_torque 的引用，方便操作
-//     auto& sdo_obj = joint.sdo.max_torque;
-
-//     // ==========================================================
-//     // 阶段 1: 发起写入 (Write Request) - 时间点: 0ms
-//     // ==========================================================
-//     if (phase == 0)
-//     {
-//       if (!sdo_obj.is_busy())
-//       {
-//         sdo_obj.write(value_to_write);
-//         spdlog::info("[SDO Check] Joint {} -> WRITE Request sent: {}", joint.getId(), value_to_write);
-//       }
-//       else
-//       {
-//         spdlog::warn("[SDO Check] Joint {} -> WRITE Busy (Skipped)", joint.getId());
-//       }
-//     }
-
-//     // ==========================================================
-//     // 阶段 2: 检查写入结果 (Check Write) - 时间点: 200ms
-//     // ==========================================================
-//     if (phase == 200)
-//     {
-//       if (sdo_obj.is_success())
-//       {
-//         spdlog::info("[SDO Check] Joint {} -> WRITE Confirmed Success.", joint.getId());
-//       }
-//       else if (sdo_obj.is_error())
-//       {
-//         // 记得看 dmesg
-//         spdlog::error("[SDO Check] Joint {} -> WRITE Failed!", joint.getId());
-//       }
-//       else if (sdo_obj.is_busy())
-//       {
-//         spdlog::warn("[SDO Check] Joint {} -> WRITE Still Busy after 200ms!", joint.getId());
-//       }
-//     }
-
-//     // ==========================================================
-//     // 阶段 3: 发起回读 (Read Request) - 时间点: 1000ms
-//     // ==========================================================
-//     if (phase == 1000)
-//     {
-//       if (!sdo_obj.is_busy())
-//       {
-//         sdo_obj.request_read();
-//         spdlog::info("[SDO Check] Joint {} -> READ Request sent", joint.getId());
-//       }
-//       else
-//       {
-//         spdlog::warn("[SDO Check] Joint {} -> READ Busy (Skipped)", joint.getId());
-//       }
-//     }
-
-//     // ==========================================================
-//     // 阶段 4: 检查回读结果 (Check Read) - 时间点: 1200ms
-//     // ==========================================================
-//     if (phase == 1200)
-//     {
-//       if (sdo_obj.is_success())
-//       {
-//         // 读取回来的值
-//         int32_t read_val = sdo_obj.read();
-
-//         if (read_val == value_to_write)
-//         {
-//           spdlog::info("[SDO Check] Joint {} -> READ Success. Value: {} (MATCHED)", joint.getId(),
-//           read_val);
-//         }
-//         else
-//         {
-//           spdlog::warn("[SDO Check] Joint {} -> READ Success. Value: {} (MISMATCH, Expected: {})",
-//                        joint.getId(),
-//                        read_val,
-//                        value_to_write);
-//         }
-//       }
-//       else if (sdo_obj.is_error()) { spdlog::error("[SDO Check] Joint {} -> READ Failed!", joint.getId());
-//       }
-//     }
-//   });
-
-//   cycle_counter++;
-// }
-
-// // ==========================================
-// // 1. 对外触发接口
-// // ==========================================
-// bool HumanoidRobot::requestHoming()
-// {
-//   // 1. 检查当前控制模式是否正确
-//   if (m_globalData.low_freq.m_mode.load() != OP_MODE::Homing)
-//   {
-//     spdlog::warn("Request homing failed: Robot is not in Homing Mode (0x06).");
-//     return false;
-//   }
-
-//   // 2. 检查是否已经在执行中
-//   if (m_is_homing_configuring)
-//   {
-//     spdlog::warn("Homing sequence is already in progress.");
-//     return true;
-//   }
-
-//   // 3. 初始化回原序列状态机
-//   m_homing_joint_index    = 0;
-//   m_is_homing_configuring = true;
-//   spdlog::info("Homing sequence requested. Starting sequential SDO configuration.");
-
-//   return true;
-// }
-
-// ==========================================
-// 2. 周期执行逻辑 (1kHz Cycle)
-// ==========================================
-// void HumanoidRobot::handleHomingSequence()
-// {
-//   // 如果没有触发回原配置，直接返回
-//   if (!m_is_homing_configuring) return;
-
-//   // 获取关节总数
-//   int num_joints = m_deviceManager.getJointManager().getJointCount();
-
-//   // 1. 检查是否所有关节都已配置完成
-//   if (m_homing_joint_index >= num_joints)
-//   {
-//     spdlog::info("All joints SDO configured. Starting actual homing (PDO triggering).");
-
-//     // 【下一步操作】所有SDO配置完成后，这里可以通过PDO同时触发所有电机的控制字Bit 0
-//     // m_deviceManager.getJointManager().forEachJoint([&](Joint& joint, size_t idx) {
-//     //     if (joint.data.control_word) *joint.data.control_word |= 0x01;
-//     // });
-
-//     // 配置流程结束
-//     m_is_homing_configuring = false;
-//     return;
-//   }
-
-//   // 2. 获取当前需要配置的关节
-//   auto joint = m_deviceManager.getJointManager().getJointById(m_homing_joint_index);
-//   if (!joint)
-//   {
-//     m_homing_joint_index++;  // 跳过无效关节
-//     return;
-//   }
-
-//   // 3. 处理当前关节的 SDO 读写状态机
-//   if (joint->sdo.homing_method.is_success())
-//   {
-//     // 成功，移动到下一个关节
-//     spdlog::info("Joint {} Homing Method SDO configured successfully.", m_homing_joint_index);
-//     m_homing_joint_index++;
-//   }
-//   else if (!joint->sdo.homing_method.is_busy())
-//   {
-//     // 发送写请求：写入 35 到 0x6098
-//     joint->sdo.homing_method.write(35);
-//     spdlog::debug("Sending Homing Method SDO (35) to Joint {}", m_homing_joint_index);
-//   }
-//   // else: 如果 is_busy() 为 true，说明EtherCAT主站正在处理，直接等待下一周期
-// }
-
-// bool HumanoidRobot::requestEnable(OP_MODE mode)
-// {
-//   // // 1. 设置允许使能标志，FSM 会在 taskCycleCallback 中读取此标志并触发 ENABLING 状态
-//   // data_.enable_req = true;
-
-//   // // 2. 注意：ControllerThread 也需要负责将 control_cmd 设置为对应的模式
-//   // // 这里仅作为简单的触发开关
-
-//   // spdlog::info("Legacy requestEnable called. Set enable_req = true.");
-//   // return true;
-// }
-
-// void HumanoidRobot::requestDisable()
-// {
-//   // // 设置禁止标志，FSM 会检测到并切换到 DISABLING 状态
-//   // data_.enable_req = false;
-
-//   // spdlog::info("Legacy requestDisable called. Set enable_req = false.");
-// }
-
-// ==========================================
-// 2. 内部辅助逻辑
-// ==========================================
-
-// bool HumanoidRobot::isHardwareReady()
-// {
-//   // 检查是否有任何电机状态码为0x0000
-//   const auto& jointDataArray = m_globalData.mid_freq.getAllJointData();
-//   for (const auto& jointData : jointDataArray)
-//   {
-//     if (jointData.status_word == 0x0000)
-//     {
-//       spdlog::warn("Joint detection failed: status_word is 0x0000.");
-//       return false;
-//     }
-//   }
-//   return true;
-// }
-
-// void HumanoidRobot::resetEnableCounter()
-// {
-//   enable_sequence_index = 0;
-//   enable_cycle_counter  = 0;
-//   disable_cycle_counter = 0;
-//   disable_attempts      = 0;
-// }
-
-// ==========================================
-// 3. 循环执行逻辑 (Cycle Logic )
-// ==========================================
-// void HumanoidRobot::handleEnableSequence()
-// {
-//   // 根据当前状态处理
-//   switch (m_globalData.low_freq.getEnableState())
-//   {
-//     case EnableState::DISABLING:
-//       handleDisableProgress();
-//       handleHandDisable();
-//       break;
-//     case EnableState::ENABLING:
-//       handleEnableProgress();
-//       handleHandEnable();
-//       break;
-//     default:
-//       // DISABLED 和 ENABLED 状态不需要特殊处理
-//       break;
-//   }
-// }
-
-// void HumanoidRobot::handleEnableProgress()
-// {
-//   // 每20个周期处理一次
-//   if (++enable_cycle_counter < 20) return;
-//   enable_cycle_counter = 0;
-
-//   JointBrand brand = m_deviceManager.getJointManager().getPrimaryBrand();
-//   spdlog::debug("current brand of joint is {}", brand == JointBrand::SELF ? "self" : "Ti5");
-
-//   // 确定使用哪个序列和序列长度
-//   const uint16_t* enable_sequence;
-//   uint8_t sequence_size;
-
-//   if (brand == JointBrand::TI5)
-//   {
-//     enable_sequence = ENABLE_SEQUENCE_Ti5.data();
-//     sequence_size   = ENABLE_SEQUENCE_Ti5.size();
-//   }
-//   else if (brand == JointBrand::SELF)
-//   {
-//     enable_sequence = ENABLE_SEQUENCE_SELF.data();
-//     sequence_size   = ENABLE_SEQUENCE_SELF.size();
-//   }
-//   spdlog::debug("sequence_size = {}", sequence_size);
-
-//   uint8_t index = enable_sequence_index;
-
-//   if (index >= sequence_size)
-//   {
-//     m_globalData.low_freq.setEnableState(EnableState::ENABLED);
-
-//     m_deviceManager.getJointManager().setOperationWord(m_globalData.low_freq.m_mode.load());
-
-//     int8_t mode = m_globalData.low_freq.m_mode.load();
-//     spdlog::debug("发送操作模式: 0x{:04x}", mode);
-//     m_deviceManager.getJointManager().forEachJoint([&](Joint& joint, size_t index) {
-//       joint.is_enabled = true;
-
-//       if (joint.brand == JointBrand::SELF)
-//       {
-//         if (joint.data.brake_ctrl != nullptr)
-//         {
-//           *joint.data.brake_ctrl = 0x1;
-//           spdlog::debug("成功向关节 {} 发送抱闸释放信号", index);
-//         }
-//         else
-//         {
-//           spdlog::error("关节 {} 的 brake_ctrl 指针为空，无法解抱闸", index);
-//         }
-//       }
-//     });
-
-//     resetEnableCounter();
-//     return;
-//   }
-
-//   // 发送当前控制字
-//   m_deviceManager.getJointManager().setControlWord(enable_sequence[index]);
-//   spdlog::debug("发送控制字: 0x{:04x}", enable_sequence[index]);
-
-//   // 此处为了防止初始化完成后电机突然回到默认的目标位置0，所以要把实际位置发送到目标位置，防止跳动
-//   for (int i = 0; i < NUM_OF_JOINTS; ++i)
-//   {
-//     auto joint = m_deviceManager.getJointManager().getJointById(i);
-//     if (joint != nullptr) { m_deviceManager.getJointManager().fixActualPosition(i); }
-//   }
-//   enable_sequence_index++;
-// }
-
-// void HumanoidRobot::handleDisableProgress()
-// {
-//   // 每 5 周期处理一次
-//   if (++disable_cycle_counter < 5) return;
-//   disable_cycle_counter = 0;
-//   m_deviceManager.getJointManager().forEachJoint([&](Joint& joint, size_t index) {
-//     joint.is_enabled            = false;
-//     *joint.data.target_position = *joint.data.position_actual_value;
-//     if (joint.data.brake_ctrl != nullptr)
-//     {
-//       *joint.data.brake_ctrl      = 0;
-//       *joint.data.target_torque   = 0;
-//       *joint.data.target_velocity = 0;
-//     }
-//     spdlog::debug("成功向关节 {} 发送下使能信号，锁定位置", index);
-//   });
-
-//   JointBrand brand = m_deviceManager.getJointManager().getPrimaryBrand();
-//   if (brand == JointBrand::TI5) { m_deviceManager.getJointManager().setControlWord(DISABLE_TI5_MODULE); }
-
-//   else if (brand == JointBrand::SELF)
-//   {
-//     // 发送急停信号
-//     m_deviceManager.getJointManager().setControlWord(DISABLE_SELF_MODULE);
-//   }
-
-//   disable_attempts++;
-
-//   // 检查是否完成5次发送
-//   if (disable_attempts >= 5)
-//   {
-//     m_globalData.low_freq.setEnableState(EnableState::DISABLED);
-//     resetEnableCounter();
-//   }
-// }
-
-// void HumanoidRobot::handleEnableError()
-// {
-//   // 错误处理逻辑 - 转换为下使能状态
-//   requestDisable();
-//   spdlog::error("Enable sequence failed at step {%d}", enable_sequence_index.load());
-// }
-
-// void HumanoidRobot::handleHandEnable()
-// {
-//   // 给手控制字发送响应信号
-//   // clang-format off
-//     m_deviceManager.getHandManager().forEachHand([&](Hand &hand, size_t index)
-//         {
-//             if (hand.data.control_word != nullptr) {
-//                 *hand.data.control_word = 0xC2;
-
-//                 *hand.data.jointTorqueLimit1= 0XAA;
-//                 *hand.data.jointTorqueLimit2= 0XAA;
-//                 *hand.data.jointTorqueLimit3= 0XAA;
-//                 *hand.data.jointTorqueLimit4= 0XAA;
-//                 *hand.data.jointTorqueLimit5= 0XAA;
-//                 *hand.data.jointTorqueLimit6= 0XAA;
-//                 *hand.data.jointTorqueLimit7= 0XAA;
-
-//                 *hand.data.jointVelocitySetting1= 0XB0;
-//                 *hand.data.jointVelocitySetting2= 0XB0;
-//                 *hand.data.jointVelocitySetting3= 0XB0;
-//                 *hand.data.jointVelocitySetting4= 0XB0;
-//                 *hand.data.jointVelocitySetting5= 0XB0;
-//                 *hand.data.jointVelocitySetting6= 0XB0;
-//                 *hand.data.jointVelocitySetting7= 0XB0;
-
-//                 spdlog::debug("成功向手 {} 发送使能信号", index);
-//             } else {
-//                 spdlog::error("手 {} 的 control_word 指针为空，无法发送使能信号", index);
-//             }
-//         }
-//     );
-//   // clang-format on
-// }
-
-// void HumanoidRobot::handleHandDisable()
-// {
-//   // 给手控制字发送信号
-//   // clang-format off
-//     m_deviceManager.getHandManager().forEachHand([&](Hand &hand, size_t index)
-//         {
-//             if (hand.data.control_word != nullptr) {
-//                 *hand.data.control_word = 0x00;
-//                 spdlog::debug("成功向手 {} 发送下使能信号", index);
-//             } else {
-//                 spdlog::error("手 {} 的 control_word 指针为空，无法发送下使能信号", index);
-//             }
-//         });
-//   // clang-format on
-// }
-
 static size_t counter = 0;
 void HumanoidRobot::updateAllJointDataToGlobal()
 {
@@ -1323,13 +650,13 @@ void HumanoidRobot::handleTrajectoryDataUpdates()
   // 传入数组头部指针，尝试获取更新数据，若没有则跳过
   if (m_globalData.high_freq.getData(positions, velocities, accelerations, timestamp, lastSeqID))
   {
-    bool save_flg = false;
-    if (csv_counter_++ == 10)
-    {
-      save_flg     = true;
-      csv_counter_ = 0;
-      row_data[0]  = timestamp;
-    }
+    // bool save_flg = false;
+    // if (csv_counter_++ == 10)
+    // {
+    //   save_flg     = true;
+    //   csv_counter_ = 0;
+    //   row_data[0]  = timestamp;
+    // }
 
     // 关节测试时，修改此处的for循环范围即可
     for (int i = 0; i < MAX_NUM_OF_JOINTS; ++i)
@@ -1349,11 +676,11 @@ void HumanoidRobot::handleTrajectoryDataUpdates()
             positions[i] * -1 + m_deviceManager.getJointManager().getZeroPosition_DEG(i));
       }
 
-      if (save_flg)
-      {
-        row_data[i * 2 + 1] = positions[i] * 1 + m_deviceManager.getJointManager().getZeroPosition_DEG(i);
-        row_data[i * 2 + 2] = m_deviceManager.getJointManager().getJointPosRad(i) * 180 / M_PI;
-      }
+      // if (save_flg)
+      // {
+      //   row_data[i * 2 + 1] = positions[i] * 1 + m_deviceManager.getJointManager().getZeroPosition_DEG(i);
+      //   row_data[i * 2 + 2] = m_deviceManager.getJointManager().getJointPosRad(i) * 180 / M_PI;
+      // }
 
       // m_deviceManager.getJointManager().setTargetPosition_DEG(i, positions[i]);
       //  auto end_time = std::chrono::high_resolution_clock::now();
@@ -1364,10 +691,10 @@ void HumanoidRobot::handleTrajectoryDataUpdates()
       // 记录执行时间和目标位置
       // spdlog::debug("关节:{}_发送目标角度: {}, 执行时长: {} 纳秒", i, positions[i], duration.count());
     }
-    if (save_flg)
-    {
-      csv_saver_->writeRow(row_data);
-    }
+    // if (save_flg)
+    // {
+    //   csv_saver_->writeRow(row_data);
+    // }
   }
 }
 
@@ -1465,201 +792,14 @@ void HumanoidRobot::handlePositionCheck()
       double lower_limit = std::get<2>(exceeded_joints[i]);
       double upper_limit = std::get<3>(exceeded_joints[i]);
 
-      spdlog::warn("关节{}: 实际角度{:.2f}° 超出限位范围[{:.2f}°, {:.2f}°]",
-                   joint_id,
-                   actual_pos,
-                   lower_limit,
-                   upper_limit);
+      // spdlog::warn("关节{}: 实际角度{:.2f}° 超出限位范围[{:.2f}°, {:.2f}°]",
+      //              joint_id,
+      //              actual_pos,
+      //              lower_limit,
+      //              upper_limit);
     }
   }
 }
-
-// void HumanoidRobot::handleVelocityDataUpdates()
-// {}
-
-// void HumanoidRobot::handleTorque()
-// {
-//   using namespace controller;
-//   if (!m_globalData.low_freq.m_torqueTestEnabled.load())
-//   {
-//     // m_deviceManager.getJointManager().setTargetTorque(joint_id, 0);
-//     return;
-//   }
-
-//   auto& torque_array = m_globalData.low_freq.m_torqueValue;
-//   for (int i = 0; i < NUM_OF_JOINTS; ++i)
-//   {
-//     m_deviceManager.getJointManager().setTargetTorque_NM(i, torque_array.at(i).load());
-//   }
-// }
-
-// void HumanoidRobot::handleReturnToZero()
-// {
-//   // 检查是否有回零请求
-//   if (m_globalData.low_freq.isReturnToZeroRequested())
-//   {
-//     // 执行回零操作初始化
-//     executeReturnToZero();
-//     // 清除请求标志
-//     m_globalData.low_freq.m_returnToZeroRequested.store(false);
-//     // for (size_t i = 0; i < NUM_OF_JOINTS; i++)
-//     // {
-//     //   Joint *joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-//     //   if (joint != nullptr)
-//     //   {
-//     //     auto offset =
-//     //         controller::controller_data.q_zero.at(i).load() * FULL_ROTATION_PULSES * joint->params.ratio /
-//     //         (2 * M_PI);
-//     //     joint->zero_position_CNT = static_cast<int32_t>(offset);
-//     //     spdlog::info("joint{} new zero_position:{}", i, offset);
-//     //   }
-//     //   else
-//     //   {
-//     //     spdlog::info("joint ptr is null");
-//     //   }
-//     // }
-//   }
-
-//   // 如果正在进行回零操作，则逐步向零点移动
-//   if (m_globalData.low_freq.isReturnToZeroInProgress() && !m_globalData.low_freq.isReturnToZeroRequested())
-//   {
-//     // 更新回零过程中的目标位置
-//     updateReturnToZeroProgress();
-
-//     // 检查回零是否完成
-//     if (isReturnToZeroCompleted())
-//     {
-//       m_globalData.low_freq.setReturnToZeroCompleted();
-//       m_globalData.low_freq.m_returnToZeroInProgress.store(false);
-//       spdlog::info("回零操作已完成");
-//     }
-//   }
-// }
-
-// void HumanoidRobot::executeReturnToZero()
-// {
-//   // 标记开始回零操作
-//   m_globalData.low_freq.m_returnToZeroInProgress.store(true);
-//   m_globalData.low_freq.resetReturnToZeroCounter();  // 重置回零计数器
-
-//   // spdlog::info("ready to return 0");
-//   // 初始化回零过程 - 保存当前实际位置作为起始位置
-//   for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
-//   {
-//     const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-//     if (joint && joint->data.position_actual_value)
-//     {
-//       int32_t actualPos = *joint->data.position_actual_value;
-//       // 将初始位置保存到回零目标位置变量中（作为起始位置）
-//       m_globalData.low_freq.setOriginnalPosition(static_cast<int>(i), actualPos);
-//       spdlog::debug("回零操作初始化_关节{}: 起始位置={}, 目标零点位置={}",
-//                     i,
-//                     actualPos,
-//                     joint->zero_position_CNT);
-//     }
-//   }
-// }
-
-// static const double TOTAL_TIME = 3.0;                                        // 总共回零时间
-// static const double CYCLE_TIME = 1.0 / 1000.0;                               // 周期时间
-// static const int TOTAL_CYCLES  = static_cast<int>(TOTAL_TIME / CYCLE_TIME);  // 总周期数
-// void HumanoidRobot::updateReturnToZeroProgress()
-// {
-//   // 获取当前周期计数
-//   int currentCycle = m_globalData.low_freq.getReturnToZeroCycleCount();
-
-//   // spdlog::info("current cycle count {}", currentCycle);
-//   //  检查是否已完成所有周期
-
-//   if (currentCycle >= TOTAL_CYCLES)
-//   {
-//     // 确保所有关节都到达零点位置, 最后发送一次零点位置
-//     for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
-//     {
-//       const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-//       if (joint)
-//       {
-//         int32_t zeroPos = joint->zero_position_CNT;
-//         m_deviceManager.getJointManager().setTargetPosition_CNT(i, zeroPos);
-//       }
-//     }
-//     return;
-//   }
-
-//   // 计算进度比例 (使用平滑的S形曲线)
-//   double t = static_cast<double>(currentCycle) / static_cast<double>(TOTAL_CYCLES);
-//   // 使用S形曲线使运动更加平滑: s(t) = 3t² - 2t³
-//   double progressRatio = 3.0 * t * t - 2.0 * t * t * t;
-
-//   // 更新每个关节的目标位置
-//   for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
-//   {
-//     const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-//     if (joint && joint->data.position_actual_value)
-//     {
-//       int32_t actualPos = *joint->data.position_actual_value;
-//       int32_t zeroPos   = joint->zero_position_CNT;  // 零点位置
-
-//       // 获取回零操作开始时的初始位置
-//       int32_t initialPos = m_globalData.low_freq.getOriginnalPosition(static_cast<int>(i));
-
-//       // 计算当前位置 (线性插值)
-//       int32_t currentTarget = initialPos + static_cast<int32_t>((zeroPos - initialPos) * progressRatio);
-
-//       // 更新目标位置
-//       m_deviceManager.getJointManager().setTargetPosition_CNT(i, currentTarget);
-
-//       // spdlog::debug("回零过程_关节{}: 当前位置={}, 起始位置={}, 零点位置={}, 目标位置={}, 进度={:.1f}%",
-//       //              i, actualPos, initialPos, zeroPos, currentTarget, progressRatio * 100.0);
-//     }
-//   }
-
-//   // 增加周期计数器
-//   m_globalData.low_freq.incrementReturnToZeroCounter();
-// }
-
-// bool HumanoidRobot::isReturnToZeroCompleted()
-// {
-//   const double angleTolerance = 0.3;  // 角度容差，0.3度
-
-//   if (m_globalData.low_freq.getReturnToZeroCycleCount() < TOTAL_CYCLES)
-//   {
-//     // spdlog::debug("回零未完成，周期计数: {} < {}",
-//     //               m_globalData.low_freq.getReturnToZeroCycleCount(), TOTAL_CYCLES);
-//     return false;  // 还没完成所有周期
-//   }
-
-//   // 检查所有关节是否都到达零点位置附近
-//   for (size_t i = 0; i < MAX_NUM_OF_JOINTS; i++)
-//   {
-//     const Joint* joint = m_deviceManager.getJointManager().getJointById(static_cast<int>(i));
-//     if (joint && joint->data.position_actual_value)
-//     {
-//       int32_t actualPos = *joint->data.position_actual_value;
-//       int32_t targetPos = joint->zero_position_CNT;
-
-//       // 将脉冲差值转换为角度差值进行比较
-//       double pulseDiff = std::abs(static_cast<double>(actualPos - targetPos));
-//       double angleDiff = (pulseDiff / static_cast<double>(joint->roundNum_CNT)) * FULL_CIRCLE_DEG;
-
-//       // 检查角度差值是否大于容差
-//       if (angleDiff > angleTolerance)
-//       {
-//         // spdlog::debug("关节 {} 未到达零点: 实际位置={}, 目标位置={}, 脉冲差值={}, 角度差值={}°", i,
-//         // actualPos,
-//         //               targetPos, pulseDiff, angleDiff);
-//         return false;  // 至少有一个关节未到达零点
-//       }
-//     }
-//     else
-//     {
-//       spdlog::debug("关节 {} 无效或位置指针为空", i);
-//     }
-//   }
-
-//   spdlog::info("所有关节均已回到零点位置，回零完成");
-//   return true;  // 所有关节都已到达零点附近且完成所有周期
-// }
 
 void HumanoidRobot::updateJointParamsToGlobal()
 {
@@ -1670,29 +810,13 @@ void HumanoidRobot::updateJointParamsToGlobal()
                                         joint.params.round_flag
 
     );
-    // spdlog::info("更新关节 {} 参数到共享数据区: offset={}, ratio={}, round_flag={}",
-    //              index,
-    //              joint.zero_position_CNT,
-    //              joint.params.ratio,
-    //              joint.params.round_flag);
+    // spdlog::debug("更新关节 {} 参数到共享数据区: offset={}, ratio={}, round_flag={}", index,
+    // joint.zero_position_CNT,
+    //               joint.params.ratio, joint.params.round_flag);
   });
 }
 
 // ************************ Zhang Fan **************************
-
-// bool HumanoidRobot::cstDefaultOutput()
-// {
-
-//   if (!m_globalData.low_freq.m_torqueTestEnabled.load() && !g.zero_force_drag_enable.load())
-//   {
-//     for (size_t i = 0; i < NUM_OF_JOINTS; i++)
-//     {
-//       m_deviceManager.getJointManager().setTargetTorque_NM(i, 0);
-//     }
-//     return true;
-//   }
-//   return false;
-// }
 
 void HumanoidRobot::updateControllerData()
 {
