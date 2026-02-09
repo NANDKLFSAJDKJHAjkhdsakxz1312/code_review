@@ -3,14 +3,14 @@ cmake_minimum_required(VERSION 3.16)
 #cmake_policy(SET CMP0167 OLD)  # 必须在 project() 前设置
 project(ws_ZDL_EC_MoveCapture LANGUAGES CXX)
 
-set(IGH_API_VERSION V1)   # V1 或 V2
+set(IGH_PDO_TYPE STATIC)   
 
-if(${IGH_API_VERSION} STREQUAL "V1")
-    add_definitions(-DCOMPILE_IGH_LIB_V1)
-elseif(${IGH_API_VERSION} STREQUAL "V2")
-    add_definitions(-DCOMPILE_IGH_LIB_V2)
+if(${IGH_PDO_TYPE} STREQUAL "STATIC")
+    add_definitions(-DCOMPILE_IGH_PDO_STATIC)
+elseif(${IGH_PDO_TYPE} STREQUAL "DYNAMIC")
+    add_definitions(-DCOMPILE_IGH_PDO_DYNAMIC)
 else()
-    message(FATAL_ERROR "[CMake ERROR] The IGH_API_VERSION is error")
+    message(FATAL_ERROR "[CMake ERROR] The IGH_PDO_TYPE is error")
 endif()
 
 set(CMAKE_BUILD_TYPE Debug)
@@ -211,12 +211,12 @@ add_executable(demo
     ${RESOURCES}
 )
 
-if(IGH_API_VERSION STREQUAL "V1")
-  target_compile_definitions(demo PRIVATE IGH_LIB_V1)
-elseif(IGH_API_VERSION STREQUAL "V2")
-  target_compile_definitions(demo PRIVATE IGH_LIB_V2)
+if(IGH_PDO_TYPE STREQUAL "STATIC")
+  target_compile_definitions(demo PRIVATE IGH_PDO_STATIC)
+elseif(IGH_PDO_TYPE STREQUAL "DYNAMIC")
+  target_compile_definitions(demo PRIVATE IGH_PDO_DYNAMIC)
 else()
-  message(FATAL_ERROR "IGH_API_VERSION must be V1 or V2")
+  message(FATAL_ERROR "IGH_PDO_TYPE must be STATIC or DYNAMIC")
 endif()
 
 target_include_directories(demo
